@@ -85,11 +85,11 @@ function ParConversionDiagnostics({report}: {report: StudioFormatConversionPlan[
 const GROUP_LABELS: Record<ExportDeployTargetKind, {legend: string; blurb: string}> = {
     outcomeLibrary: {
         legend: "Outcome tables",
-        blurb: "Create or refresh the paid-spin outcome table used by exact math and exports. Optional for a math review: Overview already computes the exact table it needs.",
+        blurb: "Create or refresh the paid-spin exact table used by exact math and exports.",
     },
     buildArtifact: {
         legend: "Build output",
-        blurb: "For a math review, start with PAR sheet (.xlsx). TypeScript and WASM are developer outputs; the game design is the editable source.",
+        blurb: "PAR sheet is the math-review output; TypeScript and WASM are developer outputs.",
     },
     remoteDeployment: {
         legend: "Remote deployment",
@@ -2299,12 +2299,17 @@ export function ExportDeployTab({capabilities: _capabilities, deployment, recove
             <PageSection legend="Certification and audit">
                 <div data-pokie-certification-help="true">
                     <Text size="sm" c="dimmed">
-                        Certification and Provably Fair appear once Studio has a runnable game package; Certification
-                        can also open a native outcome table. A bare game design or a PAR workbook is not a runtime
-                        package. Build a game package from Developer outputs, open it as a project, then use
-                        Certification there and select its outcome-library folder for model-bound evidence. PAR is a
+                        Certification is separate from exact math: build a runnable game package first. PAR is a
                         math-review snapshot, not a certification pack.
                     </Text>
+                    <AdvancedDisclosure label="where certification and provably-fair live">
+                        <Text size="sm" c="dimmed">
+                            Certification and Provably Fair appear once Studio has a runnable game package; Certification
+                            can also open a native outcome table. A bare game design or a PAR workbook is not a runtime
+                            package. Build a game package from Developer outputs, open it as a project, then use
+                            Certification there and select its outcome-library folder for model-bound evidence.
+                        </Text>
+                    </AdvancedDisclosure>
                     <Anchor href="#/docs/certification-pack" size="sm" mt={6} display="block">
                         Read the certification guide
                     </Anchor>
