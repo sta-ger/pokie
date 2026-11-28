@@ -11,7 +11,15 @@ export type AnalyticsEnvelope = {
     components: boolean;
     supportedFeatures: AnalyticsFeature[];
 };
-export type AnalyticsComponent = {type: string; id: string; symbol: string | null; amount: number; partition: "base" | "feature" | "jackpot" | "unavailable"};
+export type AnalyticsComponent = {
+    type: string;
+    id: string;
+    symbol: string | null;
+    amount: number;
+    partition: "base" | "feature" | "jackpot" | "unavailable";
+    /** Optional author-declared source label from the component's metadata (for example "lucky-streak"). */
+    source?: string;
+};
 export type AnalyticsFeatureEvent = {
     feature: AnalyticsFeature;
     entry?: boolean;
@@ -65,7 +73,7 @@ export type FeatureAnalyticsSnapshot = {
     topWins: number[];
     partition: {base: number; feature: number; jackpot: number; unavailable: number};
     betModes: Record<string, number>;
-    components: Record<string, {type: string; id: string; symbol: string | null; occurrences: number; samples: number; amount: number}>;
+    components: Record<string, {type: string; id: string; symbol: string | null; source?: string; occurrences: number; samples: number; amount: number}>;
     hits: {symbol: Record<string, number>; line: Record<string, number>; scatter: Record<string, number>};
     features: Record<AnalyticsFeature, FeatureAnalyticsCounters>;
     /** At most 64 trajectories and 64 unmatched chunk boundaries per feature. Matched history is discarded. */
@@ -239,8 +247,9 @@ export function validateFeatureAnalytics(s: FeatureAnalyticsSnapshot): void {
     for (const key of Object.keys(s.betModes)) boundedKey(key);
     for (const [key, c] of Object.entries(s.components)) {
         boundedKey(key);
-        requireKeys(c, ["type", "id", "symbol", "occurrences", "samples", "amount"]);
-        if (key !== JSON.stringify([c.type, c.id, c.symbol])) throw new Error("Invalid analytics component identity.");
+        requireKeys(c, ["type", "id", "symbol", "occurrences", "samples", "amount", ...(c.source === undefined ? [] : ["source"])]);
+        if (c.source !== undefined && (typeof c.source !== "string" || c.source.length === 0 || c.source.length > 1024)) throw new Error("Invalid analytics component source.");
+        if (key !== JSON.stringify(c.source === undefined ? [c.type, c.id, c.symbol] : [c.type, c.id, c.symbol, c.source])) throw new Error("Invalid analytics component identity.");
     }
 
     if (
@@ -466,7 +475,7 @@ export function observeFeatureAnalytics(stake: number, win: number, observation?
             !finite(c.amount) ||
             !["base", "feature", "jackpot", "unavailable"].includes(c.partition)
         ) throw new Error("Invalid analytics monetary component.");
-        const key = JSON.stringify([c.type, c.id, c.symbol]);
+        const key = JSON.stringify(c.source === undefined ? [c.type, c.id, c.symbol] : [c.type, c.id, c.symbol, c.source]);
         boundedKey(key);
         componentTotal += c.amount;
         s.partition[c.partition] += c.amount;
@@ -475,6 +484,7 @@ export function observeFeatureAnalytics(stake: number, win: number, observation?
             type: c.type,
             id: c.id,
             symbol: c.symbol,
+            ...(c.source === undefined ? {} : {source: c.source}),
             occurrences: (old?.occurrences ?? 0) + 1,
             samples: 1,
             amount: (old?.amount ?? 0) + c.amount,

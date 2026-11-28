@@ -13,6 +13,10 @@ type CoreMetrics = Omit<SimulationReport, "reproducibility" | "warnings" | "reco
 
 export class SimulationReportBuilder implements SimulationReportBuilding {
     public static readonly LOW_ROUNDS_WARNING_THRESHOLD: number = 10000;
+    // Below this many completed paid rounds the ratio totalWin/totalBet is dominated by one or two
+    // outliers (often a feature that consumed the whole play budget). Reporting it as an RTP percentage
+    // is worse than reporting "unavailable": 1 paid round can produce a seven-digit percentage.
+    public static readonly MIN_COMPLETED_PAID_ROUNDS_FOR_RTP: number = 10;
     // A non-base category that appeared with fewer rounds than this never triggers the "zero win"
     // warning below, even if every one of those rounds happened to lose — an all-zero streak that
     // short is common variance, not a signal. At 20 rounds, even a generously high 30% per-round hit
@@ -31,7 +35,17 @@ export class SimulationReportBuilder implements SimulationReportBuilding {
         const rounds = metrics.rounds;
         const totalBet = statistics.totalBet;
         const totalWin = statistics.totalPayout;
-        const rtp = statistics.rtp;
+        const featureConsumedBudget = rounds < SimulationReportBuilder.MIN_COMPLETED_PAID_ROUNDS_FOR_RTP &&
+            ((statistics.logicalSampling?.excludedSubrounds ?? 0) > 0 || statistics.rounds > rounds * 10);
+        const rtpUnavailable = rounds === 0 || featureConsumedBudget
+            ? {
+                reason: (rounds === 0 ? "no-completed-paid-rounds" : "insufficient-completed-paid-rounds") as "no-completed-paid-rounds" | "insufficient-completed-paid-rounds",
+                message: rounds === 0
+                    ? "No paid round completed within the play budget, so RTP is undefined. A feature may be retriggering indefinitely; lower the trigger frequency or award size, add a maxFreeGames cap, or use a larger budget only to inspect the feature."
+                    : `Only ${rounds} paid round(s) completed within the play budget, so RTP is not reported. A feature may be consuming almost the whole budget; lower its trigger frequency/awards, add a maxFreeGames cap, or use a larger budget only to inspect the feature.`,
+            }
+            : undefined;
+        const rtp = rtpUnavailable === undefined ? statistics.rtp : 0;
 
         const core: CoreMetrics = {
             game: {id: gameInfo.id, name: gameInfo.name, version: gameInfo.version},
@@ -41,6 +55,7 @@ export class SimulationReportBuilder implements SimulationReportBuilding {
             totalBet,
             totalWin,
             rtp,
+            ...(rtpUnavailable === undefined ? {} : {rtpUnavailable}),
             hitFrequency: rounds > 0 ? metrics.hitCount / rounds : 0,
             maxWin: metrics.maxWin,
             durationMs,
@@ -48,7 +63,7 @@ export class SimulationReportBuilder implements SimulationReportBuilding {
             workers,
             betMode,
             targetRtp,
-            rtpDeviation: targetRtp !== undefined ? rtp - targetRtp : undefined,
+            rtpDeviation: targetRtp !== undefined && rtpUnavailable === undefined ? rtp - targetRtp : undefined,
             // Completed logical samples exclude unfinished tails from means and distributions;
             // monetary totals and RTP above still include every observed accepted play.
             averageBet: rounds > 0 ? metrics.totalBet / rounds : 0,
@@ -183,11 +198,15 @@ export class SimulationReportBuilder implements SimulationReportBuilding {
             );
         }
 
-        const rtpWarning = describeRtpSanityWarning(core.rtp, {
-            rounds: core.rounds,
-            ...(core.rtpConfidenceInterval95 === undefined ? {} : {confidenceInterval95: core.rtpConfidenceInterval95}),
-        });
-        if (rtpWarning !== undefined) warnings.push(rtpWarning);
+        if (core.rtpUnavailable !== undefined) {
+            warnings.push(core.rtpUnavailable.message);
+        } else {
+            const rtpWarning = describeRtpSanityWarning(core.rtp, {
+                rounds: core.rounds,
+                ...(core.rtpConfidenceInterval95 === undefined ? {} : {confidenceInterval95: core.rtpConfidenceInterval95}),
+            });
+            if (rtpWarning !== undefined) warnings.push(rtpWarning);
+        }
 
         if (core.hitFrequency === 0) {
             warnings.push("Hit frequency is 0 — no round produced a win.");
@@ -257,10 +276,16 @@ export class SimulationReportBuilder implements SimulationReportBuilding {
             recommendations.push("Run with --seed <seed> (e.g. --seed demo) to make this simulation reproducible.");
         }
 
-        if (core.rounds < SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD) {
+        if (core.rtpUnavailable !== undefined) {
+            recommendations.push("Fix the feature termination path before increasing --rounds; a larger budget only samples more of the same non-terminating feature.");
+        } else if (core.rounds < SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD) {
             recommendations.push(
                 `Increase --rounds (e.g. ${SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD}+) for more stable RTP/hit-frequency estimates.`,
             );
+        }
+
+        if ((core.workers ?? 1) > 1 && core.requestedRounds < 50_000) {
+            recommendations.push("Worker startup can dominate short runs; use --workers 1 below roughly 50,000 requested spins and reserve multiple workers for larger runs.");
         }
 
         recommendations.push('Use "pokie diff" to compare this report against a previous run after changing the game\'s math.');

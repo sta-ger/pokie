@@ -702,6 +702,7 @@ export type SimulationReport = {
     totalBet: number;
     totalWin: number;
     rtp: number;
+    rtpUnavailable?: {reason: "no-completed-paid-rounds" | "insufficient-completed-paid-rounds"; message: string};
     hitFrequency: number;
     maxWin: number;
     durationMs: number;
@@ -920,7 +921,7 @@ export type ReplayDescriptor = {
     commands?: readonly import("../../../../src/runtime/SessionCommand.js").SessionCommand[];
     modePolicy?: {betModeId: string; selection: "repeat-when-available" | "recorded-commands"};
     audit?: import("../../../../src/replay/AuditRoundRecording.js").AuditRoundRecording;
-    auditStatus?: "verified" | "recorded" | "legacy-best-effort" | "unsupported";
+    auditStatus?: "verified" | "recorded" | "seed-forward" | "legacy-best-effort" | "unsupported";
     auditCompletion?: "completed" | "pending" | "exhausted";
     auditUnavailableReason?: string;
     originalSessionId?: string;
@@ -1196,8 +1197,15 @@ export type StudioOutcomeLibraryGenerateEstimateView =
           maxOutcomeSpaceSize: number | string;
           strategy: OutcomeLibraryGenerationStrategy;
           requiresBounded: boolean;
+          oneClickExactEligible?: boolean;
+          oneClickExactLimit?: number | string;
           expectedRawWork: number | string;
           warnings: string[];
+          estimatedDuration?: {
+              rawEnumeration: string;
+              fullBuild: string;
+              note: string;
+          };
           operationalEstimates?: {
               recordCount: "unknown";
               outputSize: "unknown";

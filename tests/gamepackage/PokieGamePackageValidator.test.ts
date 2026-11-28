@@ -1,4 +1,6 @@
 import {PokieGamePackageValidator} from "@fromstan/pokie";
+import fs from "fs";
+import os from "os";
 import path from "path";
 import {createPackageExtractionTestEnvironment} from "../contracts/fixtures/PackageExtractionFixture.js";
 
@@ -78,6 +80,28 @@ describe("PokieGamePackageValidator", () => {
 
         expect(report.valid).toBe(true);
         expect(report.game).toEqual({id: "nested-default-game", name: "Nested Default Game", version: "1.0.0"});
+    });
+
+    it("warns when a generated local file: runtime dependency no longer resolves", async () => {
+        const packageRoot = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-moved-package-"));
+        fs.writeFileSync(path.join(packageRoot, "package.json"), JSON.stringify({
+            name: "moved-game",
+            version: "1.0.0",
+            dependencies: {"@fromstan/pokie": "file:../../missing-checkout"},
+            pokie: {entry: "./dist/index.js"},
+        }));
+        const stub = new PokieGamePackageValidator(
+            () => Promise.resolve({candidate: {}, entryPath: path.join(packageRoot, "dist/index.js"), release: () => Promise.resolve()}),
+            {validate: () => []},
+        );
+        try {
+            const report = await stub.validate(packageRoot);
+            expect(report.valid).toBe(true);
+            expect(report.warnings).toContainEqual(expect.objectContaining({code: "pokie-package-local-runtime-dependency-missing"}));
+            expect(report.suggestions.join(" ")).toContain("--portable");
+        } finally {
+            fs.rmSync(packageRoot, {recursive: true, force: true});
+        }
     });
 });
 

@@ -35,6 +35,16 @@ function codesOf(issues: {code: string}[]): string[] {
 describe("GameBlueprintValidator", () => {
     const validator = new GameBlueprintValidator();
 
+    it("warns when an unbounded free-games feature is expected to retrigger supercritically", () => {
+        const blueprint = {
+            ...validBlueprint(),
+            symbolWeights: {A: 4, K: 6, Q: 8, J: 10, W: 2, S: 14},
+            mechanics: {freeGames: {scatterSymbol: "S", awardsByCount: {3: 8, 4: 15, 5: 20}}},
+        };
+
+        expect(codesOf(validator.validate(blueprint))).toContain("blueprint-freegames-retrigger-supercritical");
+    });
+
     it.each([
         ["cascade", "maxCascades"], ["respins", "grant"], ["respins", "maxRespins"],
         ["collection", "contribution"], ["collection", "threshold"], ["collection", "cap"], ["collection", "payout"],

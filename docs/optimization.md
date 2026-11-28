@@ -158,7 +158,9 @@ the paid-entry RTP actually lives when choosing tunables, not as an additive spl
 For a logical-round target, feature settlement remains in `measured` and is not
 allocated into these paid-entry rows. Studio's optimization review renders the same
 symbol and line tables, and an infeasible/exhausted CLI run adds the largest
-paid-entry contributors to its diagnostics.
+paid-entry contributors and the nearest evaluated candidate (with its parameter
+values and distance from the target) to its diagnostics, so the next range to try
+is visible without reading the whole evidence array.
 
 Library usage:
 

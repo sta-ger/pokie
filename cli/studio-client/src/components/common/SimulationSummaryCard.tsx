@@ -50,11 +50,12 @@ export function SimulationSummaryCard({outcome}: {outcome: SimulationOutcome}) {
     const {report} = outcome;
     if ("modes" in report) return <div><Text>All modes — independent results per mode</Text>{Object.entries(report.modes).map(([id, mode]) => <div key={id}><Text fw={600}>Mode: {id}</Text><SimulationSummaryCard outcome={{kind: "completed", report: mode}} /></div>)}</div>;
     const scopeSuffix = simulationScopeSuffix(report);
-    const rtpWarning = describeRtpSanityWarning(report.rtp, {
+    const rtpUnavailable = report.rtpUnavailable !== undefined;
+    const rtpWarning = rtpUnavailable ? undefined : describeRtpSanityWarning(report.rtp, {
         rounds: report.rounds,
         confidenceInterval95: report.rtpConfidenceInterval95,
     });
-    const rtpHalfWidth = report.rtpConfidenceInterval95 === undefined
+    const rtpHalfWidth = rtpUnavailable || report.rtpConfidenceInterval95 === undefined
         ? undefined
         : (report.rtpConfidenceInterval95.high - report.rtpConfidenceInterval95.low) / 2;
     const roughSample = rtpHalfWidth !== undefined && Number.isFinite(rtpHalfWidth) && rtpHalfWidth > 0.01;
@@ -83,7 +84,7 @@ export function SimulationSummaryCard({outcome}: {outcome: SimulationOutcome}) {
                                 )}
                             </Group>
                         </Table.Th>
-                        <Table.Td>{(report.rtp * 100).toFixed(2)}%</Table.Td>
+                        <Table.Td>{rtpUnavailable ? "n/a — insufficient paid-round sample" : `${(report.rtp * 100).toFixed(2)}%`}</Table.Td>
                     </Table.Tr>
                     <Table.Tr>
                         <Table.Th scope="row">Hit frequency{scopeSuffix}</Table.Th>

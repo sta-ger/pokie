@@ -56,6 +56,7 @@ export function describeFeatureAnalytics(a?: FeatureAnalytics): string[] {
             if (c.type === "line" && (/^[0-9]+$/).test(c.id)) return `Line ${Number(c.id) + 1}${c.symbol === null ? "" : ` · ${c.symbol}`}`;
             if (c.type === "symbol") return `Symbol ${symbol}`;
             if (c.type === "scatter") return `Scatter ${symbol}`;
+            if (c.source !== undefined) return `Custom win (${c.source})`;
             return `${c.type} ${c.id}`;
         };
         for (const c of Object.values(a.components)) lines.push(`${componentLabel(c)}: samples ${c.samples}; occurrences ${c.occurrences}; amount ${c.amount}.`);

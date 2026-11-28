@@ -93,7 +93,7 @@ export class HtmlSimulationReportRenderer implements SimulationReportRendering {
             ...(report.stopReason !== undefined ? ([["Stop reason", this.escapeHtml(describeSimulationStopReason(report.stopReason))]] as Array<[string, string]>) : []),
             ["Total bet", report.totalBet.toFixed(2)],
             ["Total win", report.totalWin.toFixed(2)],
-            ...(report.targetRtp !== undefined
+            ...(report.targetRtp !== undefined && report.rtpUnavailable === undefined
                 ? ([
                     ["RTP target", `${(report.targetRtp * 100).toFixed(2)}%`],
                     ["RTP deviation", `${((report.rtpDeviation as number) * 100).toFixed(2)} pp`],
@@ -103,16 +103,19 @@ export class HtmlSimulationReportRenderer implements SimulationReportRendering {
             ["Spins per second", String(report.spinsPerSecond)],
         ];
         const tableRows = rows.map(([label, value]) => `            <tr><th scope="row">${label}</th><td>${value}</td></tr>`).join("\n");
+        const rtpUnavailable = report.rtpUnavailable !== undefined;
         const atAGlance = [
-            `RTP ${(report.rtp * 100).toFixed(2)}%`,
-            ...(report.rtpConfidenceInterval95 !== undefined ? [`(95% CI ${formatPercentInterval(report.rtpConfidenceInterval95)})`] : []),
+            `RTP ${rtpUnavailable ? "unavailable (insufficient paid-round sample)" : `${(report.rtp * 100).toFixed(2)}%`}`,
+            ...(!rtpUnavailable && report.rtpConfidenceInterval95 !== undefined ? [`(95% CI ${formatPercentInterval(report.rtpConfidenceInterval95)})`] : []),
             `hit frequency ${(report.hitFrequency * 100).toFixed(2)}%`,
             `largest observed win ${report.maxWin.toFixed(2)}× bet`,
             `over ${report.rounds.toLocaleString()} paid rounds`,
-        ].join(" ");
+        ].join(" · ");
         const histogramRows = payoutHistogramRows(report.payoutHistogram);
         const summaryItems = [
-            `RTP: ${(report.rtp * 100).toFixed(2)}%${report.rtpConfidenceInterval95 === undefined ? "" : ` (95% CI ${formatPercentInterval(report.rtpConfidenceInterval95)})`}. Empirical estimate, not a proof of the configured RTP.`,
+            report.rtpUnavailable === undefined
+                ? `RTP: ${(report.rtp * 100).toFixed(2)}%${report.rtpConfidenceInterval95 === undefined ? "" : ` (95% CI ${formatPercentInterval(report.rtpConfidenceInterval95)})`}. Empirical estimate, not a proof of the configured RTP.`
+                : `RTP: unavailable — ${report.rtpUnavailable.message}`,
             `Hit frequency: ${(report.hitFrequency * 100).toFixed(2)}% of completed paid rounds produced at least one win.`,
             ...(report.volatility !== undefined ? [`Volatility (std. deviation, bet units): ${report.volatility.toFixed(2)} (standard deviation of payout per paid round, in bet units).`] : []),
             `Largest observed whole-round win: ${report.maxWin.toFixed(2)}× bet${report.maxWinFrequency === undefined ? "" : `; observed in ${(report.maxWinFrequency * 100).toFixed(4)}% of paid rounds`}. This is a sample maximum for a completed paid round, not the theoretical game maximum. The separate single-spin maximum in the technical appendix is a smaller unit.`,
@@ -178,9 +181,9 @@ export class HtmlSimulationReportRenderer implements SimulationReportRendering {
     private renderExactReferenceSection(report: SimulationReport): string[] {
         const exact = report.exactReference;
         if (exact === undefined) return [];
-        const interval = report.rtpConfidenceInterval95;
+        const interval = report.rtpUnavailable === undefined ? report.rtpConfidenceInterval95 : undefined;
         const exactRtp = exact.rtp;
-        const deltaPp = (report.rtp - exactRtp) * 100;
+        const deltaPp = report.rtpUnavailable === undefined ? (report.rtp - exactRtp) * 100 : undefined;
         const intervalLine = interval === undefined
             ? "This report has no RTP confidence interval to compare with the exact value."
             : `The sample's 95% RTP interval is ${formatPercentInterval(interval)}; it ${interval.low <= exactRtp && exactRtp <= interval.high ? "contains" : "does not contain"} the exact RTP.`;
@@ -190,11 +193,11 @@ export class HtmlSimulationReportRenderer implements SimulationReportRendering {
         if (exact.freeGamesRtp !== undefined) {
             const freeGames = exact.freeGamesRtp;
             scope = "Exact total RTP (paid + free games)";
-            detail = `Exact total RTP: <strong>${(freeGames.totalRtp * 100).toFixed(4)}%</strong> = ${(freeGames.baseRtp * 100).toFixed(4)}% paid-spin + ${(freeGames.featureRtp * 100).toFixed(4)}% free games, from ${exact.outcomes.toLocaleString()} enumerated paid-spin outcomes. The ${report.rounds.toLocaleString()} paid-round sample differs by <strong>${signed(deltaPp)} pp</strong> total RTP.`;
+            detail = `Exact total RTP: <strong>${(freeGames.totalRtp * 100).toFixed(4)}%</strong> = ${(freeGames.baseRtp * 100).toFixed(4)}% paid-spin + ${(freeGames.featureRtp * 100).toFixed(4)}% free games, from ${exact.outcomes.toLocaleString()} enumerated paid-spin outcomes.${deltaPp === undefined ? " The sample RTP is unavailable for comparison." : ` The ${report.rounds.toLocaleString()} paid-round sample differs by <strong>${signed(deltaPp)} pp</strong> total RTP.`}`;
             note = "Exact math covers paid spins plus the additive free-game triggers in this library. Feature payouts outside that model still need Simulation.";
         } else {
             ({scope, note} = describeExactReferenceScope(exact.featurePayoutsIncluded));
-            detail = `RTP <strong>${(exact.rtp * 100).toFixed(4)}%</strong>, hit frequency <strong>${(exact.hitFrequency * 100).toFixed(4)}%</strong>, from ${exact.outcomes.toLocaleString()} enumerated outcomes. The ${report.rounds.toLocaleString()} paid-round sample differs by <strong>${signed(deltaPp)} pp</strong> RTP and <strong>${signed((report.hitFrequency - exact.hitFrequency) * 100)} pp</strong> hit frequency.`;
+            detail = `RTP <strong>${(exact.rtp * 100).toFixed(4)}%</strong>, hit frequency <strong>${(exact.hitFrequency * 100).toFixed(4)}%</strong>, from ${exact.outcomes.toLocaleString()} enumerated outcomes.${deltaPp === undefined ? " The sample RTP is unavailable for comparison." : ` The ${report.rounds.toLocaleString()} paid-round sample differs by <strong>${signed(deltaPp)} pp</strong> RTP and <strong>${signed((report.hitFrequency - exact.hitFrequency) * 100)} pp</strong> hit frequency.`}`;
         }
         return [
             "        <section>",
@@ -244,7 +247,7 @@ export class HtmlSimulationReportRenderer implements SimulationReportRendering {
     private renderComparisonSection(modeEntries: Array<[string, SimulationReport]>): string[] {
         const hasTargetRtp = modeEntries.some(([, report]) => report.targetRtp !== undefined);
         const metricRows: Array<[string, (report: SimulationReport) => string]> = [
-            ["RTP (observed)", (report) => `${(report.rtp * 100).toFixed(2)}%`],
+            ["RTP (observed)", (report) => report.rtpUnavailable === undefined ? `${(report.rtp * 100).toFixed(2)}%` : "unavailable"],
         ];
         if (hasTargetRtp) {
             metricRows.push(
@@ -288,14 +291,18 @@ export class HtmlSimulationReportRenderer implements SimulationReportRendering {
         }
 
         const headerRow =
-            "            <tr><th>Category</th><th>Samples</th><th>Total bet</th><th>Total win</th><th>Own-stake RTP</th>" +
+            "            <tr><th>Category</th><th>Samples</th><th>Total bet</th><th>Total win</th><th>RTP on own stake</th>" +
             "<th>Contribution</th><th>Hit frequency</th><th>Largest observed win in category</th></tr>";
         const rows = Object.entries(report.breakdown.components).map(([category, component]) => {
-            const ownStakeRtp = component.totalBet === 0 ? "—" : `${(component.rtp * 100).toFixed(2)}%`;
+            let ownStakeRtp: string;
+            if (report.rtpUnavailable !== undefined) ownStakeRtp = "n/a";
+            else if (component.totalBet === 0) ownStakeRtp = "—";
+            else ownStakeRtp = `${(component.rtp * 100).toFixed(2)}%`;
+            const contribution = report.rtpUnavailable !== undefined ? "n/a" : `${(component.contribution * 100).toFixed(2)} pp`;
             return (
                 `            <tr><td>${this.escapeHtml(category)}</td><td>${component.rounds}</td><td>${component.totalBet.toFixed(2)}</td>` +
                 `<td>${component.totalWin.toFixed(2)}</td><td>${ownStakeRtp}</td>` +
-                `<td>${(component.contribution * 100).toFixed(2)} pp</td>` +
+                `<td>${contribution}</td>` +
                 `<td>${(component.hitFrequency * 100).toFixed(2)}%</td><td>${component.maxWin.toFixed(2)}</td></tr>`
             );
         });
@@ -303,7 +310,7 @@ export class HtmlSimulationReportRenderer implements SimulationReportRendering {
         return [
             "        <section>",
             "            <h3>Breakdown</h3>",
-            "            <p>Own-stake RTP is the category's total win divided by its own charged stake. Categories that charge no stake show —; contribution is always relative to the report's total charged stake.</p>",
+            "            <p>RTP on own stake is the category's total win divided by its own charged stake. Categories that charge no stake show —; contribution is always relative to the report's total charged stake.</p>",
             "            <table>",
             "                <thead>",
             headerRow,

@@ -44,6 +44,9 @@ support.
 ## What POKIE gives you
 
 - **Game design** — one JSON file describes the symbols, reels, paytable, paylines and features.
+  The built-in no-argument `VideoSlotSession()` demo is tuned to a normal ~94–97% RTP; the default
+  `pokie create --random` preset targets ~96% (the `variant` preset remains a structural demo) but still
+  needs a real simulation before release.
 - **Play and test** — run real rounds locally, or simulate millions of rounds and read RTP, hit
  frequency, volatility and confidence intervals.
 - **Exact math** — an outcome library can list every possible paid-spin outcome and its weight, so RTP and payout

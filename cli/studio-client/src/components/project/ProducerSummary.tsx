@@ -6,7 +6,7 @@ import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage} from "../../domain/errorMessage";
 import type {ExactMathSummary} from "../../domain/exactMathSummary";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
-import {describeSimulationReport, type SingleSimulationReportView} from "../../domain/interpret/Simulation";
+import {describeSimulationReport, formatSimulationRtp, type SingleSimulationReportView} from "../../domain/interpret/Simulation";
 import {formatAnalysisNumber} from "../../../../../src/internal/formatAnalysisNumber";
 import type {SimulationReport} from "../../../../../src/reporting/SimulationReport.js";
 import type {SimulationReportSet} from "../../../../../src/reporting/SimulationReportSet.js";
@@ -19,6 +19,13 @@ type ProducerSummaryState =
     | {status: "ready"; entry: StudioSimulationReportListEntry; report: SingleSimulationReportView; modeName?: string}
     | {status: "empty"; earlierRuns: number}
     | {status: "error"; message: string};
+
+function describeRtpInterval(report: SingleSimulationReportView): string {
+    if (report.rtpUnavailable !== undefined) return " · RTP unavailable (insufficient paid-round sample)";
+    return report.rtpConfidenceInterval95 === undefined
+        ? ""
+        : ` · 95% RTP interval ${formatConfidenceInterval(report.rtpConfidenceInterval95)}`;
+}
 
 function reportStart(entry: StudioSimulationReportListEntry): number {
     const parsed = Date.parse(entry.completedAt);
@@ -134,7 +141,7 @@ export function ProducerSummary({
                 <>
                     <Group align="baseline" gap="xs" mt="sm" wrap="wrap">
                         <Text fw={700} fz={exactWholeRound ? 24 : 34} lh={1.05}>
-                            {(state.report.rtp * 100).toFixed(2)}%
+                            {formatSimulationRtp(state.report)}
                         </Text>
                         <Text size="sm" c="dimmed">
                             RTP — sampled whole-round estimate (incl. free games)
@@ -143,7 +150,12 @@ export function ProducerSummary({
                         <Badge color="blue" variant="light" tt="none">
                             Sampled
                         </Badge>
-                        {isRoughRtpSample(state.report.rtpConfidenceInterval95) && (
+                        {state.report.rtpUnavailable !== undefined && (
+                            <Badge color="red" variant="light" tt="none" title={state.report.rtpUnavailable.message}>
+                                RTP unavailable
+                            </Badge>
+                        )}
+                        {state.report.rtpUnavailable === undefined && isRoughRtpSample(state.report.rtpConfidenceInterval95) && (
                             <Badge
                                 color="yellow"
                                 variant="light"
@@ -164,9 +176,7 @@ export function ProducerSummary({
                         A whole round starts with one paid spin and includes any free games it triggers. Most
                         representative completed simulation for this saved design ·{" "}
                         {state.report.rounds.toLocaleString("en-US")} paid rounds
-                        {state.report.rtpConfidenceInterval95 === undefined
-                            ? ""
-                            : ` · 95% RTP interval ${formatConfidenceInterval(state.report.rtpConfidenceInterval95)}`}
+                        {describeRtpInterval(state.report)}
                         {state.report.seed === null ? "" : ` · seed ${state.report.seed}`}
                     </Text>
                     <SimpleGrid cols={{base: 1, sm: 3}} spacing="md" mt="sm">

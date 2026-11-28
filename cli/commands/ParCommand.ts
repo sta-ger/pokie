@@ -300,7 +300,11 @@ export class ParCommand implements CliCommandHandling {
                     }, null, 4));
                     return 0;
                 }
+                const printedIssues = new Set<string>();
                 for (const issue of evidence.issues ?? []) {
+                    const key = JSON.stringify([issue.severity, issue.code, issue.path, issue.message]);
+                    if (printedIssues.has(key)) continue;
+                    printedIssues.add(key);
                     console.log(`  ${issue.severity}  ${issue.code}: ${issue.message}`);
                 }
                 console.log(`Imported "${source.rootPath}" to "${result.outputPath}" with conversion evidence "${result.conversionEvidencePath}".`);

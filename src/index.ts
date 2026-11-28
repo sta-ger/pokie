@@ -154,6 +154,7 @@ export * from "./generated/computeGameBlueprintHash.js";
 export * from "./generated/createAuthoredPokieGame.js";
 export * from "./generated/createAuthoredSession.js";
 export * from "./generated/createReelStripConstraintFromSpec.js";
+export * from "./generated/estimateFreeGamesRetriggerRisk.js";
 export * from "./generated/loadGameBlueprint.js";
 export * from "./generated/renderBuiltGameModule.js";
 export * from "./generated/renderBuiltPackageLock.js";

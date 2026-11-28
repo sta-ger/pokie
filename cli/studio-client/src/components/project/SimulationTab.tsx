@@ -65,8 +65,9 @@ function SimulationComparisonSummary({current, comparison}: {current: Simulation
         return <Text size="sm" c="dimmed">Mode-set reports are compared per mode below.</Text>;
     }
     const scopeSuffix = simulationScopeSuffix(current) || simulationScopeSuffix(comparison);
+    const rtpComparable = current.rtpUnavailable === undefined && comparison.rtpUnavailable === undefined;
     const rows = [
-        {label: `RTP${scopeSuffix}`, current: current.rtp * 100, comparison: comparison.rtp * 100, digits: 2, suffix: "%", unit: "pp", deltaDigits: 2},
+        ...(rtpComparable ? [{label: `RTP${scopeSuffix}`, current: current.rtp * 100, comparison: comparison.rtp * 100, digits: 2, suffix: "%", unit: "pp", deltaDigits: 2}] : []),
         {label: `Hit frequency${scopeSuffix}`, current: current.hitFrequency * 100, comparison: comparison.hitFrequency * 100, digits: 2, suffix: "%", unit: "pp", deltaDigits: 2},
         ...(current.volatility === undefined || comparison.volatility === undefined ? [] : [
             {label: `Volatility (std. deviation, bet units)${scopeSuffix}`, current: current.volatility, comparison: comparison.volatility, digits: 2, suffix: "", unit: "", deltaDigits: 2},
@@ -75,26 +76,29 @@ function SimulationComparisonSummary({current, comparison}: {current: Simulation
         {label: "Paid rounds", current: current.rounds, comparison: comparison.rounds, digits: 0, suffix: "", unit: " paid rounds", deltaDigits: 0},
     ];
     return (
-        <Table withRowBorders={false} mt="sm" aria-label="Simulation comparison metrics">
-            <Table.Thead>
-                <Table.Tr>
-                    <Table.Th>Metric</Table.Th>
-                    <Table.Th>This run</Table.Th>
-                    <Table.Th>Comparison</Table.Th>
-                    <Table.Th>Δ</Table.Th>
-                </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-                {rows.map((row) => (
-                    <Table.Tr key={row.label}>
-                        <Table.Th scope="row">{row.label}</Table.Th>
-                        <Table.Td>{row.current.toLocaleString("en-US", {minimumFractionDigits: row.digits, maximumFractionDigits: row.digits})}{row.suffix}</Table.Td>
-                        <Table.Td>{row.comparison.toLocaleString("en-US", {minimumFractionDigits: row.digits, maximumFractionDigits: row.digits})}{row.suffix}</Table.Td>
-                        <Table.Td>{signed(row.current - row.comparison, row.deltaDigits, row.unit)}</Table.Td>
+        <>
+            {!rtpComparable && <Text size="sm" c="dimmed" mt="sm">RTP is not compared because at least one run completed no paid round.</Text>}
+            <Table withRowBorders={false} mt="sm" aria-label="Simulation comparison metrics">
+                <Table.Thead>
+                    <Table.Tr>
+                        <Table.Th>Metric</Table.Th>
+                        <Table.Th>This run</Table.Th>
+                        <Table.Th>Comparison</Table.Th>
+                        <Table.Th>Δ</Table.Th>
                     </Table.Tr>
-                ))}
-            </Table.Tbody>
-        </Table>
+                </Table.Thead>
+                <Table.Tbody>
+                    {rows.map((row) => (
+                        <Table.Tr key={row.label}>
+                            <Table.Th scope="row">{row.label}</Table.Th>
+                            <Table.Td>{row.current.toLocaleString("en-US", {minimumFractionDigits: row.digits, maximumFractionDigits: row.digits})}{row.suffix}</Table.Td>
+                            <Table.Td>{row.comparison.toLocaleString("en-US", {minimumFractionDigits: row.digits, maximumFractionDigits: row.digits})}{row.suffix}</Table.Td>
+                            <Table.Td>{signed(row.current - row.comparison, row.deltaDigits, row.unit)}</Table.Td>
+                        </Table.Tr>
+                    ))}
+                </Table.Tbody>
+            </Table>
+        </>
     );
 }
 
@@ -118,7 +122,7 @@ type ExactReferenceView = {
 function ExactReferencePanel({reference}: {reference: ExactReferenceView}) {
     if (reference.freeGamesRtp !== undefined) {
         const total = reference.freeGamesRtp;
-        const deltaPp = (reference.report.rtp - total.totalRtp) * 100;
+        const deltaPp = reference.report.rtpUnavailable === undefined ? (reference.report.rtp - total.totalRtp) * 100 : undefined;
         const intervalContainsExact = reference.interval === undefined
             ? undefined
             : reference.interval.low <= total.totalRtp && total.totalRtp <= reference.interval.high;
@@ -127,9 +131,10 @@ function ExactReferencePanel({reference}: {reference: ExactReferenceView}) {
                 <Text size="sm">
                     Exact total RTP: <strong>{(total.totalRtp * 100).toFixed(4)}%</strong> ={" "}
                     {(total.baseRtp * 100).toFixed(4)}% paid-spin + {(total.featureRtp * 100).toFixed(4)}% free games, from{" "}
-                    {reference.outcomes.toLocaleString("en-US")} enumerated paid-spin outcomes. This{" "}
-                    {reference.report.rounds.toLocaleString("en-US")} paid-round sample differs by{" "}
-                    <strong>{signed(deltaPp, 2, " pp")}</strong> total RTP.
+                    {reference.outcomes.toLocaleString("en-US")} enumerated paid-spin outcomes.{" "}
+                    {deltaPp === undefined
+                        ? "The sample RTP is unavailable for comparison."
+                        : <>This {reference.report.rounds.toLocaleString("en-US")} paid-round sample differs by <strong>{signed(deltaPp, 2, " pp")}</strong> total RTP.</>}
                 </Text>
                 <Text size="sm" mt={4}>
                     {reference.baseComponent === undefined
@@ -163,7 +168,7 @@ function ExactReferencePanel({reference}: {reference: ExactReferenceView}) {
                         This sample&apos;s base-game partition is RTP{" "}
                         <strong>{(reference.baseComponent.rtp * 100).toFixed(4)}%</strong>{" "}
                         (Δ <strong>{signed((reference.baseComponent.rtp - reference.analysis.rtp) * 100, 2, " pp")}</strong>).
-                        The total sample RTP is <strong>{(reference.report.rtp * 100).toFixed(2)}%</strong>
+                        The total sample RTP is <strong>{reference.report.rtpUnavailable === undefined ? `${(reference.report.rtp * 100).toFixed(2)}%` : "unavailable (no paid round completed)"}</strong>
                         {reference.featureContribution === undefined
                             ? ""
                             : `, including ${(reference.featureContribution * 100).toFixed(2)} pp from feature games`}.
@@ -610,7 +615,7 @@ export function SimulationTab({
         if (historicalResult || reviewedDetail.status !== "loaded" || exactMathView?.status !== "ok" || "modes" in reviewedDetail.report) return undefined;
         const report = reviewedDetail.report;
         const analysis = exactMathView.analysis;
-        const interval = report.rtpConfidenceInterval95;
+        const interval = report.rtpUnavailable === undefined ? report.rtpConfidenceInterval95 : undefined;
         const freeGamesRtp = exactMathView.freeGamesRtp?.status === "available" ? exactMathView.freeGamesRtp : undefined;
         const baseComponent = report.breakdown?.find((component) => component.category === "base");
         const featureContribution = report.breakdown === undefined
@@ -623,7 +628,7 @@ export function SimulationTab({
             freeGamesRtp,
             baseComponent,
             featureContribution,
-            deltaPp: (report.rtp - analysis.rtp) * 100,
+            deltaPp: report.rtpUnavailable === undefined ? (report.rtp - analysis.rtp) * 100 : 0,
             interval,
             intervalContainsExact: interval === undefined ? undefined : interval.low <= analysis.rtp && analysis.rtp <= interval.high,
             outcomes: exactMathView.outcomeCount,

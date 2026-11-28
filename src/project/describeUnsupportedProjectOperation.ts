@@ -86,10 +86,14 @@ export function describeUnsupportedProjectOperation(
         const recovery = "Inspect or analyze these native weights, or save the reviewed candidate to a new destination. Reconstructing/exporting a number-weighted library requires the original compatible POKIE export.";
         return {detectedType: project.type, operation, missingCapability: requiredCapability, alternatives, recovery, message: `This native Stake candidate cannot ${action}. ${recovery}`};
     }
-    const recovery =
-        alternatives.length > 0
-            ? ` You can ${action} with ${alternatives.map(describeProjectType).join(" or ")}.`
-            : ` POKIE cannot ${action} for any project yet.`;
+    let recovery: string;
+    if (operation === "edit") {
+        recovery = " Game designs are edited as Blueprint files; a built package is read-only. Edit or rebuild from its source Blueprint.";
+    } else if (alternatives.length > 0) {
+        recovery = ` You can ${action} with ${alternatives.map(describeProjectType).join(" or ")}.`;
+    } else {
+        recovery = ` POKIE cannot ${action} for any project yet.`;
+    }
     const inspectRecovery = ' Run "pokie inspect <path>" to see available next actions.';
 
     return {

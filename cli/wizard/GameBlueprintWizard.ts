@@ -1,6 +1,7 @@
 import {
     ScreenProjection,
     SlotGameNameGenerator,
+    estimateFreeGamesRetriggerRisk,
     type GameBlueprint,
     type GameBlueprintInfo,
     type GameBlueprintMechanics,
@@ -17,6 +18,12 @@ import type {WizardResult} from "./WizardResult.js";
 // mirrors the shape of the preset's own weights without hardcoding a second copy of its values.
 const FALLBACK_WEIGHT_BASE = 4;
 const FALLBACK_WEIGHT_STEP = 2;
+// Special symbols are not ordinary filler: a wild substitutes for everything and a scatter can start a
+// feature. Giving an unknown wild/scatter the ordinary rarest-first ladder made a new "S" the most
+// common symbol on the reels (weight 14 of 54 in the starter), which turned a normal 3:8 free-games
+// award into an unbounded retrigger chain. Keep both deliberately rare unless the author edits them.
+const FALLBACK_SPECIAL_WEIGHT = 1;
+const SPECIAL_WEIGHT_CAP = 2;
 
 // Lowest match count a generated default paytable ladder pays for, when the preset's own entry for a
 // symbol doesn't fit the chosen reel count. Clamped down for tiny reel counts by the caller.
@@ -123,7 +130,7 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
                         'unchanged here. Use "pokie reel generate" to adjust it.',
                 );
             } else {
-                ({reelStrips, symbolWeights} = await this.askReelWeighting(prompt, symbols, reels, editing));
+                ({reelStrips, symbolWeights} = await this.askReelWeighting(prompt, symbols, reels, editing, wilds ?? [], scatters ?? []));
             }
             const mechanics = await this.askMechanics(prompt, scatters ?? [], editing);
             const outDir = await this.askOutDir(prompt, manifest.id, options?.destination);
@@ -150,6 +157,7 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
                 ...(mechanics !== undefined ? {mechanics} : {}),
             };
 
+            this.warnAboutFreeGamesRetriggerRisk(blueprint);
             return {blueprint, outDir};
         } catch (error) {
             if (error instanceof WizardCancelled) {
@@ -432,8 +440,10 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
         symbols: string[],
         reels: number,
         editing?: boolean,
+        wilds: string[] = [],
+        scatters: string[] = [],
     ): Promise<{reelStrips?: string[][]; symbolWeights?: Record<string, number>}> {
-        const defaultWeights = this.defaultSymbolWeightsFor(symbols);
+        const defaultWeights = this.defaultSymbolWeightsFor(symbols, wilds, scatters);
         // Only offered when reel count hasn't changed this run -- reel N's old strip has nothing to do
         // with reel N once the reel count itself has been edited.
         const existingStrips = editing ? this.defaults.reelStrips : undefined;
@@ -573,11 +583,14 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
     // weight for every symbol it knows (so an Enter-only run gets exactly the preset's weighting), and
     // a rarest-first fallback for any symbol it doesn't. Every symbol is always covered, which is what
     // keeps the weighting compatible with the symbol list rather than only with the default one.
-    private defaultSymbolWeightsFor(symbols: string[]): Record<string, number> {
+    private defaultSymbolWeightsFor(symbols: string[], wilds: string[] = [], scatters: string[] = []): Record<string, number> {
         const presetWeights = this.defaults.symbolWeights ?? {};
+        const special = new Set([...wilds, ...scatters]);
         const weights: Record<string, number> = {};
         symbols.forEach((symbol, index) => {
-            weights[symbol] = presetWeights[symbol] ?? FALLBACK_WEIGHT_BASE + index * FALLBACK_WEIGHT_STEP;
+            weights[symbol] = special.has(symbol)
+                ? Math.min(presetWeights[symbol] ?? FALLBACK_SPECIAL_WEIGHT, SPECIAL_WEIGHT_CAP)
+                : presetWeights[symbol] ?? FALLBACK_WEIGHT_BASE + index * FALLBACK_WEIGHT_STEP;
         });
         return weights;
     }
@@ -585,6 +598,17 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
     private formatPayouts(payouts: Record<string, number>): string {
         const pairs = Object.entries(payouts).map(([times, multiplier]) => `${times}:${multiplier}`);
         return pairs.length > 0 ? pairs.join(",") : SKIP_ANSWER;
+    }
+
+    private warnAboutFreeGamesRetriggerRisk(blueprint: GameBlueprint): void {
+        const risk = estimateFreeGamesRetriggerRisk(blueprint);
+        if (risk === undefined || risk.capped || risk.retriggerFactor < 1) return;
+        console.log(
+            `  warning  This free-games setup is expected to retrigger itself indefinitely: ` +
+                `trigger ~${(risk.triggerProbability * 100).toFixed(2)}%, average award ${risk.expectedAward.toFixed(2)} free games, ` +
+                `retrigger factor ${risk.retriggerFactor.toFixed(2)} (>= 1). A simulation can spend its whole budget without completing a paid round. ` +
+                `Lower the scatter weight/awards or add mechanics.freeGames.maxFreeGames.`,
+        );
     }
 
     private formatWeights(weights: Record<string, number>): string {

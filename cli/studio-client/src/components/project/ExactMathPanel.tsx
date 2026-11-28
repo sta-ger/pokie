@@ -151,6 +151,7 @@ export function ExactMathPanel({
     const [error, setError] = useState<string>();
     const [starting, setStarting] = useState(false);
     const [job, setJob] = useState<StudioOutcomeLibraryGenerateJobView>();
+    const [preflightEta, setPreflightEta] = useState<{fullBuild?: string; rawEnumeration?: string}>();
     const [notice, setNotice] = useState<string>();
     const [lastDurationMs, setLastDurationMs] = useState<number>();
     const [rebuildDeferred, setRebuildDeferred] = useState(false);
@@ -307,6 +308,7 @@ export function ExactMathPanel({
         setStarting(true);
         setError(undefined);
         setNotice(undefined);
+        setPreflightEta(undefined);
         (async () => {
             await cancelTrackedJob();
             const startGeneration = async (): Promise<StudioOutcomeLibraryGenerateJobView | undefined> => {
@@ -324,10 +326,10 @@ export function ExactMathPanel({
                     setError(estimate.error);
                     return undefined;
                 }
+                const formatSpace = (value: number | string): string =>
+                    typeof value === "number" ? value.toLocaleString("en-US") : value;
                 if (estimate.requiresBounded) {
                     setStarting(false);
-                    const formatSpace = (value: number | string): string =>
-                        typeof value === "number" ? value.toLocaleString("en-US") : value;
                     setError(
                         `This design has ${formatSpace(
                             estimate.totalOutcomeSpaceSize,
@@ -337,6 +339,18 @@ export function ExactMathPanel({
                     );
                     return undefined;
                 }
+                if (estimate.oneClickExactEligible === false) {
+                    setStarting(false);
+                    const planning = estimate.estimatedDuration?.fullBuild;
+                    setError(
+                        `This design has ${formatSpace(estimate.totalOutcomeSpaceSize)} possible reel-stop combinations, above Studio's one-click exact limit of ${formatSpace(
+                            estimate.oneClickExactLimit ?? 100_000,
+                        )}.${planning === undefined ? "" : ` A full exact build is estimated at ${planning}.`} ` +
+                            "Use Build/Export → Outcome tables to generate an exact table with an explicit destination, or generate a sampled table there.",
+                    );
+                    return undefined;
+                }
+                setPreflightEta(estimate.estimatedDuration);
                 return startOutcomeLibraryGeneration(fetchImpl, {
                     generation: "exact",
                     preflightToken: estimate.preflightToken,
@@ -473,6 +487,7 @@ export function ExactMathPanel({
         ? formatElapsed((elapsedMs / measuredCurrent) * (measuredTotal - measuredCurrent))
         : undefined;
     let etaLabel: string | undefined;
+    const planningEtaLabel = preflightEta?.fullBuild === undefined ? undefined : `planning ETA ${preflightEta.fullBuild}`;
     if (
         active &&
         measuredCurrent !== undefined &&
@@ -480,7 +495,13 @@ export function ExactMathPanel({
         measuredCurrent > 0 &&
         measuredTotal > measuredCurrent
     ) {
-        etaLabel = estimate === undefined ? "estimating…" : `rough ETA ~${estimate}`;
+        // A planning estimate is available immediately, before enough raw draws exist for a measured
+        // rate. Prefer it over a bare "estimating…" so the card never looks frozen during the first
+        // seconds of a large enumeration.
+        etaLabel = estimate === undefined ? planningEtaLabel ?? "estimating…" : `rough ETA ~${estimate}`;
+    }
+    if (active && etaLabel === undefined && planningEtaLabel !== undefined) {
+        etaLabel = planningEtaLabel;
     }
     const stageLabel = durable?.stage ?? STAGE_LABELS[job?.lifecycleStage ?? ""] ?? job?.lifecycleStage ?? "Working";
     const progressLabel = formatProgressLabel(measuredCurrent, measuredTotal, measuredUnit);
@@ -987,8 +1008,8 @@ export function ExactMathPanel({
                 </Alert>
             )}
             {active && (
-                <Alert color="blue" mb="sm" title="Generating exact outcomes">
-                    <Text size="sm">
+                <Alert color="blue" mb="sm" title="Generating exact outcomes" data-pokie-exact-progress="true">
+                    <Text size="sm" data-pokie-exact-progress-line="true" data-pokie-exact-eta={etaLabel ?? "none"}>
                         {stageLabel} · {formatElapsed(elapsedMs)} elapsed
                         {progressLabel === undefined ? "" : ` · ${progressLabel}`}
                         {etaLabel === undefined ? "" : ` · ${etaLabel}`}

@@ -257,7 +257,8 @@ export class ReplayRecorder implements ReplayRecording, PreGeneratedReplayRecord
         const unit = selector ? "step" : options.unit;
         const commands = selector ? executedCommands : options.entryCommands;
         return {
-            auditStatus: "legacy-best-effort",
+            auditStatus: "seed-forward",
+            auditUnavailableReason: "This replay replayed the recorded seed and commands forward; it is not an exact captured-session audit.",
             ...(unit ? {unit} : {}), ...(commands ? {commands} : {}), ...(selector ? {modePolicy: {betModeId: options.betModeId!, selection: "repeat-when-available" as const}} : {}), ...(logicalRound ? {logicalRound} : {}),
             sessionId: crypto.randomUUID(),
             game: {id: manifest.id, name: manifest.name, version: manifest.version},

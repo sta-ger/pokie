@@ -11,7 +11,7 @@ import {AdvancedDisclosure} from "./AdvancedDisclosure";
 // precision verdict beside the intervals; supporting advice is an explicit read.
 export function SimulationAssessment({view, compact = false}: {view: SingleSimulationReportView; compact?: boolean}) {
     const limitations = view.diagnostics?.coverageLimitations ?? [];
-    const rtpInterval = view.rtpConfidenceInterval95;
+    const rtpInterval = view.rtpUnavailable === undefined ? view.rtpConfidenceInterval95 : undefined;
     // A target-precision run uses one worker in Studio, so the persisted tolerance is the combined
     // sample's target. Older/CLI multi-worker reports keep a per-worker tolerance; fall back to the
     // generic ±1 pp advice for those instead of mislabeling their target.

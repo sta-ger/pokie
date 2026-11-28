@@ -84,6 +84,7 @@ export type SingleSimulationReportView = {
     totalBet: number;
     totalWin: number;
     rtp: number;
+    rtpUnavailable?: {reason: "no-completed-paid-rounds" | "insufficient-completed-paid-rounds"; message: string};
     hitFrequency: number;
     maxWin: number;
     averageBet?: number;
@@ -122,6 +123,11 @@ export type SimulationReportSetView = {
 export type SimulationReportView = SingleSimulationReportView | SimulationReportSetView;
 
 /** True when this report observed any feature play, so whole-round metrics differ from paid-spin metrics. */
+/** Human-facing RTP label; never formats an unavailable estimate as a percentage. */
+export function formatSimulationRtp(view: Pick<SingleSimulationReportView, "rtp" | "rtpUnavailable">, digits = 2): string {
+    return view.rtpUnavailable === undefined ? `${(view.rtp * 100).toFixed(digits)}%` : "n/a";
+}
+
 export function simulationHasFeatures(view: SingleSimulationReportView): boolean {
     const features = view.analytics?.features;
     if (features !== undefined) return Object.values(features).some((feature) => feature.entries > 0);
@@ -164,6 +170,7 @@ export function describeSimulationReport(
         totalBet: report.totalBet,
         totalWin: report.totalWin,
         rtp: report.rtp,
+        rtpUnavailable: report.rtpUnavailable,
         hitFrequency: report.hitFrequency,
         maxWin: report.maxWin,
         averageBet: report.averageBet,
