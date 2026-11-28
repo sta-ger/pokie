@@ -25,6 +25,17 @@ describe("suggestNextTunableValue", () => {
         expect(decimal).toEqual({value: 8.88, integer: false});
     });
 
+    it("rounds the suggested value to the selected paytable precision", () => {
+        const evaluations = [
+            {parameters: {"/paytable/A/3": 8.5}, measured: [0.9]},
+            {parameters: {"/paytable/A/3": 8.75}, measured: [0.94]},
+        ];
+        expect(suggestNextTunableValue("/paytable/A/3", 0.96, evaluations, 1)).toEqual({value: 9, integer: true});
+        expect(suggestNextTunableValue("/paytable/A/3", 0.96, evaluations, 0.5)).toEqual({value: 9, integer: false});
+        expect(suggestNextTunableValue("/paytable/A/3", 0.96, evaluations, 0.1)).toEqual({value: 8.9, integer: false});
+        expect(suggestNextTunableValue("/paytable/A/3", 0.96, evaluations, 0.01)).toEqual({value: 8.88, integer: false});
+    });
+
     it("does not suggest a value that was already evaluated or has no usable slope", () => {
         const evaluations = [
             {parameters: {"/paytable/A/3": 8}, measured: [0.84]},

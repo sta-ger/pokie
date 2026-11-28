@@ -104,6 +104,7 @@ export function OverviewTab({
     exactMathRefreshKey,
     autoComputeExactMath,
     autoRefreshStaleExactMath,
+    autoRebuildExactMath,
     onExactMathGenerated,
 }: {
     header: Extract<ProjectHeaderView, {status: "loaded"}>;
@@ -117,8 +118,10 @@ export function OverviewTab({
     exactMathRefreshKey?: number;
     /** Continue a draft exact-math preview by computing the saved project's own table on first load. */
     autoComputeExactMath?: boolean;
-    /** Recompute a stale table once after any successful save/apply, instead of making the user hunt for the button. */
+    /** Recompute a stale table once after an ordinary save, instead of making the user hunt for the button. */
     autoRefreshStaleExactMath?: number;
+    /** Start the stale-table rebuild automatically after a reviewed optimization Apply; cancellable in the card. */
+    autoRebuildExactMath?: number;
     /** Called after exact-math generation completes, so sibling panels can refresh their RTP hint. */
     onExactMathGenerated?: () => void;
 }) {
@@ -142,7 +145,7 @@ export function OverviewTab({
                 onOpenSimulation={onOpenSimulation}
                 exact={exactSummary}
             />
-            {header.type !== "wasm" && canGenerateExact && <ExactMathPanel projectRoot={header.projectRoot} sourceRevision={sourceRevision} refreshKey={exactMathRefreshKey} autoRefreshStale={autoRefreshStaleExactMath} featureCheck={validation.status === "success" ? validation.summary.advanced : undefined} autoCompute={autoComputeExactMath} onGenerated={onExactMathGenerated} onStatusChange={setExactMathStatus} onSummaryChange={setExactSummary} onOpenPlay={playable ? onOpenPlay : undefined} />}
+            {header.type !== "wasm" && canGenerateExact && <ExactMathPanel projectRoot={header.projectRoot} sourceRevision={sourceRevision} refreshKey={exactMathRefreshKey} autoRefreshStale={autoRefreshStaleExactMath} autoRebuildExact={autoRebuildExactMath} featureCheck={validation.status === "success" ? validation.summary.advanced : undefined} autoCompute={autoComputeExactMath} onGenerated={onExactMathGenerated} onStatusChange={setExactMathStatus} onSummaryChange={setExactSummary} onOpenPlay={playable ? onOpenPlay : undefined} />}
             {header.type !== "wasm" && !canGenerateExact && (
                 <Text size="sm" c="dimmed" mb="md" data-pokie-exact-math-unavailable>
                     Exact math is unavailable for this package: its entry module does not implement{" "}

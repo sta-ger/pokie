@@ -1269,7 +1269,7 @@ test.describe.serial("managed project labels", () => {
         await expect(events.getByRole("row", {name: /A × 3/})).toContainText("1.9200%");
     });
 
-    test("apply asks for confirmation and offers a timed exact-math rebuild", async ({page}) => {
+    test("apply asks for confirmation and rebuilds exact math automatically", async ({page}) => {
         // Exact optimization evaluates several complete outcome sets; leave a generous bound for a
         // loaded CI host while still failing a genuinely stuck job.
         test.setTimeout(360_000);
@@ -1313,16 +1313,18 @@ test.describe.serial("managed project labels", () => {
         // show the newly saved payout without a manual reload.
         const tunedRow = page.getByRole("row", {name: /A, 3 symbols payout/});
         await expect(tunedRow.getByRole("cell").nth(2)).toHaveText("7", {timeout: 30_000});
-        // A reviewed Apply invalidates the stored exact table. Studio asks before a potentially slow
-        // rebuild instead of starting it silently; the prompt includes a time expectation and a
-        // "Later" escape hatch.
-        const rebuildChoice = page.locator('[data-pokie-exact-rebuild-choice="true"]');
-        await expect(rebuildChoice).toBeVisible({timeout: 120_000});
-        await expect(rebuildChoice).toContainText(/last exact rebuild took|Typical rebuilds/);
-        await expect(rebuildChoice.getByRole("button", {name: "Rebuild now"})).toBeVisible();
-        await expect(rebuildChoice.getByRole("button", {name: "Later"})).toBeVisible();
-        await rebuildChoice.getByRole("button", {name: "Rebuild now"}).click();
-        await expect(page.getByText("At a glance", {exact: true}).first()).toBeVisible({timeout: 180_000});
+        // A reviewed Apply invalidates the stored exact table and starts its rebuild automatically.
+        // The existing progress card is cancellable; the ordinary Save path keeps the explicit
+        // Rebuild/Later prompt, so this test must see no rebuild-choice prompt here.
+        await expect(page.locator('[data-pokie-exact-rebuild-choice="true"]')).toHaveCount(0);
+        const autoProgress = page.locator('[data-pokie-exact-progress="true"]');
+        const atAGlance = page.getByText("At a glance", {exact: true}).first();
+        await expect(autoProgress.or(atAGlance)).toBeVisible({timeout: 120_000});
+        if (await autoProgress.isVisible().catch(() => false)) {
+            await expect(page.locator('[data-pokie-exact-auto-rebuild="true"]')).toBeVisible();
+            await expect(autoProgress.getByRole("button", {name: /Cancel/})).toBeVisible();
+        }
+        await expect(atAGlance).toBeVisible({timeout: 180_000});
         await expect(page.getByText(/computed from a different saved design/)).toHaveCount(0);
         // Switching tabs unmounts the optimization panel, not the 15-minute server receipt. Undo must
         // remain available when the designer comes back to inspect the applied values.
@@ -1351,6 +1353,12 @@ test.describe.serial("managed project labels", () => {
 
     test("saving a paytable edit refreshes Overview validation without a reload", async ({page}) => {
         await page.goto("/");
+        // This test needs an exact table so the later Save can make it stale; when run alone (a
+        // filtered invocation), compute one first instead of depending on a previous test's table.
+        if (await page.getByText(/No exact outcome table exists for this saved design yet/).isVisible().catch(() => false)) {
+            await page.getByRole("button", {name: /^Compute exact outcome table$/}).click();
+            await expect(page.getByText("At a glance", {exact: true}).first()).toBeVisible({timeout: 120_000});
+        }
         await page.getByRole("button", {name: "Game design", exact: true}).click();
         await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
         const payout = page.getByRole("textbox", {name: "A, 5 symbols payout"});
@@ -1373,7 +1381,9 @@ test.describe.serial("managed project labels", () => {
 
         await page.getByRole("button", {name: "Game design", exact: true}).click();
         await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
-        await page.getByRole("textbox", {name: "A, 5 symbols payout"}).fill("32");
+        // Use a value different from the one the exact table was computed for (32), otherwise the
+        // saved design is identical again and there is correctly nothing stale to rebuild.
+        await page.getByRole("textbox", {name: "A, 5 symbols payout"}).fill("31");
         await page.getByRole("textbox", {name: "A, 5 symbols payout"}).press("Tab");
         await page.getByRole("button", {name: "Save", exact: true}).click();
         await expect(page.getByRole("button", {name: "Save", exact: true})).toHaveCount(0, {timeout: 60_000});

@@ -42,6 +42,7 @@ test("an exact table is reused across tabs and can suggest optimization candidat
     await expect(page.getByText("Reading exact math…", {exact: true})).toHaveCount(0);
 
     await page.getByText("Show field list", {exact: true}).click();
+    await expect(page.getByRole("radiogroup", {name: "Round suggested values"})).toBeVisible();
     await page.getByLabel("Target (%)").fill("90");
     const candidates = page.getByRole("textbox", {name: /Candidate values for/}).first();
     const before = await candidates.inputValue();

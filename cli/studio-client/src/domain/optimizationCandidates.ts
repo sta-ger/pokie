@@ -6,6 +6,35 @@ import {
     type OptimizationTarget,
 } from "./optimizationRequest";
 
+/**
+ * Producer-selected precision for suggested candidate values. The authored paytable may use whole
+ * credits, half-credit steps or decimals; the suggestion engine must follow that policy rather than
+ * silently choosing one. "0.01" keeps the precise linear estimate; the coarser options are for
+ * paytables that cannot accept fractional values.
+ */
+export type CandidateRounding = 1 | 0.5 | 0.1 | 0.01;
+
+export const CANDIDATE_ROUNDING_OPTIONS: readonly {value: CandidateRounding; label: string}[] = [
+    {value: 1, label: "Whole"},
+    {value: 0.5, label: "0.5"},
+    {value: 0.1, label: "0.1"},
+    {value: 0.01, label: "0.01"},
+];
+
+export function describeCandidateRounding(rounding: CandidateRounding): string {
+    if (rounding === 1) return "whole numbers";
+    return `${rounding} steps`;
+}
+
+/** Round to the nearest accepted paytable step without leaking binary floating-point tails. */
+export function roundCandidateValue(value: number, rounding: CandidateRounding): number {
+    if (!Number.isFinite(value) || value < 0) return 0;
+    if (rounding === 1) return Math.round(value);
+    if (rounding === 0.5) return Number((Math.round(value * 2) / 2).toFixed(1));
+    if (rounding === 0.1) return Number((Math.round(value * 10) / 10).toFixed(1));
+    return Number((Math.round(value * 100) / 100).toFixed(2));
+}
+
 export type TunableCandidateSuggestion = {
     readonly values: number[];
     readonly source: "exact-contribution" | "broad-range";
@@ -14,20 +43,14 @@ export type TunableCandidateSuggestion = {
     readonly estimate?: number;
 };
 
-function roundCandidate(value: number, integer: boolean): number {
-    if (!Number.isFinite(value) || value < 0) return 0;
-    return integer ? Math.round(value) : Math.round(value * 100) / 100;
-}
-
-function candidateLadder(suggested: number, integer: boolean, current: number | undefined): number[] {
-    const step = integer ? 1 : 0.5;
+function candidateLadder(suggested: number, rounding: CandidateRounding, current: number | undefined): number[] {
+    const step = rounding;
     const values = [-2, -1, 0, 1, 2]
-        .map((offset) => roundCandidate(suggested + offset * step, integer))
+        .map((offset) => roundCandidateValue(suggested + offset * step, rounding))
         .filter((value) => value >= 0);
-    // Keep the precise linear estimate in the ladder even when the field's authored value is an
-    // integer. An integer-only ladder can miss a reachable fractional target (for example 8.19),
-    // which previously made "Suggest candidates" look like a no-op and forced a second failed run.
-    values.push(Math.round(suggested * 100) / 100);
+    // Keep the rounded linear estimate in the ladder. A producer who has chosen whole-number
+    // precision should see 8, not an unreachable 8.19; a producer who chose 0.01 should see 8.19.
+    values.push(roundCandidateValue(suggested, rounding));
     if (current !== undefined) values.push(current);
     return [...new Set(values)].sort((left, right) => left - right);
 }
@@ -52,7 +75,7 @@ function broadRange(current: number | undefined): number[] {
         current * 1.25,
         current * 1.5,
         current * 2,
-    ].map((value) => roundCandidate(value, false)))].sort((left, right) => left - right);
+    ].map((value) => roundCandidateValue(value, 0.01)))].sort((left, right) => left - right);
 }
 
 function currentRtpForScope(exactMath: StudioExactMathView, scope: OptimizationPolicy["scope"]): {
@@ -86,12 +109,15 @@ export function suggestTunableCandidates({
     scope,
     model,
     exactMath,
+    rounding,
 }: {
     path: string;
     target: OptimizationTarget | undefined;
     scope: OptimizationPolicy["scope"];
     model: GameModelProjection | undefined;
     exactMath: StudioExactMathView | undefined;
+    /** Producer-selected paytable precision. Defaults to the authored value's natural precision. */
+    rounding?: CandidateRounding;
 }): TunableCandidateSuggestion | undefined {
     const current = tunableCurrentValue(path, model);
     const broad: TunableCandidateSuggestion = {
@@ -118,9 +144,9 @@ export function suggestTunableCandidates({
             note: "This field's exact RTP contribution is smaller than the requested move. Lowering or raising it alone would need a negative/zero payout, so tune a larger contributor or add another field.",
         };
     }
-    const integer = Number.isInteger(current);
-    const estimate = Math.round(raw * 100) / 100;
-    const values = candidateLadder(raw, integer, current);
+    const effectiveRounding = rounding ?? 0.01;
+    const estimate = roundCandidateValue(raw, effectiveRounding);
+    const values = candidateLadder(raw, effectiveRounding, current);
     const extreme = raw > current * 10;
     return {
         values,
@@ -128,6 +154,6 @@ export function suggestTunableCandidates({
         estimate,
         note: extreme
             ? `Estimated from this field's exact RTP contribution, but the estimate (${estimate}) is more than 10× the current value. Verify the field choice before running the search.`
-            : `Estimated from this field's exact RTP contribution. The ladder includes the precise estimate ${estimate}; the exact search confirms it. Round to your paytable's own precision before applying if needed.`,
+            : `Estimated from this field's exact RTP contribution, rounded to ${describeCandidateRounding(effectiveRounding)}. The ladder includes ${estimate}; the exact search confirms it.`,
     };
 }

@@ -28,9 +28,9 @@ current saved design: whole-round RTP, hit frequency, volatility and the largest
 It then checks the design and shows **Exact math** when a compatible Outcome Library exists; if none exists yet,
 **Compute exact outcome table** generates one and then shows exact RTP, the complete payout distribution, and
 line/symbol contributions. The exact card covers paid spins; the producer summary is where whole-round behaviour lives.
-A successful Save or optimization Apply marks a stale exact table as out of date and offers a one-click exact-table
-rebuild instead of silently leaving old numbers looking current. The same permanent **Rebuild exact outcome table**
-action remains available after a reload. **Math preview** in Game design is a draft/read-only preview only; it does not write the project's stored
+An ordinary Save marks a stale exact table as out of date and offers a one-click exact-table rebuild. A reviewed
+optimization Apply starts that rebuild automatically, with the same cancellable progress card; the old numbers are never
+shown as current. The permanent **Rebuild exact outcome table** action remains available after a reload. **Math preview** in Game design is a draft/read-only preview only; it does not write the project's stored
 outcome table. After saving, the preview stays visible for the saved design, and **Compute exact outcome table** on
 Overview writes the table that other Studio views treat as exact. **Play** runs real local rounds. **Simulation** estimates RTP; its optional **Target precision** keeps
 **Plays** as a ceiling and stops once the 95% RTP interval is tight enough. **Build/Export** writes a game package or

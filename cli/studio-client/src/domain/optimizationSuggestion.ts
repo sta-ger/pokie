@@ -1,3 +1,5 @@
+import {roundCandidateValue, type CandidateRounding} from "./optimizationCandidates";
+
 type Evaluation = {
     parameters: Record<string, number | string>;
     measured?: number[];
@@ -13,6 +15,7 @@ export function suggestNextTunableValue(
     path: string,
     target: number,
     evaluations: readonly Evaluation[],
+    rounding?: CandidateRounding,
 ): {value: number; integer: boolean} | undefined {
     const points: {x: number; y: number}[] = [];
     for (const evaluation of evaluations) {
@@ -43,8 +46,13 @@ export function suggestNextTunableValue(
     const rawValue = left.x + (target - left.y) / slope;
     if (!Number.isFinite(rawValue) || rawValue <= 0) return undefined;
 
-    const integer = unique.every((point) => Number.isInteger(point.x));
-    const value = integer ? Math.round(rawValue) : Math.round(rawValue * 100) / 100;
+    const integer = rounding === undefined ? unique.every((point) => Number.isInteger(point.x)) : rounding === 1;
+    let value: number;
+    if (rounding === undefined) {
+        value = integer ? Math.round(rawValue) : Math.round(rawValue * 100) / 100;
+    } else {
+        value = roundCandidateValue(rawValue, rounding);
+    }
     if (unique.some((point) => point.x === value)) return undefined;
     return {value, integer};
 }

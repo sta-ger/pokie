@@ -1177,6 +1177,10 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     // offer a stale-table rebuild once instead of leaving old numbers on screen until a manual Recompute.
     // It is a one-shot token, never a loop: choosing Rebuild does not itself save the design.
     const [autoRefreshStaleExactMathKey, setAutoRefreshStaleExactMathKey] = useState<number | undefined>(undefined);
+    // A reviewed optimization Apply rebuilds automatically; an ordinary Save keeps the one-shot
+    // prompt so a producer can choose Later. These are separate tokens because the two paths have
+    // different cost/frequency (Apply is a deliberate reviewed action, Save can happen often).
+    const [autoRebuildExactMathKey, setAutoRebuildExactMathKey] = useState<number | undefined>(undefined);
     // A completed exact-math generation should refresh the optimizer's RTP hint without resetting
     // the optimizer's own reviewed result or in-progress request.
     const [exactMathHintKey, setExactMathHintKey] = useState(0);
@@ -1184,13 +1188,17 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     // Both in-place authoring surfaces change the source used by simulation and optimization.
     // Retire pending reads as well as the visible report, while leaving owned
     // jobs attached so saving during a run never removes its Cancel control.
-    const handleBlueprintSaved = (sourceRevision?: string): void => {
+    const handleBlueprintSaved = (sourceRevision?: string, options?: {autoRebuildExact?: boolean}): void => {
         if (projectKey !== undefined) setOptimizerSourceChange({projectRoot: projectKey, sourceRevision});
         setExactMathRefreshKey((value) => value + 1);
-        // Any successful Save can change the saved math, not just an optimization Apply. Offer one
-        // rebuild after the save settles so Overview never leaves an old exact table looking current
-        // until a manual Recompute. The token is one-shot per save, so it cannot loop with generation.
-        setAutoRefreshStaleExactMathKey((value) => (value ?? 0) + 1);
+        // An ordinary Save offers one rebuild; a reviewed optimization Apply starts it automatically
+        // with the existing cancellable progress card. Both tokens are one-shot, so neither loops
+        // with generation.
+        if (options?.autoRebuildExact === true) {
+            setAutoRebuildExactMathKey((value) => (value ?? 0) + 1);
+        } else {
+            setAutoRefreshStaleExactMathKey((value) => (value ?? 0) + 1);
+        }
         // Saving a design changes the project-level validation report too. Refresh it here instead of
         // leaving Overview's card on the validation result read before the write (the card could even
         // describe the previous payout after the file already contained the new one).
@@ -1216,9 +1224,9 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     };
 
     const handleOptimizationApplied = (): void => {
-        // A reviewed Apply is a save too; handleBlueprintSaved already schedules the one-shot rebuild
-        // and invalidates the other screens.
-        handleBlueprintSaved();
+        // A reviewed Apply is a save too; it starts the exact rebuild automatically (the progress
+        // card keeps a Cancel action) and invalidates the other screens.
+        handleBlueprintSaved(undefined, {autoRebuildExact: true});
     };
 
     const resetProjectState = useCallback(() => {
@@ -1612,7 +1620,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         <>
                             {activeTab === "overview" && header.status === "loaded" && (
                                 <>
-                                    <OverviewTab header={header} validation={validation} onRevalidate={runValidate} onOpenPlay={() => setActiveTab("play")} onOpenSimulation={() => setActiveTab("simulation")} sourceRevision={optimizerSourceChange?.projectRoot === header.projectRoot ? optimizerSourceChange.sourceRevision : undefined} exactMathRefreshKey={exactMathRefreshKey} autoComputeExactMath={autoComputeExactMath} autoRefreshStaleExactMath={autoRefreshStaleExactMathKey} onExactMathGenerated={() => setExactMathHintKey(value => value + 1)} />
+                                    <OverviewTab header={header} validation={validation} onRevalidate={runValidate} onOpenPlay={() => setActiveTab("play")} onOpenSimulation={() => setActiveTab("simulation")} sourceRevision={optimizerSourceChange?.projectRoot === header.projectRoot ? optimizerSourceChange.sourceRevision : undefined} exactMathRefreshKey={exactMathRefreshKey} autoComputeExactMath={autoComputeExactMath} autoRefreshStaleExactMath={autoRefreshStaleExactMathKey} autoRebuildExactMath={autoRebuildExactMathKey} onExactMathGenerated={() => setExactMathHintKey(value => value + 1)} />
                                     {header.type === "wasm" && (
                                         <WasmManifestInspection
                                             projectRoot={header.projectRoot}

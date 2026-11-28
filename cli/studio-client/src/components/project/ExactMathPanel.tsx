@@ -122,6 +122,7 @@ export function ExactMathPanel({
     sourceRevision,
     refreshKey,
     autoRefreshStale,
+    autoRebuildExact,
     featureCheck,
     autoCompute,
     onGenerated,
@@ -134,6 +135,8 @@ export function ExactMathPanel({
     refreshKey?: number;
     /** A new token means "the saved design just changed; offer a stale-table rebuild once instead of running it silently". */
     autoRefreshStale?: number;
+    /** A new token from a reviewed optimization Apply starts the stale-table rebuild immediately; its progress card is cancellable. */
+    autoRebuildExact?: number;
     featureCheck?: AdvancedModelValidationReport;
     autoCompute?: boolean;
     onGenerated?: () => void;
@@ -155,6 +158,7 @@ export function ExactMathPanel({
     const [notice, setNotice] = useState<string>();
     const [lastDurationMs, setLastDurationMs] = useState<number>();
     const [rebuildDeferred, setRebuildDeferred] = useState(false);
+    const [autoRebuildToken, setAutoRebuildToken] = useState<number>();
     const loadGeneration = useRef(0);
     const pollGeneration = useRef(0);
     const autoComputeStarted = useRef(false);
@@ -163,6 +167,10 @@ export function ExactMathPanel({
     // request with "job already owns this resource".
     const activeJobId = useRef<string | undefined>(undefined);
     const promptedStaleToken = useRef<number | undefined>(undefined);
+    const autoRebuildStartedToken = useRef<number | undefined>(undefined);
+    // The auto-rebuild effect fires after `start` is defined; a ref keeps the effect independent of
+    // the callback's changing identity without widening its dependency array every render.
+    const startRef = useRef<(() => void) | undefined>(undefined);
 
     const load = (): void => {
         const generation = ++loadGeneration.current;
@@ -187,6 +195,8 @@ export function ExactMathPanel({
         setLastDurationMs(undefined);
         setRebuildDeferred(false);
         promptedStaleToken.current = undefined;
+        autoRebuildStartedToken.current = undefined;
+        setAutoRebuildToken(undefined);
     }, [projectRoot]);
 
     useEffect(() => {
@@ -401,6 +411,8 @@ export function ExactMathPanel({
         });
     };
 
+    startRef.current = start;
+
     useEffect(() => {
         if (!autoCompute || autoComputeStarted.current || view?.status !== "missing") return;
         autoComputeStarted.current = true;
@@ -420,9 +432,20 @@ export function ExactMathPanel({
 
     const active = job !== undefined && !isTerminal(job) && job.status !== "recovery-required";
 
-    // A Save or reviewed Apply changed the saved design. Offer the rebuild once for this token rather
-    // than starting a possibly slow enumeration silently. "Later" leaves the normal stale-state action
-    // in place; a new token offers the choice again.
+    // A reviewed optimization Apply is a deliberate, reviewed action: start its stale-table rebuild
+    // automatically. The existing progress card remains visible and cancellable; a failed auto start
+    // falls back to the normal error/rebuild button instead of looping.
+    useEffect(() => {
+        if (autoRebuildExact === undefined || (view?.status !== "stale" && view?.status !== "missing") || starting || active) return;
+        if (autoRebuildStartedToken.current === autoRebuildExact) return;
+        autoRebuildStartedToken.current = autoRebuildExact;
+        setAutoRebuildToken(autoRebuildExact);
+        setRebuildDeferred(false);
+        startRef.current?.();
+    }, [autoRebuildExact, view?.status, starting, active]);
+
+    // An ordinary Save keeps the one-shot prompt: a producer may prefer to keep working and rebuild
+    // later. (A reviewed Apply uses the automatic path above.)
     useEffect(() => {
         if (autoRefreshStale === undefined || view?.status !== "stale" || starting || active) return;
         if (promptedStaleToken.current === autoRefreshStale) return;
@@ -1036,6 +1059,12 @@ export function ExactMathPanel({
                         out of the current RTP until the replacement is ready.
                         {autoRefreshStale === undefined ? "" : " Studio offered this rebuild because the saved design changed."}
                     </Text>
+                    {autoRebuildToken !== undefined && autoRebuildToken === autoRebuildExact && (
+                        <Text size="xs" c="dimmed" mt={4} data-pokie-exact-auto-rebuild="true">
+                            Studio started this rebuild automatically after the reviewed Apply. Cancel it here if you
+                            want to keep reviewing; the old table is never shown as current.
+                        </Text>
+                    )}
                     <Group mt="xs">
                         {!job.cancellationRequested && (
                             <Button color="red" variant="light" size="xs" onClick={cancel} title="Stop waiting for this rebuild. You can recompute the table later from Overview; the old table is not treated as current.">

@@ -10,6 +10,7 @@ import {
     Code,
     Group,
     NumberInput,
+    SegmentedControl,
     Select,
     Stack,
     Table,
@@ -31,7 +32,7 @@ import type {
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {isOptimizationResultStale} from "../../domain/optimizationResultFreshness";
 import {describeCandidatePaytableSanityWarning} from "../../domain/optimizationCandidateSanity";
-import {suggestTunableCandidates} from "../../domain/optimizationCandidates";
+import {CANDIDATE_ROUNDING_OPTIONS, suggestTunableCandidates, type CandidateRounding} from "../../domain/optimizationCandidates";
 import {suggestNextTunableValue} from "../../domain/optimizationSuggestion";
 import type {useProjectJobs} from "../../hooks/useProjectJobs";
 import {useConfirm} from "../../hooks/useConfirm";
@@ -174,10 +175,12 @@ function OptimizationSummary({
     evidence,
     currentTunables,
     onUseSuggestion,
+    rounding,
 }: {
     evidence: OptimizationEvidence;
     currentTunables?: StudioOptimizationRequest["policy"]["tunables"];
     onUseSuggestion?: (path: string, value: number) => void;
+    rounding: CandidateRounding;
 }) {
     const [suggestionAdded, setSuggestionAdded] = useState<number>();
     const targets = evidence.request.targets;
@@ -190,7 +193,7 @@ function OptimizationSummary({
     const tunables = evidence.request.policy.tunables;
     const suggestion =
         firstTarget !== undefined && evidence.strategy === "exact-finite-v1" && tunables.length === 1
-            ? suggestNextTunableValue(tunables[0]!.path, firstTarget.value, evidence.evaluations ?? [])
+            ? suggestNextTunableValue(tunables[0]!.path, firstTarget.value, evidence.evaluations ?? [], rounding)
             : undefined;
     return (
         <div>
@@ -477,6 +480,9 @@ export function OptimizationPanel({
     const [backup, setBackup] = useState<OptimizationBackupView>();
     const [started, setStarted] = useState<StudioJobView>();
     const [fieldFilter, setFieldFilter] = useState("");
+    // Candidate suggestions are only hints, but they must fit the paytable's own precision. A
+    // producer can choose whole credits/half steps/decimals instead of receiving an impractical 8.19.
+    const [candidateRounding, setCandidateRounding] = useState<CandidateRounding>(0.01);
     const [customField, setCustomField] = useState("");
     const [showFieldPaths, setShowFieldPaths] = useState(false);
     const [fieldSelectionNotice, setFieldSelectionNotice] = useState<string>();
@@ -982,6 +988,7 @@ export function OptimizationPanel({
                 <OptimizationSummary
                     evidence={result.evidence}
                     currentTunables={request?.policy.tunables}
+                    rounding={candidateRounding}
                     onUseSuggestion={(path, value) => {
                         const tunable = request?.policy.tunables.find((entry) => entry.path === path);
                         if (tunable === undefined) return;
@@ -1218,6 +1225,29 @@ export function OptimizationPanel({
                                     math is available, otherwise the highest authored award. Review the selected
                                     field and candidates before running.
                                 </Text>
+                                <Group gap="sm" align="flex-end" mb="sm" wrap="wrap">
+                                    <div>
+                                        <Text size="xs" fw={600} mb={4}>
+                                            Round suggested values
+                                        </Text>
+                                        <SegmentedControl
+                                            size="xs"
+                                            aria-label="Round suggested values"
+                                            value={String(candidateRounding)}
+                                            onChange={(value) => setCandidateRounding(Number(value) as CandidateRounding)}
+                                            data={CANDIDATE_ROUNDING_OPTIONS.map((option) => ({
+                                                value: String(option.value),
+                                                label: option.label,
+                                            }))}
+                                            data-pokie-optimization-rounding="true"
+                                        />
+                                    </div>
+                                    <Text size="xs" c="dimmed" maw={430}>
+                                        Suggestions use this paytable precision. Existing authored values stay unchanged;
+                                        choose <strong>Whole</strong> for integer credits, or <strong>0.01</strong> for the
+                                        exact linear estimate.
+                                    </Text>
+                                </Group>
                                 {candidatePaths.length > 8 && (
                                     <TextInput
                                         label="Filter fields"
@@ -1260,6 +1290,7 @@ export function OptimizationPanel({
                                                         scope: request.policy.scope,
                                                         model,
                                                         exactMath,
+                                                        rounding: candidateRounding,
                                                     });
                                                 return (
                                                     <Table.Tr key={path}>
