@@ -83,7 +83,7 @@ See the [glossary](glossary.md) for one-line definitions of slot, build and audi
 ```ts
 import {VideoSlotSession} from "@fromstan/pokie";
 
-const session = new VideoSlotSession(); // default 5x3 game, symbols A/K/Q/J/10/9, wild "W", scatter "S"
+const session = new VideoSlotSession(); // default 5x3 demo, symbols A/K/Q/J/10/9, wild "W", scatter "S"; ~94-97% RTP
 
 session.setBet(10);
 session.play();

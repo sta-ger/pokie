@@ -1,4 +1,5 @@
-import {MAX_FREE_GAMES_CAP} from "./GameBlueprint.js";
+import {MAX_FREE_GAMES_CAP, type GameBlueprint} from "./GameBlueprint.js";
+import {estimateFreeGamesRetriggerRisk} from "./estimateFreeGamesRetriggerRisk.js";
 import {validateAuthoredMechanics} from "./validateAuthoredMechanics.js";
 import {validateBlueprintReelSequences} from "./validateBlueprintReelSequences.js";
 import {ScreenProjection} from "../session/videoslot/coordinates/ScreenProjection.js";
@@ -187,6 +188,7 @@ export class GameBlueprintValidator implements GameBlueprintValidating {
         issues.push(...validateAuthoredMechanics(b));
         this.validateMechanics(b.mechanics, scatters, issues);
         this.validateBetModes(b.betModes, b.mechanics, issues);
+        this.validateFreeGamesRetriggerRisk(b as unknown as GameBlueprint, reelsValid && rowsValid, issues);
 
         return issues;
     }
@@ -236,6 +238,23 @@ export class GameBlueprintValidator implements GameBlueprintValidating {
                 suggestion: 'Remove "paylines", or set "winModel.type" to "lines" (or omit "winModel") to use it.',
             });
         }
+    }
+
+    // A finite paytable can still produce an infinite round: if a scatter-triggered additive free-games
+    // feature retriggers itself with expected awards >= 1, the expected number of free spins diverges.
+    // This is a warning, not an error -- an author may deliberately inspect a supercritical prototype --
+    // but it explains why a simulation can spend its entire budget without completing one paid round.
+    private validateFreeGamesRetriggerRisk(blueprint: GameBlueprint, geometryValid: boolean, issues: ValidationIssue[]): void {
+        if (!geometryValid) return;
+        const risk = estimateFreeGamesRetriggerRisk(blueprint);
+        if (risk === undefined || risk.capped || risk.retriggerFactor < 1) return;
+        issues.push({
+            code: "blueprint-freegames-retrigger-supercritical",
+            severity: "warning",
+            path: "mechanics.freeGames",
+            message: `Free games are expected to retrigger themselves indefinitely: approximate trigger probability ${(risk.triggerProbability * 100).toFixed(3)}%, average award ${risk.expectedAward.toFixed(2)} free games, retrigger factor ${risk.retriggerFactor.toFixed(3)} (>= 1). The expected number of free spins is unbounded, so a simulation may never complete a paid round.`,
+            suggestion: "Lower the scatter symbol's frequency or the free-games award sizes, or set mechanics.freeGames.maxFreeGames to a bounded cap.",
+        });
     }
 
     private validateMechanics(mechanics: unknown, scatters: string[], issues: ValidationIssue[]): void {

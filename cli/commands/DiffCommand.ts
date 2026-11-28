@@ -296,9 +296,10 @@ export class DiffCommand implements CliCommandHandling {
         const summary = summarizeMathDefinitionDiff(diff);
         if (options.format === "json") console.log(json);
         else {
+            const scopeLabel = diff.scope === "declared-effective-model" ? "declared and effective model" : diff.scope;
             console.log(
-                `Math definition diff: ${summary.label} (${diff.scope})` +
-                (summary.advancedInconclusive ? " — optional advanced check inconclusive" : ""),
+                `Math definition diff: ${summary.label} (${scopeLabel})` +
+                (summary.advancedInconclusive ? " — optional advanced check not completed" : ""),
             );
             console.log(`${JSON.stringify(diff.left.identity)} -> ${JSON.stringify(diff.right.identity)}`);
             const visibleChanges = diff.changes.filter(

@@ -3,7 +3,7 @@ import {payoutHistogramRows} from "../../../../../src/reporting/payoutHistogramP
 import {describeWeightedBonusCoverage} from "../../../../../src/session/videoslot/authored/WeightedBonus";
 import {describeSequenceVariantCoverage} from "../../../../../src/session/videoslot/combinations/WeightedSequenceVariant";
 import {Table, Text} from "@mantine/core";
-import {simulationScopeSuffix, type SimulationReportView} from "../../domain/interpret/Simulation";
+import {formatSimulationRtp, simulationScopeSuffix, type SimulationReportView} from "../../domain/interpret/Simulation";
 import {AdvancedDisclosure} from "./AdvancedDisclosure";
 import {PageSection} from "./PageSection";
 import {SimulationAnalyticsDisplay} from "./SimulationAnalyticsDisplay";
@@ -22,14 +22,14 @@ export function SimulationReportDisplay({view}: {view: SimulationReportView}) {
     return (
         <div className="studio-simulation-report">
             {view.betMode !== undefined && <Text>Bet mode: {view.betMode} · selected before each available entry</Text>}
-            {view.targetRtp !== undefined && <Text>Target RTP: {(view.targetRtp * 100).toFixed(2)}% · deviation: {((view.rtpDeviation ?? 0) * 100).toFixed(2)} pp</Text>}
+            {view.targetRtp !== undefined && view.rtpUnavailable === undefined && <Text>Target RTP: {(view.targetRtp * 100).toFixed(2)}% · deviation: {((view.rtpDeviation ?? 0) * 100).toFixed(2)} pp</Text>}
             <section aria-label="Result metrics" className="studio-simulation-primary">
                 <Text component="h3" size="sm" fw={600} mb="xs">Result metrics</Text>
                 <Table withRowBorders={false} role="table" className="studio-simulation-metrics studio-simulation-primary-metrics" aria-label="Simulation result metrics">
                     <Table.Tbody>
                         <Table.Tr>
                             <Table.Th scope="row">RTP{scopeSuffix}</Table.Th>
-                            <Table.Td>{(view.rtp * 100).toFixed(2)}%</Table.Td>
+                            <Table.Td>{formatSimulationRtp(view)}</Table.Td>
                         </Table.Tr>
                         <Table.Tr>
                             <Table.Th scope="row">Hit frequency{scopeSuffix}</Table.Th>
@@ -152,27 +152,34 @@ export function SimulationReportDisplay({view}: {view: SimulationReportView}) {
                                     <Table.Tr>
                                         <Table.Th>Category</Table.Th>
                                         <Table.Th>Samples</Table.Th>
-                                        <Table.Th>Own-stake RTP</Table.Th>
+                                        <Table.Th>RTP on own stake</Table.Th>
                                         <Table.Th>Contribution</Table.Th>
                                         <Table.Th>Hit freq.</Table.Th>
                                         <Table.Th>Largest observed whole-round win (× bet)</Table.Th>
                                     </Table.Tr>
                                 </Table.Thead>
                                 <Table.Tbody>
-                                    {view.breakdown.map((row) => (
-                                        <Table.Tr key={row.category}>
-                                            <Table.Td>{row.category}</Table.Td>
-                                            <Table.Td>{row.rounds}</Table.Td>
-                                            <Table.Td>{row.totalBet === 0 ? "—" : `${(row.rtp * 100).toFixed(2)}%`}</Table.Td>
-                                            <Table.Td>{(row.contribution * 100).toFixed(2)} pp</Table.Td>
-                                            <Table.Td>{(row.hitFrequency * 100).toFixed(2)}%</Table.Td>
-                                            <Table.Td>{row.maxWin.toFixed(2)}</Table.Td>
-                                        </Table.Tr>
-                                    ))}
+                                    {view.breakdown.map((row) => {
+                                        let categoryRtp: string;
+                                        if (view.rtpUnavailable !== undefined) categoryRtp = "n/a";
+                                        else if (row.totalBet === 0) categoryRtp = "—";
+                                        else categoryRtp = `${(row.rtp * 100).toFixed(2)}%`;
+                                        const contribution = view.rtpUnavailable !== undefined ? "n/a" : `${(row.contribution * 100).toFixed(2)} pp`;
+                                        return (
+                                            <Table.Tr key={row.category}>
+                                                <Table.Td>{row.category}</Table.Td>
+                                                <Table.Td>{row.rounds}</Table.Td>
+                                                <Table.Td>{categoryRtp}</Table.Td>
+                                                <Table.Td>{contribution}</Table.Td>
+                                                <Table.Td>{(row.hitFrequency * 100).toFixed(2)}%</Table.Td>
+                                                <Table.Td>{row.maxWin.toFixed(2)}</Table.Td>
+                                            </Table.Tr>
+                                        );
+                                    })}
                                 </Table.Tbody>
                             </Table>
                         </Table.ScrollContainer>
-                        <Text size="xs" c="dimmed">Own-stake RTP uses only a category&apos;s charged stake, so categories that charge no stake show —. Contribution is always relative to the report&apos;s total charged stake. Base rows count paid rounds; feature rows count feature spins, so these sample counts are not additive as rounds.</Text>
+                        <Text size="xs" c="dimmed">RTP on own stake uses only a category&apos;s charged stake, so categories that charge no stake show —. Contribution is always relative to the report&apos;s total charged stake. Base rows count paid rounds; feature rows count feature spins, so these sample counts are not additive as rounds.</Text>
                     </PageSection>
                 )}
 

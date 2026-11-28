@@ -78,9 +78,9 @@ describe("simulation report presentation for math authors", () => {
 
         const markdown = new MarkdownSimulationReportRenderer().render(source);
         const html = new HtmlSimulationReportRenderer().render(source);
-        expect(markdown).toContain("Own-stake RTP");
+        expect(markdown).toContain("RTP on own stake");
         expect(markdown).toContain("| freeGames | 100 | 0.00 | 640.00 | — | 6.40 pp |");
-        expect(html).toContain("Own-stake RTP");
+        expect(html).toContain("RTP on own stake");
         expect(html).toContain("<td>freeGames</td><td>100</td><td>0.00</td><td>640.00</td><td>—</td>");
     });
 

@@ -63,6 +63,16 @@ export type SimulationReport = {
     totalBet: number;
     totalWin: number;
     rtp: number;
+    /**
+     * Present when the numeric `rtp` field cannot be interpreted as an RTP estimate. Currently set
+     * when the play budget ended before a single paid round completed (for example an unbounded
+     * free-games retrigger chain). Consumers must display this state explicitly instead of formatting
+     * `rtp` as a percentage.
+     */
+    rtpUnavailable?: {
+        reason: "no-completed-paid-rounds" | "insufficient-completed-paid-rounds";
+        message: string;
+    };
     hitFrequency: number;
     /** Largest single-round payout observed in this sample, in bet units; not the theoretical game maximum. */
     maxWin: number;

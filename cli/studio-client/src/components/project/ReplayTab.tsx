@@ -585,8 +585,9 @@ export function ReplayTab({
     if (result?.auditStatus === "verified") runReproducibilityLabel = result.auditCompletion === "completed"
         ? "Audit verified -- complete recorded operation."
         : `Executable prefix verified -- logical operation remains ${result.auditCompletion ?? "incomplete"}.`;
-    else if (result?.auditStatus === "legacy-best-effort") runReproducibilityLabel = "Legacy best-effort -- complete executable audit evidence is unavailable.";
-    else if (findMethod === "artifact" && comparison) runReproducibilityLabel = COMPARISON_STATUS_LABEL[comparison.status];
+    else if (result?.auditStatus === "seed-forward" || result?.auditStatus === "legacy-best-effort") {
+        runReproducibilityLabel = "Seed-forward replay -- the draw sequence is reproduced, but complete executable audit evidence is unavailable.";
+    } else if (findMethod === "artifact" && comparison) runReproducibilityLabel = COMPARISON_STATUS_LABEL[comparison.status];
     // Export is an action, not a page: always visible (disabled until there's something to export)
     // rather than gated behind navigating anywhere. Ready exactly once the *currently loaded* source
     // has something to export -- `isCurrentSourceLoaded` keeps this from staying enabled off a stale

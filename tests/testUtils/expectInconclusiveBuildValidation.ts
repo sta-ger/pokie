@@ -9,7 +9,7 @@ export async function expectInconclusiveBuildValidation(args: string[]): Promise
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-validation-contract-"));
     const output = path.join(directory, "validation.json");
     try {
-        expect(await new ValidateCommand().run([...args, "--out", output])).toBe(2);
+        expect(await new ValidateCommand().run([...args, "--strict", "--out", output])).toBe(2);
         const report = JSON.parse(fs.readFileSync(output, "utf8"));
         expect(report).toMatchObject({valid: true, errors: [], advanced: {verdict: "inconclusive"}});
         expect(["failed", "cancelled", "invalid"]).not.toContain(report.advanced.status);

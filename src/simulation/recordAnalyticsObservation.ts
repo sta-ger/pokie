@@ -17,6 +17,7 @@ export function recordAnalyticsObservation(artifact: RoundRecord, modelId: strin
             symbol: c.symbolId === null ? null : String(c.symbolId),
             amount: c.winAmount,
             partition: c.type === "jackpot" ? "jackpot" : "unavailable",
+            ...(typeof c.metadata?.source === "string" && c.metadata.source.trim().length > 0 ? {source: c.metadata.source} : {}),
         })),
     };
 }

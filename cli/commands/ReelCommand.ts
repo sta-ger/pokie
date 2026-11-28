@@ -196,6 +196,11 @@ export class ReelCommand implements CliCommandHandling {
         const targetIndices = this.resolveTargetIndices(blueprintPath, specs, options.reel);
         const outcomes = targetIndices.map((reelIndex) => this.generateReel(blueprint, specs, reelIndex, options.seed));
         const failed = outcomes.some((outcome) => !outcome.success);
+        const sharedSeedStripsIdentical = !failed && options.seed !== undefined && outcomes.length > 1 &&
+            new Set(outcomes.map((outcome) => outcome.strip!.join("\u0000"))).size === 1;
+        const warnings = sharedSeedStripsIdentical
+            ? ["The --seed override was applied to every targeted reel, so the generated strips are identical. This is a valid deliberate choice, but usually each reel should keep its own seed."]
+            : [];
 
         let applied = false;
         let outPath: string | undefined;
@@ -221,9 +226,10 @@ export class ReelCommand implements CliCommandHandling {
         }
 
         if (options.format === "json") {
-            console.log(JSON.stringify({blueprintPath, applied, ...(applied ? {out: outPath} : {}), reels: outcomes}, null, 4));
+            console.log(JSON.stringify({blueprintPath, applied, ...(applied ? {out: outPath} : {}), ...(warnings.length > 0 ? {warnings} : {}), reels: outcomes}, null, 4));
         } else {
             this.printSummary(blueprintPath, blueprint, outcomes, applied, outPath);
+            for (const warning of warnings) console.log(`\nWarning: ${warning}`);
         }
 
         return failed ? 1 : 0;

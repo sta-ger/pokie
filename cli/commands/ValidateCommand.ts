@@ -656,9 +656,9 @@ export class ValidateCommand implements CliCommandHandling {
 
     private describeAdvancedVerdict(verdict: AdvancedModelValidationReport["verdict"]): string {
         switch (verdict) {
-            case "proved-within-assumptions": return "proved within assumptions";
-            case "violated": return "counterexample found";
-            default: return "not conclusive";
+            case "proved-within-assumptions": return "proved under stated assumptions";
+            case "violated": return "failed (counterexample found)";
+            default: return "optional deep check not completed";
         }
     }
 
@@ -679,7 +679,7 @@ export class ValidateCommand implements CliCommandHandling {
                 ? advancedStatus
                 : `${advancedStatus}: ${this.describeAdvancedVerdict(report.advanced.verdict)}`;
             const optional = report.advanced.verdict === "proved-within-assumptions" ? "" : " — optional check; it does not change structural validity";
-            const scope = report.advanced.scope === "declared-model" ? "declared design model" : report.advanced.scope;
+            const scope = report.advanced.scope === "declared-model" ? "the saved game design" : report.advanced.scope;
             console.log(`  advanced check  ${advancedSummary} (${scope})${optional}`);
             if (details) {
                 for (const check of report.advanced.checks) {

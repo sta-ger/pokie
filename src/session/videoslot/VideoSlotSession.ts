@@ -49,7 +49,7 @@ export class VideoSlotSession<T extends string | number | symbol = string> imple
     private symbolsCombination: SymbolsCombinationDescribing<T> = new SymbolsCombination<T>();
 
     constructor(
-        config: VideoSlotConfigRepresenting<T> = new VideoSlotConfig<T>(),
+        config: VideoSlotConfigRepresenting<T> = VideoSlotConfig.createDemo<T>(),
         combinationsGenerator: SymbolsCombinationsGenerating<T> = new SymbolsCombinationsGenerator<T>(config),
         winCalculator: VideoSlotWinCalculating<T> = new VideoSlotWinCalculator<T>(config),
         baseSession: GameSessionHandling = new GameSession(config),

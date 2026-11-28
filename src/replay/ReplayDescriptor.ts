@@ -13,7 +13,12 @@ export type ReplayDescriptor = {
     // tracks the run itself under. Two runs of the same seed/round produce two different sessionIds,
     // since each is a brand-new session, never a lookup of a prior one.
     audit?: AuditRoundRecording;
-    auditStatus?: "verified" | "recorded" | "legacy-best-effort" | "unsupported";
+    /**
+     * `seed-forward` means the replay replayed the recorded seed/commands forward and produced the
+     * same draw sequence, but it did not restore and verify a captured audit session. Older reports
+     * may still contain the historical `legacy-best-effort` value; new runs never emit it.
+     */
+    auditStatus?: "verified" | "recorded" | "seed-forward" | "legacy-best-effort" | "unsupported";
     auditCompletion?: "completed" | "pending" | "exhausted";
     auditUnavailableReason?: string;
     originalSessionId?: string;

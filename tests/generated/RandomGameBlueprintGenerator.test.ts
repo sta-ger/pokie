@@ -90,18 +90,23 @@ describe("RandomGameBlueprintGenerator", () => {
         }
     });
 
-    test("uses no mechanics beyond reels/symbols/paytable/reelStripGeneration (no wilds, scatters, paylines, or bet modes)", () => {
+    test("uses no mechanics beyond reels/symbols/paytable/paylines/reelStripGeneration (no wilds, scatters, or bet modes)", () => {
         const {blueprint} = new RandomGameBlueprintGenerator().generate({seed: 13});
 
         expect(blueprint.wilds).toBeUndefined();
         expect(blueprint.scatters).toBeUndefined();
-        expect(blueprint.paylines).toBeUndefined();
         expect(blueprint.winModel).toBeUndefined();
         expect(blueprint.mechanics).toBeUndefined();
         expect(blueprint.betModes).toBeUndefined();
         expect(blueprint.reelStrips).toBeUndefined();
         expect(blueprint.symbolWeights).toBeUndefined();
         expect(blueprint.reelStripGeneration).toHaveLength(blueprint.reels);
+        expect(blueprint.paylines!.length).toBeGreaterThanOrEqual(blueprint.rows);
+        expect(new Set(blueprint.paylines!.map((line) => line.join(","))).size).toBe(blueprint.paylines!.length);
+        for (const line of blueprint.paylines!) {
+            expect(line).toHaveLength(blueprint.reels);
+            expect(line.every((row) => Number.isInteger(row) && row >= 0 && row < blueprint.rows)).toBe(true);
+        }
     });
 
     test("reel weighting is expressed as inspectable per-reel generation, resolvable to concrete strips deterministically", () => {

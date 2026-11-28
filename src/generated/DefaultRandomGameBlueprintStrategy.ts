@@ -23,10 +23,10 @@ const DEFAULT_AVAILABLE_BETS = [1, 2, 5, 10];
 // per-reel seed is always a plain, comfortably-safe-integer positive seed.
 const MAX_REEL_SEED_EXCLUSIVE = 0x7fffffff;
 
-// Produces a first-class, always-valid mechanic set: reels/rows/symbols/paytable/reelStripGeneration
-// (and nothing else -- no wilds/scatters/winModel/mechanics/betModes/reelStrips/symbolWeights), the
-// same minimal line-pay shape as createStarterGameBlueprint.ts, just randomized. Its reel weighting is
-// expressed as one independent, already-resolved-shape "generated" entry per reel (see
+// Produces a first-class, always-valid mechanic set: reels/rows/symbols/paytable/paylines/
+// reelStripGeneration (and nothing else -- no wilds/scatters/winModel/mechanics/betModes/reelStrips/
+// symbolWeights), the same line-pay shape as createStarterGameBlueprint.ts, just randomized. Its reel
+// weighting is expressed as one independent, already-resolved-shape "generated" entry per reel (see
 // buildReelStripGeneration below) rather than a single flat symbolWeights map: every reel's own strip
 // content can be inspected directly off the blueprint (via resolveReelStripGeneration/
 // writeReelStrips, or "pokie build --dry-run") without first running it through the engine's
@@ -35,8 +35,7 @@ const MAX_REEL_SEED_EXCLUSIVE = 0x7fffffff;
 // Three design choices keep it warning-free under GameBlueprintValidator by construction, not by luck:
 //   - every symbol's payout schedule runs from 3-of-a-kind up to "reels", strictly increasing with
 //     match count (never triggers "non-monotonic"/"missing-base-payout"/"frequent-low-match"), and
-//     its entry-tier (3-of-a-kind) multiplier is always <= symbols.length (<= 8, well under the
-//     "generous entry payout" threshold of 10);
+//     its entry-tier (3-of-a-kind) multiplier stays under the "generous entry payout" threshold of 10;
 //   - reel weight is the exact inverse of pay rank (the best-paying symbol is always the rarest), so
 //     "weighting-pay-mismatch" can never fire, and with 5-8 symbols no single one exceeds ~33% of the
 //     total weight (well under the 40% "dominant symbol" threshold) -- see the class-level test suite
@@ -46,13 +45,16 @@ const MAX_REEL_SEED_EXCLUSIVE = 0x7fffffff;
 //     into occurrence counts needs no rounding to land on those exact counts (see
 //     LargestRemainderReelStripSymbolWeightsConverter, which ReelStripGenerator.generateFromSymbolWeights
 //     already runs this through).
-// paylines are omitted entirely, deliberately: VideoSlotConfig's own default (one horizontal line per
-// row) is always valid for any reels/rows this strategy picks, so there's nothing to compute -- see
-// `features` below, which declares that this strategy touches no optional mechanic area beyond its
-// own per-reel reel weighting.
+// Paylines are generated explicitly: the old one-line-per-row default paid around 20-45% RTP for the
+// larger symbol sets, which made "structurally valid" read as "economically nonsensical". The strategy
+// chooses enough distinct rows-per-reel patterns (and a small proportional payout scale) to land near a
+// normal ~96% RTP, while keeping the entry-tier multiplier under the generator/validator thresholds.
 export class DefaultRandomGameBlueprintStrategy implements RandomGameBlueprintStrategy {
+    private static readonly TARGET_RTP = 0.96;
+    private static readonly MAX_ENTRY_MULTIPLIER = 9.9;
+
     public readonly name = "default-line-pay";
-    public readonly features: readonly GameMechanicFeature[] = ["reelStripGeneration"];
+    public readonly features: readonly GameMechanicFeature[] = ["paylines", "reelStripGeneration"];
 
     public build(random: RandomNumberGenerating): RandomGameBlueprintMechanics {
         const reels = random.getRandomInt(MIN_REELS, MAX_REELS_EXCLUSIVE);
@@ -75,9 +77,71 @@ export class DefaultRandomGameBlueprintStrategy implements RandomGameBlueprintSt
             symbolWeights[symbolId] = rank + 1;
         });
 
-        const reelStripGeneration = this.buildReelStripGeneration(random, reels, symbolWeights);
+        const allPaylines = this.allPaylines(rows, reels);
+        const lineRtp = this.expectedLineRtp(paytable, symbolWeights, reels);
+        let lineCount = lineRtp > 0
+            ? Math.min(allPaylines.length, Math.max(rows, Math.round(DefaultRandomGameBlueprintStrategy.TARGET_RTP / lineRtp)))
+            : Math.min(rows, allPaylines.length);
+        let scale = lineRtp > 0 ? DefaultRandomGameBlueprintStrategy.TARGET_RTP / (lineRtp * lineCount) : 1;
+        const maxEntry = Math.max(...Object.values(paytable).map((payouts) => Number(Object.values(payouts)[0])));
+        while (maxEntry * scale >= DefaultRandomGameBlueprintStrategy.MAX_ENTRY_MULTIPLIER && lineCount < allPaylines.length) {
+            lineCount += 1;
+            scale = DefaultRandomGameBlueprintStrategy.TARGET_RTP / (lineRtp * lineCount);
+        }
+        this.scalePaytable(paytable, scale);
 
-        return {reels, rows, symbols, paytable, reelStripGeneration, availableBets: DEFAULT_AVAILABLE_BETS};
+        const reelStripGeneration = this.buildReelStripGeneration(random, reels, symbolWeights);
+        const paylines = this.pickPaylines(random, allPaylines, lineCount);
+
+        return {reels, rows, symbols, paytable, paylines, reelStripGeneration, availableBets: DEFAULT_AVAILABLE_BETS};
+    }
+
+    // Analytic expected RTP for one line, under the generated per-reel symbol distribution. Each reel's
+    // stop is uniform over its generated strip, so a line's symbols are independent across reels. The
+    // exact expected value of a run is therefore sum over symbols and match lengths of
+    // payout(k) * p^k * (1-p) (with no trailing miss at the final reel).
+    private expectedLineRtp(paytable: Record<string, Record<string, number>>, symbolWeights: Record<string, number>, reels: number): number {
+        const totalWeight = Object.values(symbolWeights).reduce((sum, weight) => sum + weight, 0);
+        if (!(totalWeight > 0)) return 0;
+        let rtp = 0;
+        for (const [symbol, payouts] of Object.entries(paytable)) {
+            const probability = (symbolWeights[symbol] ?? 0) / totalWeight;
+            for (let matchCount = 3; matchCount <= reels; matchCount++) {
+                const payout = payouts[String(matchCount)] ?? 0;
+                rtp += payout * probability ** matchCount * (matchCount === reels ? 1 : 1 - probability);
+            }
+        }
+        return rtp;
+    }
+
+    private scalePaytable(paytable: Record<string, Record<string, number>>, scale: number): void {
+        if (!Number.isFinite(scale) || scale <= 0) return;
+        for (const payouts of Object.values(paytable)) {
+            for (const matchCount of Object.keys(payouts)) {
+                payouts[matchCount] = Math.round(payouts[matchCount]! * scale * 100) / 100;
+            }
+        }
+    }
+
+    // Every row-index tuple is a valid payline for any rows/reels in this strategy's ranges. Enumerating
+    // them is cheap (at most 4^6 = 4096) and guarantees distinct lines without a collision loop.
+    private allPaylines(rows: number, reels: number): number[][] {
+        let lines: number[][] = [[]];
+        for (let reel = 0; reel < reels; reel++) {
+            const next: number[][] = [];
+            for (const line of lines) for (let row = 0; row < rows; row++) next.push([...line, row]);
+            lines = next;
+        }
+        return lines;
+    }
+
+    private pickPaylines(random: RandomNumberGenerating, allPaylines: number[][], count: number): number[][] {
+        const lines = [...allPaylines];
+        for (let i = lines.length - 1; i > 0; i--) {
+            const j = random.getRandomInt(0, i + 1);
+            [lines[i], lines[j]] = [lines[j], lines[i]];
+        }
+        return lines.slice(0, Math.max(1, Math.min(count, lines.length)));
     }
 
     private pickSymbols(random: RandomNumberGenerating, count: number): string[] {

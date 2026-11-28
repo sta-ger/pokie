@@ -21,7 +21,7 @@ describe("simulation report labels", () => {
             diagnostics: {sampleUnit: "completed-logical-round", samples: 68_701, achievedRtpHalfWidth: 0.0177, precision: "notRequested", coverageLimitations: []},
             stopReason: "maxRounds",
         });
-        expect(lines[0]).toContain("requested spin budget 100000; 100000 spins accepted; usable samples 68701 completed paid rounds");
+        expect(lines[0]).toContain("requested spin budget 100000; 100000 accepted spins (paid + free); usable samples 68701 completed paid rounds");
         expect(lines.join("\n")).toContain("completed paid rounds: 68701");
         expect(lines.join("\n")).toContain("requested spins completed");
     });

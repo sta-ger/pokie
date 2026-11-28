@@ -48,14 +48,16 @@ export function describeSimulationStopReason(stopReason: SimulationStopReason): 
 
 /** Reads persisted report fields only. It never re-estimates a metric or its denominator. */
 export function describeSimulationDiagnostics(report: Pick<SimulationReport,
-    "rounds" | "requestedRounds" | "sampling" | "diagnostics" | "stopReason" | "convergence" | "payoutHistogram" | "weightedBonus" | "reelSequences"
+    "rounds" | "requestedRounds" | "sampling" | "diagnostics" | "stopReason" | "convergence" | "payoutHistogram" | "weightedBonus" | "reelSequences" | "rtpUnavailable"
 >, includeSelectionCoverage = true): string[] {
     const acceptedPlays = report.sampling?.acceptedSubrounds ?? report.requestedRounds;
     const lines = [
-        `Sampling: requested spin budget ${report.requestedRounds}; ${acceptedPlays === report.rounds ? "" : `${acceptedPlays} spins accepted; `}usable samples ${report.rounds} completed paid rounds.`,
+        `Sampling: requested spin budget ${report.requestedRounds}; ${acceptedPlays === report.rounds ? "" : `${acceptedPlays} accepted spins (paid + free); `}usable samples ${report.rounds} completed paid rounds.`,
+        "A completed paid round is a paid entry whose feature sequence has finished; accepted spins include free spins and unfinished feature continuations.",
         "Hit frequency, means, volatility, payout histogram, maximum and confidence intervals use this completed-paid-round sample population. Monetary totals and monetary RTP include all spins, including free spins.",
         "Normal-approximation 95% confidence intervals and adaptive convergence are empirical estimates; neither establishes exact RTP, target agreement or unseen-event coverage.",
     ];
+    if (report.rtpUnavailable !== undefined) lines.push(`RTP unavailable: ${report.rtpUnavailable.message}`);
     if (report.sampling) lines.push(`Spins accepted: ${report.sampling.acceptedSubrounds}; completed paid rounds: ${report.rounds}; carried spins: ${report.sampling.carriedSubrounds ?? 0}; excluded unfinished/restored spins: ${report.sampling.excludedSubrounds}. Independent session per worker.`);
     if (report.diagnostics) {
         const d = report.diagnostics;

@@ -503,7 +503,8 @@ export class BuildCommand implements CliCommandHandling {
     // truthful phase/count update.
     private async runWithArtifactLifecycle<T>(run: (options: BuildOutputOptions) => Promise<T>): Promise<T> {
         const controller = new AbortController();
-        let lastMessage: string | undefined;
+        let lastPhaseKey: string | undefined;
+        let lastProgressAt = 0;
         let cancellationPrinted = false;
         const cancel = (): void => {
             if (!controller.signal.aborted) {
@@ -528,12 +529,22 @@ export class BuildCommand implements CliCommandHandling {
                                 `${progress.preflight?.complexityWarning ? `. Warning: ${progress.preflight.complexityWarning}` : ""}`,
                         );
                     }
-                    if (progress.message !== undefined && progress.message !== lastMessage) {
-                        lastMessage = progress.message;
-                        console.log(
-                            `Build ${progress.status}: ${progress.message}` +
-                                `${progress.completed !== undefined ? ` (${progress.completed}${progress.total !== undefined ? `/${progress.total}` : ""}${progress.unit === undefined ? "" : ` ${progress.unit}`})` : ""}`,
-                        );
+                    if (progress.message !== undefined) {
+                        const now = Date.now();
+                        const phaseKey = `${progress.status}|${progress.message}`;
+                        // Phase changes are printed immediately; a long exact enumeration otherwise emits
+                        // progress for every raw tuple. Keep the terminal readable while still showing that
+                        // work is moving, instead of freezing on the first "5000/614656" line.
+                        const phaseChanged = phaseKey !== lastPhaseKey;
+                        const countDue = progress.completed !== undefined && now - lastProgressAt >= 2_000;
+                        if (phaseChanged || countDue) {
+                            lastPhaseKey = phaseKey;
+                            lastProgressAt = now;
+                            console.log(
+                                `Build ${progress.status}: ${progress.message}` +
+                                    `${progress.completed !== undefined ? ` (${progress.completed}${progress.total !== undefined ? `/${progress.total}` : ""}${progress.unit === undefined ? "" : ` ${progress.unit}`})` : ""}`,
+                            );
+                        }
                     }
                     if (progress.status === "cancelled" && !cancellationPrinted) {
                         cancellationPrinted = true;

@@ -14,7 +14,7 @@ import {
     OptimizationInputError,
     validateOptimizationRequest,
 } from "../../src/optimization/validateOptimizationRequest.js";
-import type {OptimizationResult} from "../../src/optimization/OptimizationPolicy.js";
+import type {OptimizationRequest, OptimizationResult} from "../../src/optimization/OptimizationPolicy.js";
 import {createCommanderCliCommand, isCommanderHelpDisplay} from "./internal/CommanderCliAdapter.js";
 
 /** Conversion remains `build SOURCE --target TARGET`; this command returns only same-type math candidates. */
@@ -110,6 +110,25 @@ export class OptimizeCommand implements CliCommandHandling {
         } finally {
             process.off("SIGINT", cancel);
             process.off("SIGTERM", cancel);
+        }
+        if ((result.status === "infeasible" || result.status === "exhausted") && result.evidence?.evaluations !== undefined) {
+            const target = (request as OptimizationRequest | undefined)?.targets[0];
+            const measured = result.evidence.evaluations
+                .map((evaluation) => ({evaluation, value: evaluation.measured?.[0]}))
+                .filter((entry): entry is {evaluation: typeof entry.evaluation; value: number} => typeof entry.value === "number" && Number.isFinite(entry.value));
+            if (target !== undefined && measured.length > 0) {
+                const nearest = measured.reduce((best, entry) => Math.abs(entry.value - target.value) < Math.abs(best.value - target.value) ? entry : best);
+                const delta = nearest.value - target.value;
+                const unit = target.unit === "ratio" ? " (ratio; ×100 for percentage points)" : ` (${target.unit})`;
+                const parameters = Object.entries(nearest.evaluation.parameters).map(([path, value]) => `${path}=${value}`).join(", ");
+                result = {
+                    ...result,
+                    diagnostics: [...result.diagnostics, {
+                        path: "$",
+                        message: `No candidate met ${target.metric}=${target.value}${unit}. Nearest evaluated candidate: ${nearest.value}${unit} (${delta >= 0 ? "+" : ""}${delta}), at ${parameters || "the baseline"}. Widen the tunable values around that point, or relax the target/tolerance.`,
+                    }],
+                };
+            }
         }
         if ((result.status === "infeasible" || result.status === "exhausted") && result.evidence?.contributions !== undefined) {
             const top = result.evidence.contributions.symbol.entries

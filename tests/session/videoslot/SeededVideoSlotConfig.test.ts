@@ -2,6 +2,7 @@ import {VideoSlotConfig} from "../../../src/session/videoslot/VideoSlotConfig.js
 import {VideoSlotSession} from "../../../src/session/videoslot/VideoSlotSession.js";
 import {SeededRandomNumberGenerator} from "../../../src/session/videoslot/combinations/SeededRandomNumberGenerator.js";
 import {SymbolsCombinationsGenerator} from "../../../src/session/videoslot/combinations/SymbolsCombinationsGenerator.js";
+import {AggregateSimulationRunner} from "../../../src/simulation/AggregateSimulationRunner.js";
 
 function strips(config: VideoSlotConfig): string[][] {
     return config.getSymbolsSequences().map((sequence) => sequence.toArray());
@@ -32,5 +33,11 @@ describe("VideoSlotConfig.withSeed", () => {
 
     it("makes a hand-authored game reproducible from its PokieGameContext seed", () => {
         expect(screens("release-2026-11", 5)).toEqual(screens("release-2026-11", 5));
+    });
+
+    it("ships the no-argument VideoSlotSession demo in a normal slot RTP range", () => {
+        const statistics = new AggregateSimulationRunner(new VideoSlotSession(), 20_000).run().getStatistics();
+        expect(statistics.rtp).toBeGreaterThan(0.85);
+        expect(statistics.rtp).toBeLessThan(1.05);
     });
 });

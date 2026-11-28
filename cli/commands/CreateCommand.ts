@@ -399,7 +399,14 @@ export class CreateCommand implements CliCommandHandling {
         this.printCreated(blueprint, filePath);
         // Random generation promises structural validity, never production-tuned RTP. Make that visible at the
         // moment the file is written instead of leaving it only in the reference documentation.
-        console.log(`\nRTP note: this random design is structurally valid but not RTP-tuned.`);
+        if (preset === "variant") {
+            console.log(`\nRTP note: the "variant" preset is a structural demo. Its line paytable is combined with`);
+            console.log(`  randomly chosen ways/clusters or paylines, so RTP can be far from a normal slot range.`);
+            console.log(`  Treat it as a shape to retune, not as balanced math.`);
+        } else {
+            console.log(`\nRTP note: the default preset now generates paylines and a payout scale targeting ~96% RTP,`);
+            console.log(`  but no random seed is guaranteed to hit a release target. Verify before shipping.`);
+        }
         console.log(`  Check it before building a release package: pokie sim ${quoteShellArgument(filePath)} --plays 10000 --seed ${quoteShellArgument(String(usedSeed))}`);
 
         return 0;

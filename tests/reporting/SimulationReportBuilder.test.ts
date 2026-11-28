@@ -67,6 +67,39 @@ describe("SimulationReportBuilder", () => {
         expect(report.hitFrequency).toBe(0.5);
     });
 
+    test("marks RTP unavailable when a feature consumes the budget and leaves only one paid round", () => {
+        const statistics = {
+            rounds: 1,
+            hitCount: 1,
+            totalBet: 1,
+            totalPayout: 3,
+            averageBet: 1,
+            averagePayout: 3,
+            averagePayoutConfidenceInterval95: {low: 3, high: 3},
+            rtp: 3,
+            rtpConfidenceInterval95: {low: 3, high: 3},
+            volatility: 0,
+            payoutStandardDeviation: 0,
+            returnStandardDeviation: 0,
+            maxWin: 3,
+            payoutHistogram: {"0": 0, "[1, 2)": 0, "[2, 5)": 1, "[5, 10)": 0, "[10, 25)": 0},
+            logicalRoundMetrics: {
+                rounds: 1, hitCount: 1, totalBet: 1, totalPayout: 3, averageBet: 1, averagePayout: 3,
+                averagePayoutConfidenceInterval95: {low: 3, high: 3}, rtp: 3, rtpConfidenceInterval95: {low: 3, high: 3},
+                volatility: 0, payoutStandardDeviation: 0, returnStandardDeviation: 0, maxWin: 3,
+                payoutHistogram: {"0": 0, "[1, 2)": 0, "[2, 5)": 1, "[5, 10)": 0, "[10, 25)": 0},
+            },
+            logicalSampling: {carriedSubrounds: 0, excludedSubrounds: 9_999},
+        };
+        const report = new SimulationReportBuilder().build({
+            gameInfo, requestedRounds: 10_000, seed: "feature-runaway", statistics: statistics as never, durationMs: 10,
+        });
+        expect(report.rtpUnavailable).toMatchObject({reason: "insufficient-completed-paid-rounds"});
+        expect(report.rtp).toBe(0);
+        expect(report.rtpDeviation).toBeUndefined();
+        expect(report.warnings!.join("\n")).toContain("Only 1 paid round(s) completed");
+    });
+
     test("hitFrequency is 0 when no rounds were played", () => {
         const builder = new SimulationReportBuilder();
 

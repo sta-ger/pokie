@@ -21,6 +21,10 @@ import type {SymbolsSequenceDescribing} from "./combinations/SymbolsSequenceDesc
 import type {VideoSlotConfigRepresenting} from "./VideoSlotConfigRepresenting.js";
 
 export class VideoSlotConfig<T extends string | number | symbol = string> implements VideoSlotConfigRepresenting<T> {
+    // Demo-only scale: the generic 1x/2x/3x ladder gives the default 5x3 reels ~19-20% RTP. 4.8 puts
+    // the same shape in the normal ~93-97% range without changing explicitly authored paytables.
+    private static readonly DEMO_PAYTABLE_SCALE = 4.8;
+
     private screenGeometry?: ScreenGeometry;
 
     private readonly baseConfig: GameSessionConfig;
@@ -79,6 +83,25 @@ export class VideoSlotConfig<T extends string | number | symbol = string> implem
             baseConfig,
             new ReelsSymbolsSequencesGenerator<T>(new SeededRandomNumberGenerator(seed)),
         );
+    }
+
+    /**
+     * The tuned no-argument demo used by `new VideoSlotSession()`.
+     *
+     * A plain `new VideoSlotConfig()` keeps the generic 1x/2x/3x auto-filled ladder so callers who
+     * replace the reels/paytable are not silently given a non-standard scale. This factory applies the
+     * demo-only multiplier that puts the shipped default game in a normal slot RTP range (~94-97%)
+     * instead of the old ~19-20%.
+     */
+    public static createDemo<T extends string | number | symbol = string>(): VideoSlotConfig<T> {
+        const config = new VideoSlotConfig<T>();
+        for (const symbol of config.getAvailableSymbols()) {
+            if (config.isSymbolWild(symbol)) continue;
+            for (let matchCount = 3; matchCount <= config.getReelsNumber(); matchCount++) {
+                config.paytable.setPayoutForSymbol(symbol, matchCount, (matchCount - 2) * VideoSlotConfig.DEMO_PAYTABLE_SCALE);
+            }
+        }
+        return config;
     }
 
     public getScreenModifiers(): ScreenModifiers<T> | undefined {

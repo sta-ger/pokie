@@ -285,7 +285,7 @@ pokie create --random --out my-game.blueprint.json # write to a specific path in
 ```
 Generated random game "Blazing Riches" (id: "blazing-riches") from seed 1845220913.
 Reproduce this exact game with: pokie create --random --seed 1845220913 --preset default
-Origin: generator 1.1.0, strategy "default-line-pay".
+Origin: generator 1.2.0, strategy "default-line-pay".
  created./blazing-riches.blueprint.json
 
 Game blueprint "Blazing Riches" (id: "blazing-riches") created at "./blazing-riches.blueprint.json".
@@ -293,6 +293,10 @@ Game blueprint "Blazing Riches" (id: "blazing-riches") created at "./blazing-ric
 Build it:
  pokie build ./blazing-riches.blueprint.json --target tsPackage --out <dir> --dry-run
  pokie build ./blazing-riches.blueprint.json --target tsPackage --out <dir>
+
+RTP note: the default preset now generates paylines and a payout scale targeting ~96% RTP,
+  but no random seed is guaranteed to hit a release target. Verify before shipping.
+  Check it before building a release package: pokie sim ./blazing-riches.blueprint.json --plays 10000 --seed 1845220913
 ```
 
 `<name>`, when given, becomes the game's display name; its package id (and, via the default output path, the
@@ -304,11 +308,13 @@ or smoke-simulated here: `pokie create --random` only ever writes the blueprint 
 
 > **No target-RTP promise.** `RandomGameBlueprintGenerator`'s math is *structurally* valid — every blueprint it
 > produces is guaranteed to pass [`GameBlueprintValidator`](#validation) with zero errors and zero warnings, by
-> construction — but it is not production-tuned math: it makes no promise about what RTP, volatility, or win-size
-> distribution a specific generated game will settle at. Run a real [`pokie sim`](#pokie-sim-packageroot) (thousands
-> of rounds) on the built package before treating a randomly generated game as anything more than a structurally
-> sound starting point. `pokie create --random` prints the same reminder and a copy-ready `pokie sim` command after
-> writing the file; the command line does not claim an RTP estimate it has not measured.
+> construction. The `default` preset generates extra paylines and a small payout scale to target a normal ~96%
+> RTP, but a specific seed is still not a release guarantee. The `variant` preset is explicitly a structural
+> demo: its line paytable can be combined with ways/clusters, so its RTP may be far from a normal slot range.
+> Run a real [`pokie sim`](#pokie-sim-packageroot) (thousands of rounds) on the built package before treating a
+> randomly generated game as anything more than a starting point. `pokie create --random` prints the same
+> reminder and a copy-ready `pokie sim` command after writing the file; the command line does not claim an RTP
+> estimate it has not measured.
 
 `--random` generates a complete `GameBlueprint` in memory using two public, standalone services also available
 programmatically:
@@ -326,10 +332,12 @@ name/blueprint. Options:
  used is always echoed back on the first line, together with the exact command to reproduce it.
 - `--preset default|variant` — which `RandomGameBlueprintStrategy` fills in the mechanic-bearing fields. Defaults
  to `default`:
- - `default` (`DefaultRandomGameBlueprintStrategy`, `provenance.strategy` `"default-line-pay"`) — the minimal
- line-pay shape (reels/rows/symbols/paytable/`reelStripGeneration`, default paylines, no
+ - `default` (`DefaultRandomGameBlueprintStrategy`, `provenance.strategy` `"default-line-pay"`) — the
+ line-pay shape (reels/rows/symbols/paytable/`paylines`/`reelStripGeneration`, no
  wilds/scatters/`winModel`) — its reel weighting is always inspectable, already-per-reel-generated content, not
- a flat `symbolWeights` map;
+ a flat `symbolWeights` map. It generates enough distinct paylines (and a small payout scale) to target a
+ normal ~96% RTP instead of the old one-line-per-row result, which could land in the 20–40% range;
+ still verify the actual value with `pokie sim` before treating a specific seed as tuned math;
  - `variant` (`RandomGameBlueprintVariantStrategy`, `provenance.strategy` `"random-variant"`) — a richer shape
  drawn from the same guaranteed-valid space: custom paylines, "ways"/"clusters" `winModel`, and literal
  `reelStrips` in place of `symbolWeights`, picked per build (never combining `paylines` with a `winModel`, since
@@ -4039,9 +4047,10 @@ mode flags. The descriptor separates the original operation/session identities f
 the new replay session and timing. Its `round: 1` addresses this recorded operation;
 the original logical-round/request/revision identities are in the audit envelope.
 
-`--seed`/`--round` package replay remains explicitly `legacy-best-effort`: it creates
-and funds a fresh session and seeks forward. It cannot prove reproduction of a
-previous operation or its original credits. WASM and native outcome-library replay
+`--seed`/`--round` package replay is explicitly `seed-forward`: it creates and
+funds a fresh session and seeks forward, reproducing the draw sequence. It cannot
+prove reproduction of a previous operation or its original credits. (Older saved
+reports may still spell this status as `legacy-best-effort`.) WASM and native outcome-library replay
 keep their existing profiles; package audit import requires a compatible game package.
 No top-level export command is introduced.
 

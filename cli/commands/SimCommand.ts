@@ -230,7 +230,7 @@ export class SimCommand implements CliCommandHandling {
             .description(this.getDescription())
             .argument("<packageRoot>", "a POKIE game package, game design, WASM build, or outcome-library folder (with --mode)")
             .argument("[excess...]", "rejected if present -- this command takes no further positionals")
-            .option("--plays <number>", `accepted plays (paid + free) to simulate; free games can mean fewer completed paid rounds (default: ${SimulationConfig.DEFAULT_NUMBER_OF_ROUNDS})`, (value: string): number => {
+            .option("--plays <number>", `accepted spins (paid + free) to simulate; free games can mean fewer completed paid rounds (default: ${SimulationConfig.DEFAULT_NUMBER_OF_ROUNDS})`, (value: string): number => {
                 const parsed = Number(value);
                 if (!Number.isInteger(parsed) || parsed <= 0) {
                     throw new Error(`--plays must be a positive integer. ${USAGE}`);
@@ -628,7 +628,7 @@ export class SimCommand implements CliCommandHandling {
         const accepted = report.sampling?.acceptedSubrounds;
         let roundsSuffix = "";
         if (accepted !== undefined) {
-            roundsSuffix = ` completed paid (${accepted} accepted plays; budget ${report.requestedRounds})`;
+            roundsSuffix = ` completed paid (${accepted} accepted spins incl. free; budget ${report.requestedRounds})`;
         } else if (report.rounds !== report.requestedRounds) {
             roundsSuffix = ` (play budget ${report.requestedRounds})`;
         }
@@ -642,13 +642,17 @@ export class SimCommand implements CliCommandHandling {
         console.log(`  workers         ${report.workers ?? 1}`);
         console.log(`  total bet       ${report.totalBet.toFixed(2)}`);
         console.log(`  total win       ${report.totalWin.toFixed(2)}`);
-        console.log(`  rtp             ${(report.rtp * 100).toFixed(2)}%`);
-        if (report.rtpConfidenceInterval95 !== undefined) {
-            console.log(`  rtp 95% ci      ${(report.rtpConfidenceInterval95.low * 100).toFixed(2)}% – ${(report.rtpConfidenceInterval95.high * 100).toFixed(2)}%`);
-        }
-        if (report.targetRtp !== undefined) {
-            console.log(`  target rtp      ${(report.targetRtp * 100).toFixed(2)}%`);
-            console.log(`  rtp deviation   ${((report.rtpDeviation as number) * 100).toFixed(2)} pp`);
+        if (report.rtpUnavailable !== undefined) {
+            console.log("  rtp             n/a — insufficient completed paid-round sample");
+        } else {
+            console.log(`  rtp             ${(report.rtp * 100).toFixed(2)}%`);
+            if (report.rtpConfidenceInterval95 !== undefined) {
+                console.log(`  rtp 95% ci      ${(report.rtpConfidenceInterval95.low * 100).toFixed(2)}% – ${(report.rtpConfidenceInterval95.high * 100).toFixed(2)}%`);
+            }
+            if (report.targetRtp !== undefined) {
+                console.log(`  target rtp      ${(report.targetRtp * 100).toFixed(2)}%`);
+                console.log(`  rtp deviation   ${((report.rtpDeviation as number) * 100).toFixed(2)} pp`);
+            }
         }
         console.log(`  hit frequency   ${(report.hitFrequency * 100).toFixed(2)}%`);
         console.log(`  average payout  ${(report.averagePayout ?? 0).toFixed(2)}`);
@@ -685,14 +689,17 @@ export class SimCommand implements CliCommandHandling {
             console.log("\nBreakdown:");
             Object.entries(report.breakdown.components).forEach(([category, component]) => {
                 const ownStakeRtp = component.totalBet === 0 ? "n/a" : `${(component.rtp * 100).toFixed(2)}%`;
+                const contribution = report.rtpUnavailable === undefined
+                    ? `${(component.contribution * 100).toFixed(2)} pp`
+                    : "n/a (no completed paid round)";
                 console.log(
-                    `  ${category.padEnd(14)}rounds ${component.rounds}, own-stake RTP ${ownStakeRtp}, ` +
-                        `contribution ${(component.contribution * 100).toFixed(2)} pp, ` +
+                    `  ${category.padEnd(14)}rounds ${component.rounds}, RTP on own stake ${ownStakeRtp}, ` +
+                        `contribution ${contribution}, ` +
                         `hit frequency ${(component.hitFrequency * 100).toFixed(2)}%, max win ${component.maxWin.toFixed(2)}`,
                 );
             });
             if (Object.values(report.breakdown.components).some((component) => component.totalBet === 0)) {
-                console.log("  own-stake RTP is n/a when a category charges no stake; contribution is relative to the report's total charged stake.");
+                console.log("  RTP on own stake is n/a when a category charges no stake; contribution is relative to the report's total charged stake.");
             }
         }
 

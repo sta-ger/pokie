@@ -219,12 +219,15 @@ export class SessionFeatureAnalyticsObserver implements SessionFeatureAnalyticsO
             ) partition = "feature";
             if (c.getType() === "jackpot") partition = "jackpot";
             const symbol = c.getSymbolId();
+            const metadata = c.getMetadata();
+            const source = typeof metadata.source === "string" && metadata.source.trim().length > 0 ? metadata.source : undefined;
             return {
                 type: c.getType(),
                 id: c.getId(),
                 symbol: symbol === null || symbol === undefined ? null : String(symbol),
                 amount: c.getWinAmount(),
                 partition,
+                ...(source === undefined ? {} : {source}),
             };
         });
         const events: AnalyticsFeatureEvent[] = [];

@@ -10,6 +10,10 @@ A **play** is one paid spin or one free-game spin. A **completed paid round** is
 all feature spins it triggers; it is the sample unit for RTP, hit frequency, volatility, payout
 histograms and confidence intervals. The simulation budget (Studio's **Plays**) counts every play, so a
 game with free games can complete fewer paid rounds than the play budget. Reports show both numbers.
+When a feature consumes almost the whole budget and fewer than 10 paid rounds complete, the report marks
+RTP as **unavailable** (`rtpUnavailable`) instead of printing a ratio dominated by one feature; the
+warnings explain that the feature may be retriggering indefinitely. Lower the scatter frequency/awards or
+set `mechanics.freeGames.maxFreeGames`, then rerun.
 The historical CLI option is still named `--rounds`; it budgets that same play count, not necessarily the
 number of completed paid rounds. The saved report JSON keeps the historical field names
 `requestedRounds` and `rounds` for requested and accepted **plays**; completed paid rounds are
