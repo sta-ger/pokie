@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import {
     OutcomeLibraryFolderIndex,
+    OutcomeLibraryFolderReader,
     OutcomeLibraryFolderWriter,
     WinEvaluationResult,
     buildRoundRecord,
@@ -98,6 +99,25 @@ describe("StudioExactMathService", () => {
         });
         expect(view.events.entries[0].probability).toBeCloseTo(0.5, 12);
         expect(view.events.entries[0].rtpContribution).toBeCloseTo(2.75, 12);
+    });
+
+    it("reuses the exact view for an unchanged compatible library", async () => {
+        const manifest = await writeLibrary();
+        const reader = new OutcomeLibraryFolderReader<string>();
+        const readIndex = jest.spyOn(reader, "readIndex");
+        const readLibrary = jest.spyOn(reader, "readLibrary");
+        const service = new StudioExactMathService(() => Promise.resolve(registryFor(projectRoot, manifest)), reader);
+
+        const first = await service.get(projectRoot);
+        const second = await service.get(projectRoot);
+
+        expect(first.status).toBe("ok");
+        expect(second).toBe(first);
+        // The first call reads the manifest and, for a small table, the retained outcomes once.
+        // The second call is served from the identity-keyed cache, so opening Overview again does
+        // not rescan the library.
+        expect(readIndex).toHaveBeenCalledTimes(1);
+        expect(readLibrary).toHaveBeenCalledTimes(1);
     });
 
     it("reports a missing library instead of inventing exact numbers", async () => {

@@ -308,7 +308,13 @@ export class StudioOptimizationService {
                                 current: evidence.work?.current ?? (assessing ? evidence.stochastic?.assessmentSamples ?? 0 : evidence.evaluated + evidence.rejected),
                                 total,
                                 unit: evidence.work?.unit ?? (assessing ? "held-out observations" : "candidates"),
-                                message: `${evidence.evaluated} evaluated; ${evidence.rejected} rejected; ${evidence.stochastic?.searchSamples ?? 0} search observations`,
+                                message: [
+                                    `${evidence.evaluated} candidate${evidence.evaluated === 1 ? "" : "s"} evaluated`,
+                                    `${evidence.rejected} rejected`,
+                                    ...(evidence.stochastic === undefined
+                                        ? []
+                                        : [`${evidence.stochastic.searchSamples} sampled observation${evidence.stochastic.searchSamples === 1 ? "" : "s"}`]),
+                                ].join("; "),
                             });
                         },
                     });

@@ -43,8 +43,15 @@ function resolveMaxFreeGames(projectRoot: string): number | undefined {
  * exact math.
  */
 export class StudioExactMathService {
+    private static readonly VIEW_CACHE_LIMIT = 8;
+    private static readonly VIEW_CACHE_PREFIX = "studio-exact-math:v1:";
     private readonly registry: (projectRoot: string) => Promise<StudioOutcomeLibraryRegistryView>;
     private readonly reader: OutcomeLibraryFolderReading<string>;
+    // Reading every retained outcome to build the line/symbol/event tables is the expensive part of
+    // opening Overview. A compatible table cannot change without changing its own hash, so one
+    // in-process cache keyed by that identity lets tab switches and repeated reads reuse the full
+    // view instantly. Keep the bound small: each entry can hold several tables from a large library.
+    private readonly viewCache = new Map<string, StudioExactMathView>();
 
     public constructor(
         registry: (projectRoot: string) => Promise<StudioOutcomeLibraryRegistryView>,
@@ -75,6 +82,25 @@ export class StudioExactMathService {
 
         const resolved = resolveProjectDirectory(projectRoot, mode.libraryDir);
         if (resolved.status === "error") return {status: "error", message: resolved.message};
+
+        const maxFreeGames = resolveMaxFreeGames(projectRoot);
+        const cacheKey = [
+            StudioExactMathService.VIEW_CACHE_PREFIX,
+            projectRoot,
+            mode.modeName,
+            mode.libraryDir,
+            mode.hash,
+            mode.outcomeCount,
+            mode.generatedAt ?? registry.generatedAt,
+            maxFreeGames ?? "none",
+        ].join("\u0000");
+        const cached = this.viewCache.get(cacheKey);
+        if (cached !== undefined) {
+            // Refresh insertion order so the least recently used entry is the one evicted below.
+            this.viewCache.delete(cacheKey);
+            this.viewCache.set(cacheKey, cached);
+            return cached;
+        }
 
         let analysis: WeightedOutcomeLibraryAnalysis;
         let stake: number;
@@ -115,7 +141,7 @@ export class StudioExactMathService {
                 featureEvents = featureBreakdown.featureEvents;
                 featurePayoutsIncluded = featureBreakdown.featureEvents.length === 0;
                 if (featureBreakdown.featureEvents.length > 0) {
-                    freeGamesRtp = computeFreeGamesExactRtp(library, analysis.rtp, resolveMaxFreeGames(projectRoot));
+                    freeGamesRtp = computeFreeGamesExactRtp(library, analysis.rtp, maxFreeGames);
                     featureNote = "This exact library records feature triggers, but the later feature wins are outside these paid-spin outcomes. Use Simulation for total RTP.";
                 }
                 if (winAnalysis.truncated) {
@@ -129,7 +155,7 @@ export class StudioExactMathService {
             }
         }
 
-        return {
+        const view: StudioExactMathView = {
             status: "ok",
             modeName: mode.modeName,
             libraryDir: mode.libraryDir,
@@ -150,5 +176,12 @@ export class StudioExactMathService {
             ...(contributionNote === undefined ? {} : {contributionNote}),
             ...(eventNote === undefined ? {} : {eventNote}),
         };
+        this.viewCache.set(cacheKey, view);
+        while (this.viewCache.size > StudioExactMathService.VIEW_CACHE_LIMIT) {
+            const oldest = this.viewCache.keys().next().value;
+            if (oldest === undefined) break;
+            this.viewCache.delete(oldest);
+        }
+        return view;
     }
 }

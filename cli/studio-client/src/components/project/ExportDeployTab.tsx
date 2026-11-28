@@ -542,6 +542,15 @@ function TargetCard({
     } else {
         artifactBuildLabel = "Build";
     }
+    let destinationStatusText = "Choose a different destination";
+    let destinationStatusColor: "blue" | "teal" | "red" = "red";
+    if (artifactBuildRun.status === "running") {
+        destinationStatusText = "Building this output…";
+        destinationStatusColor = "blue";
+    } else if (artifactPreview.status === "ok") {
+        destinationStatusText = "Ready to build";
+        destinationStatusColor = "teal";
+    }
 
     return (
         <div
@@ -807,7 +816,16 @@ function TargetCard({
                                 <Text size="xs" c="dimmed">Final size: {outcomeLibraryRun.result.byteSize === undefined ? "unknown" : `${outcomeLibraryRun.result.byteSize.toLocaleString()} bytes`}
                                     {outcomeLibraryRun.durationMs === undefined ? "" : ` · Duration: ${outcomeLibraryRun.durationMs}ms`}.</Text>
                                 <QuickActions>
-                                    <Button data-pokie-lifecycle-artifact={OUTCOME_LIBRARY_TRANSACTION.artifact} data-pokie-lifecycle-artifact-output={outcomeLibraryRun.result.resolvedBundleDir} size="xs" variant="default" onClick={() => onInspectOutcomeLibrary(outcomeLibraryRun.result.resolvedBundleDir)}>Inspect library</Button>
+                                    <Button
+                                        data-pokie-lifecycle-artifact={OUTCOME_LIBRARY_TRANSACTION.artifact}
+                                        data-pokie-lifecycle-artifact-output={outcomeLibraryRun.result.resolvedBundleDir}
+                                        size="xs"
+                                        variant="default"
+                                        title="Open the outcome table as a project. If other Studio work is running, Studio asks before stopping it."
+                                        onClick={() => onInspectOutcomeLibrary(outcomeLibraryRun.result.resolvedBundleDir)}
+                                    >
+                                        Inspect library
+                                    </Button>
                                     {outputActionsUnavailable ? (
                                         <>
                                             <Button size="xs" variant="default" onClick={() => onCopyPath(outcomeLibraryRun.result.resolvedBundleDir)}>Copy path</Button>
@@ -875,8 +893,8 @@ function TargetCard({
                         )}
                         {(artifactPreview.status === "ok" || artifactPreview.status === "conflict") && (
                             <div style={{marginTop: "0.5rem"}}>
-                                <Text size="sm" fw={600} c={artifactPreview.status === "ok" ? "teal" : "red"}>
-                                    {artifactPreview.status === "ok" ? "Ready to build" : "Choose a different destination"}
+                                <Text size="sm" fw={600} c={destinationStatusColor}>
+                                    {destinationStatusText}
                                 </Text>
                                 <Text size="sm" style={{overflowWrap: "anywhere"}}>Saves to: {artifactPreview.result.destination}</Text>
                                 <AdvancedDisclosure label="Build plan and origin">
@@ -962,8 +980,8 @@ function TargetCard({
                                             Existing output: {artifactPreview.result.destination}
                                         </Text>
                                         <QuickActions>
-                                            <Button size="xs" variant="default" title="Keep the existing output and write this build to a new timestamped name." onClick={() => onArtifactDestinationChange(card.artifactTarget!, versionedDestination(artifactPreview.result.destination, artifactPreview.result.destinationKind))}>
-                                                {existingDownloadJobId !== undefined && existingOutputFreshness?.status === "current" ? "Save as a new version" : "Build current version"}
+                                            <Button size="xs" variant="default" title="Keep the existing output and choose a new timestamped destination. Build writes the copy." onClick={() => onArtifactDestinationChange(card.artifactTarget!, versionedDestination(artifactPreview.result.destination, artifactPreview.result.destinationKind))}>
+                                                {existingDownloadJobId !== undefined && existingOutputFreshness?.status === "current" ? "Choose new-copy path" : "Choose current-copy path"}
                                             </Button>
                                             <Button size="xs" variant="default" onClick={() => onCopyPath(artifactPreview.result.destination)}>
                                                 Copy path
@@ -987,7 +1005,7 @@ function TargetCard({
                                         </QuickActions>
                                         {versionedConflictDestination !== undefined && (
                                             <Text size="xs" c="dimmed" mt={4}>
-                                                A new version will be written to: <span className="studio-technical-text">{versionedConflictDestination}</span>
+                                                New-copy destination: <span className="studio-technical-text">{versionedConflictDestination}</span>. Choose Build to write it; nothing is written by changing the path alone.
                                             </Text>
                                         )}
                                         {existingDownloadJobId !== undefined && (

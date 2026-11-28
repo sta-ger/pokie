@@ -732,16 +732,18 @@ export function SimulationTab({
                         Simulation plays many spins of this game to estimate RTP, hit frequency, and the largest win. Free spins count toward the spin budget.
                         When it finishes, review the summary here or export the full report.
                     </Text>
-                    <Text size="xs" c="dimmed" mb="sm">
-                        If this design is small enough to enumerate completely, use Exact math on Overview instead: it is exact and avoids sampling noise.
-                        Large budgets (hundreds of thousands of spins or more) can take minutes; the progress bar shows the real elapsed time.
-                        The first run after a design change may take a few extra seconds while Studio prepares the runnable game; later runs reuse it.
-                    </Text>
-                    <Text size="xs" c="dimmed" mb="sm">
-                        The spin budget is the maximum. Leave Target precision empty for a fixed run, or set it to stop
-                        early once the 95% RTP interval is at or below that half-width for three consecutive checks.
-                        The review reports the interval actually achieved.
-                    </Text>
+                    <AdvancedDisclosure label="how spin budgets, exact math and precision work">
+                        <Text size="xs" c="dimmed" mb="sm">
+                            If this design is small enough to enumerate completely, use Exact math on Overview instead: it is exact and avoids sampling noise.
+                            Large budgets (hundreds of thousands of spins or more) can take minutes; the progress bar shows the real elapsed time.
+                            The first run after a design change may take a few extra seconds while Studio prepares the runnable game; later runs reuse it.
+                        </Text>
+                        <Text size="xs" c="dimmed" mb="sm">
+                            The spin budget is the maximum. Leave Target precision empty for a fixed run, or set it to stop
+                            early once the 95% RTP interval is at or below that half-width for three consecutive checks.
+                            The review reports the interval actually achieved.
+                        </Text>
+                    </AdvancedDisclosure>
                     <QuickActions>
                         <NumberInput
                             label="Spins (paid + free)"

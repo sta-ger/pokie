@@ -11,7 +11,10 @@ import {useNavigationBlockerConfirm} from "./useNavigationBlockerConfirm";
 // only way to dismiss this modal is an explicit Leave/Stay choice.
 const CONFIRM_MODAL = {
     title: "Unsaved changes",
-    children: "You have unsaved changes in Design Game. Leave and lose them?",
+    // The Design Game draft is written to this tab's session storage as the author edits. Leaving
+    // therefore does not destroy it: the next Design Game visit offers Restore/Discard. Say that
+    // plainly instead of promising a loss the recovery notice would later contradict.
+    children: "You have unsaved changes in Design Game. Leave without saving? A recovery copy stays in this tab until you discard it.",
     labels: {confirm: "Leave", cancel: "Stay"},
     withCloseButton: false,
     closeOnEscape: false,

@@ -28,7 +28,7 @@ import {useBlueprintEditor, type BlueprintMutate} from "../../hooks/useBlueprint
 import {useConfirm} from "../../hooks/useConfirm";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
-import {useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
+import {ProjectSwitchCancelledError, useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
 import {ErrorState} from "../common/ErrorState";
 import {QuickActions} from "../common/QuickActions";
 import {RecoveryNotice} from "../common/RecoveryNotice";
@@ -51,6 +51,19 @@ import {PaytableEditor} from "./PaytableEditor";
 import {ReelGenerationModeSelector} from "./ReelGenerationModeSelector";
 import {SectionedFormEditor} from "./SectionedFormEditor";
 import {SymbolsTable} from "./SymbolsTable";
+
+type StarterModeNotice = "lines20" | "ways" | "clusters" | "ways6x5" | "clusters6x5";
+
+function starterModeTitle(mode: StarterModeNotice): string {
+    switch (mode) {
+        case "lines20": return "20-line";
+        case "ways6x5": return "6×5 ways";
+        case "clusters6x5": return "6×5 clusters";
+        case "ways": return "243-ways";
+        case "clusters": return "Clusters";
+        default: return "Starter";
+    }
+}
 
 type BlueprintMode = "form" | "json";
 type DebouncedCallbackTimer = {
@@ -104,6 +117,7 @@ const SOURCE_CHECK_POLL_MS = 500;
 type SourceDrift = {kind: "changed"} | {kind: "unavailable"; message: string};
 
 import {nextAvailableLookingGameId} from "../../domain/gameIdSuggestion";
+import {applyStandardBlueprintTemplate} from "../../domain/standardBlueprintTemplates";
 // `guided`/`initialPath`/`initialParSheetPath` are purely additive -- omitted (the removed "Advanced
 // Tools" raw editor's own usage), this component renders exactly as it always has. `guided` adds a step
 // indicator + next-step hint and tucks JSON mode/Load-by-path/Save/PAR Sheet Import-Export/package builds
@@ -213,7 +227,7 @@ export function BlueprintEditorPage({
     // The guided landing's three launch cards disappear once the author has committed to a path or
     // started editing. They are a launcher, not a permanent banner on top of every later screen.
     const [startingPointDismissed, setStartingPointDismissed] = useState(false);
-    const [starterModeNotice, setStarterModeNotice] = useState<"ways" | "clusters" | undefined>(undefined);
+    const [starterModeNotice, setStarterModeNotice] = useState<StarterModeNotice | undefined>(undefined);
     // The PAR path from Projects -> "Open in Start a game" is a one-shot request. Once the user
     // replaces the draft with Blank/Starter/Random/Load, it must not auto-import again into the new
     // draft and leave a stale "Imported — not applied yet" panel beside unrelated content.
@@ -1169,6 +1183,14 @@ export function BlueprintEditorPage({
                         .catch((error: unknown) => {
                             if (workspaceOpenRequestId === workspaceOpenRequestIdRef.current) {
                                 setWorkspaceOpenPending(false);
+                                // The project was saved successfully; the only thing that stopped was
+                                // the follow-up workspace switch. Keep the editor ready to retry without
+                                // reporting a scary red failure after an explicit Cancel.
+                                if (error instanceof ProjectSwitchCancelledError) {
+                                    setManagedSaveView({status: "idle"});
+                                    setWorkspaceOpenError("Your game was saved. Opening its workspace was cancelled; return to Your projects to open it when the other work has finished.");
+                                    return;
+                                }
                                 setWorkspaceOpenError(errorMessage(error));
                             }
                         });
@@ -1309,11 +1331,12 @@ export function BlueprintEditorPage({
     } else if (sequenceDraftDirty) {
         guidedActionDescriptionId = "blueprint-create-game-sequences";
     }
-    let validationGuidance = "Studio is checking this game design automatically — usually a few seconds. You can keep editing; Create game design becomes available when the check succeeds.";
+    const saveActionLabel = savingBackToSource ? "Save to source file" : "Create game design";
+    let validationGuidance = `Studio is checking this game design automatically — usually a few seconds. You can keep editing; ${saveActionLabel} becomes available when the check succeeds.`;
     if (validationView.status === "inconclusive") {
-        validationGuidance = "Analysis is inconclusive. Review its limits and retry validation before creating the game.";
+        validationGuidance = `Analysis is inconclusive. Review its limits and retry validation before ${savingBackToSource ? "saving" : "creating"} the game.`;
     } else if (validationView.status === "invalid") {
-        validationGuidance = "Fix the highlighted design errors before creating your game. Studio checks your changes automatically.";
+        validationGuidance = `Fix the highlighted design errors before ${savingBackToSource ? "saving" : "creating"} your game. Studio checks your changes automatically.`;
     } else if (validationView.status === "error") {
         validationGuidance = "Studio couldn't check this design. It retries once automatically; if the error continues, use Retry validation below.";
     }
@@ -1494,6 +1517,12 @@ export function BlueprintEditorPage({
                                     setStartingPointDismissed(true);
                                     window.setTimeout(() => document.querySelector('[data-pokie-primary-action-bar]')?.scrollIntoView({behavior: "smooth", block: "center"}), 50);
                                 }}
+                                onStartLines20={() => {
+                                    setStarterModeNotice("lines20");
+                                    setStartingPointDismissed(true);
+                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "lines-5x3-20"));
+                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
+                                }}
                                 onStartWays={() => {
                                     setStarterModeNotice("ways");
                                     setStartingPointDismissed(true);
@@ -1508,6 +1537,18 @@ export function BlueprintEditorPage({
                                     mutateBlueprint((draft) => {
                                         draft.winModel = {type: "clusters", minimumClusterSize: 5};
                                     });
+                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
+                                }}
+                                onStartWays6x5={() => {
+                                    setStarterModeNotice("ways6x5");
+                                    setStartingPointDismissed(true);
+                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "ways-6x5"));
+                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
+                                }}
+                                onStartClusters6x5={() => {
+                                    setStarterModeNotice("clusters6x5");
+                                    setStartingPointDismissed(true);
+                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "clusters-6x5"));
                                     window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
                                 }}
                                 onImportPar={() => {
@@ -1530,11 +1571,11 @@ export function BlueprintEditorPage({
                         </div>
                     )}
                     {starterModeNotice !== undefined && (
-                        <Alert color="yellow" variant="light" title={`${starterModeNotice === "ways" ? "Ways" : "Clusters"} starter is a structural demo`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
-                            This starter keeps the 3-line paytable and only changes the win model. Ways/clusters can
-                            pay far more combinations, so exact RTP will look unusual (often far above 100%) until you
-                            retune the paytable or reel weights. Use <strong>Calculate exact math</strong> below and treat
-                            this as a starting point, not a balanced game.
+                        <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} starter is a structural demo`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
+                            {starterModeNotice === "lines20"
+                                ? "This applies the classic 20-line pattern to the 5×3 starter. It reuses the demo paytable and reel weights, so exact RTP is a starting point, not a market-ready result."
+                                : `This starter keeps the demo paytable and changes the layout/win model. Ways and clusters can pay far more combinations, so exact RTP will look unusual (often far above 100%) until you retune the paytable or reel weights.`}
+                            {" "}Use <strong>Calculate exact math</strong> below and treat this as a starting point, not a balanced game.
                             <Text size="xs" mt={4}>
                                 <Anchor component="button" type="button" onClick={() => setStarterModeNotice(undefined)}>Dismiss</Anchor>
                             </Text>

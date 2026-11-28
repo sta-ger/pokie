@@ -3,7 +3,20 @@ import {useNavigate} from "react-router-dom";
 import {openProject, ProjectTransitionConflict} from "../api/apiClient";
 import {useStudioApi} from "../context/StudioApiProvider";
 import {useGuardedAction} from "../context/DesignNavigationGuardContext";
+import {describeProjectSwitchConflict} from "../domain/projectSwitchConfirmation";
 import {useConfirm} from "./useConfirm";
+
+/**
+ * A deliberate Cancel in the "active work will stop" confirmation. Callers treat this as a normal
+ * user decision, not an error, so the UI does not flash "Project switch cancelled." after the user
+ * already said No.
+ */
+export class ProjectSwitchCancelledError extends Error {
+    public constructor() {
+        super("Project switch cancelled by the user.");
+        this.name = "ProjectSwitchCancelledError";
+    }
+}
 
 // Shared by the Projects registry list, the Open by path form, and the guided editor's own "Open in
 // Studio" button (Blueprint-Build) -- the one explicit Home -> Project transition, see
@@ -28,10 +41,13 @@ export function useConfirmedProjectOpen(): (projectRoot: string) => Promise<Awai
             } catch (error) {
                 if (!(error instanceof ProjectTransitionConflict)) throw error;
                 return new Promise<Awaited<ReturnType<typeof openProject>>>((resolve, reject) => {
-                    const operations = error.operations.join(", ") || "active Studio operations";
-                    confirm(`Active operations: ${operations}. Open another project and cancel them after cleanup?`, () => {
-                        openProject(fetchImpl, projectRoot, true).then(resolve, reject);
-                    }, () => reject(new Error("Project switch cancelled.")));
+                    confirm(
+                        describeProjectSwitchConflict(error.operations),
+                        () => {
+                            openProject(fetchImpl, projectRoot, true).then(resolve, reject);
+                        },
+                        () => reject(new ProjectSwitchCancelledError()),
+                    );
                 });
             }
         },
@@ -46,7 +62,13 @@ export function useOpenProject(): (projectRoot: string) => Promise<void> {
     return useCallback(
         (projectRoot: string) =>
             guardedAction(async () => {
-                const opened = await openWithConfirmation(projectRoot);
+                const opened = await openWithConfirmation(projectRoot).catch((error: unknown) => {
+                    // Cancel is a completed user decision, not a failed navigation. Returning here
+                    // keeps the current project and its operations exactly as they were.
+                    if (error instanceof ProjectSwitchCancelledError) return undefined;
+                    throw error;
+                });
+                if (opened === undefined) return;
                 const {context} = opened;
                 // Project identity belongs in the history entry, not only in the server's mutable
                 // current-project context. This lets a Back/Forward navigation restore the project

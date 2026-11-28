@@ -8,15 +8,21 @@ import {PageSection} from "../common/PageSection";
  */
 export function StartingPointPanel({
     onStartLine,
+    onStartLines20,
     onStartWays,
     onStartClusters,
+    onStartWays6x5,
+    onStartClusters6x5,
     onImportPar,
     onOpenProject,
     onMoreStarts,
 }: {
     onStartLine: () => void;
+    onStartLines20: () => void;
     onStartWays: () => void;
     onStartClusters: () => void;
+    onStartWays6x5: () => void;
+    onStartClusters6x5: () => void;
     onImportPar: () => void;
     onOpenProject: () => void;
     onMoreStarts: () => void;
@@ -24,15 +30,19 @@ export function StartingPointPanel({
     return (
         <PageSection legend="Choose a starting point">
             <Text size="sm" c="dimmed" mb="sm">
-                The ready-to-edit starter (5×3, four symbols, three lines) is already loaded. Use it, switch
-                the win model, or bring in a PAR sheet or existing project.
+                The ready-to-edit starter (5×3, four symbols, three lines) is already loaded. Pick a standard
+                shape, switch the win model, or bring in a PAR sheet or existing project.
             </Text>
             <Group gap="xs" wrap="wrap" data-pokie-starting-point-actions>
                 <Button variant="light" onClick={onStartLine}>Use the starter</Button>
-                <Button variant="default" onClick={onStartWays}>Ways</Button>
-                <Badge size="xs" color="yellow" variant="light" data-pokie-structural-demo="ways">structural demo</Badge>
+                <Button variant="default" onClick={onStartLines20}>5×3 · 20 lines</Button>
+                <Button variant="default" onClick={onStartWays}>5×3 · 243 ways</Button>
+                <Button variant="default" onClick={onStartWays6x5}>6×5 · ways</Button>
                 <Button variant="default" onClick={onStartClusters}>Clusters</Button>
-                <Badge size="xs" color="yellow" variant="light" data-pokie-structural-demo="clusters">structural demo</Badge>
+                <Button variant="default" onClick={onStartClusters6x5}>6×5 · clusters</Button>
+                <Badge size="xs" color="yellow" variant="light" data-pokie-structural-demo="templates">structural demo</Badge>
+            </Group>
+            <Group gap="xs" wrap="wrap" mt="xs" data-pokie-starting-point-actions>
                 <Button variant="default" onClick={onImportPar}>Open PAR import</Button>
                 <Button variant="default" onClick={onOpenProject}>Open Projects</Button>
                 <Anchor component="button" type="button" size="xs" onClick={onMoreStarts}>
@@ -40,8 +50,8 @@ export function StartingPointPanel({
                 </Anchor>
             </Group>
             <Text size="xs" c="dimmed" mt="xs">
-                The starter is already loaded; use this to reset after experimenting. A game design is the
-                editable source; saving creates a Studio project.
+                Standard shapes reuse this draft&apos;s symbols and paytable; they are structural starting points, not
+                balanced math.
             </Text>
             <details style={{marginTop: "var(--mantine-spacing-sm)"}}>
                 <summary style={{cursor: "pointer"}}>

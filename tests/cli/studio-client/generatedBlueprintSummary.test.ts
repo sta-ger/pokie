@@ -32,10 +32,21 @@ describe("generated blueprint summary", () => {
             mechanics: {freeGames: {scatterSymbol: "S", awardsByCount: {"3": 10}}},
             betModes: [{id: "base"}, {id: "ante"}],
         });
-        expect(summary.paylines).toBe("2 authored");
+        expect(summary.paylines).toBe("not used by this win model");
         expect(summary.wilds).toBe("W");
         expect(summary.scatters).toBe("S");
         expect(summary.features).toEqual(["wilds", "scatters", "ways wins", "free games", "2 bet modes"]);
+    });
+
+    it("does not report fixed lines for a cluster-win draft", () => {
+        const summary = describeGeneratedBlueprint({
+            reels: 6,
+            rows: 5,
+            symbols: ["A", "K", "Q"],
+            winModel: {type: "clusters", minimumClusterSize: 5},
+        });
+        expect(summary.paylines).toBe("not used by this win model");
+        expect(summary.features).toContain("cluster wins");
     });
 
     it("stays safe with malformed input", () => {
