@@ -31,6 +31,7 @@ import type {
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {isOptimizationResultStale} from "../../domain/optimizationResultFreshness";
 import {describeCandidatePaytableSanityWarning} from "../../domain/optimizationCandidateSanity";
+import {suggestTunableCandidates} from "../../domain/optimizationCandidates";
 import {suggestNextTunableValue} from "../../domain/optimizationSuggestion";
 import type {useProjectJobs} from "../../hooks/useProjectJobs";
 import {useConfirm} from "../../hooks/useConfirm";
@@ -341,10 +342,16 @@ function TunableValuesInput({
     label,
     values,
     onCommit,
+    onSuggest,
+    onUseEstimate,
+    suggestionNote,
 }: {
     label: string;
     values: readonly (number | string)[];
     onCommit: (values: number[]) => void;
+    onSuggest?: () => void;
+    onUseEstimate?: () => void;
+    suggestionNote?: string;
 }) {
     const formatted = formatTunableValues(values);
     const [draft, setDraft] = useState(formatted);
@@ -361,32 +368,59 @@ function TunableValuesInput({
         );
     }
     return (
-        <TextInput
-            size="xs"
-            aria-label={`Candidate values for ${label}`}
-            description="Comma- or space-separated. Use a dot for decimals (8.5); a comma starts the next candidate."
-            value={draft}
-            error={error}
-            onChange={(event) => {
-                const next = event.currentTarget.value;
-                setDraft(next);
-                setError(undefined);
-                // Commit a valid list on change, not only on blur: clicking "Check settings"
-                // immediately after typing must use the new candidates. Waiting for blur alone can
-                // lose the first click while the input re-renders.
-                const parsed = parseTunableValues(next);
-                if (parsed.error === undefined && parsed.values !== undefined) onCommit(parsed.values);
-            }}
-            onBlur={() => {
-                const parsed = parseTunableValues(draft);
-                if (parsed.error !== undefined || parsed.values === undefined) {
-                    setError(parsed.error ?? "Enter at least one candidate value.");
-                    setDraft(formatted);
-                    return;
-                }
-                onCommit(parsed.values);
-            }}
-        />
+        <Stack gap={4}>
+            <TextInput
+                size="xs"
+                aria-label={`Candidate values for ${label}`}
+                description="Comma- or space-separated. Use a dot for decimals (8.5); a comma starts the next candidate."
+                value={draft}
+                error={error}
+                onChange={(event) => {
+                    const next = event.currentTarget.value;
+                    setDraft(next);
+                    setError(undefined);
+                    // Commit a valid list on change, not only on blur: clicking "Check settings"
+                    // immediately after typing must use the new candidates. Waiting for blur alone can
+                    // lose the first click while the input re-renders.
+                    const parsed = parseTunableValues(next);
+                    if (parsed.error === undefined && parsed.values !== undefined) onCommit(parsed.values);
+                }}
+                onBlur={() => {
+                    const parsed = parseTunableValues(draft);
+                    if (parsed.error !== undefined || parsed.values === undefined) {
+                        setError(parsed.error ?? "Enter at least one candidate value.");
+                        setDraft(formatted);
+                        return;
+                    }
+                    onCommit(parsed.values);
+                }}
+            />
+            {onSuggest !== undefined && (
+                <Group gap="xs" align="flex-start" wrap="nowrap">
+                    <Button
+                        size="compact-xs"
+                        variant="light"
+                        data-pokie-optimization-suggest={label}
+                        onClick={onSuggest}
+                    >
+                        Suggest candidates
+                    </Button>
+                    {onUseEstimate !== undefined && (
+                        <Button
+                            size="compact-xs"
+                            variant="subtle"
+                            title="Run only the linear estimate instead of the whole ladder. Faster, but confirm the exact result."
+                            onClick={onUseEstimate}
+                        >
+                            Use estimate only
+                        </Button>
+                    )}
+                    {suggestionNote !== undefined && (
+                        <Text size="xs" c="dimmed">{suggestionNote}</Text>
+                    )}
+                </Group>
+            )}
+        </Stack>
     );
 }
 
@@ -939,7 +973,9 @@ export function OptimizationPanel({
             )}
             {result.diagnostics.length > 0 && (
                 <Alert color="red" role="alert">
-                    {result.diagnostics.map((item) => `${item.path}: ${item.message}`).join("; ")}
+                    {result.diagnostics
+                        .map((item) => (item.path === "$" ? item.message : `${item.path}: ${item.message}`))
+                        .join("; ")}
                 </Alert>
             )}
             {result.evidence && (
@@ -1216,6 +1252,15 @@ export function OptimizationPanel({
                                                 const currentValue = tunableCurrentValue(path, model);
                                                 const writableField =
                                                     writableSet === undefined || writableSet.has(path);
+                                                const candidateSuggestion = tunable === undefined
+                                                    ? undefined
+                                                    : suggestTunableCandidates({
+                                                        path,
+                                                        target,
+                                                        scope: request.policy.scope,
+                                                        model,
+                                                        exactMath,
+                                                    });
                                                 return (
                                                     <Table.Tr key={path}>
                                                         <Table.Td>
@@ -1267,6 +1312,13 @@ export function OptimizationPanel({
                                                                     onCommit={(values) =>
                                                                         setTunableValues(path, values)
                                                                     }
+                                                                    onSuggest={candidateSuggestion === undefined
+                                                                        ? undefined
+                                                                        : () => setTunableValues(path, candidateSuggestion.values)}
+                                                                    onUseEstimate={candidateSuggestion?.estimate === undefined
+                                                                        ? undefined
+                                                                        : () => setTunableValues(path, [candidateSuggestion.estimate!])}
+                                                                    suggestionNote={candidateSuggestion?.note}
                                                                 />
                                                             )}
                                                         </Table.Td>

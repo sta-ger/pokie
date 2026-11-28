@@ -85,7 +85,32 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                             </Text>
                         </Group>
                         <details className="studio-payline-edit">
-                            <summary>Edit reel rows</summary>
+                            <summary>Paint on a grid or edit as numbers</summary>
+                            <div
+                                className="studio-payline-picker"
+                                role="group"
+                                aria-label={`Payline ${lineIndex + 1} row picker`}
+                                data-pokie-payline-picker={lineIndex + 1}
+                                style={{display: "grid", gap: 2, marginBottom: "var(--mantine-spacing-sm)"}}
+                            >
+                                {Array.from({length: previewRows}, (_, rowIndex) => (
+                                    <Group key={rowIndex} gap={2} wrap="nowrap" align="center">
+                                        <Text size="xs" c="dimmed" w={16} ta="right">{rowIndex + 1}</Text>
+                                        {line.map((selectedRow, reelIndex) => (
+                                            <Button
+                                                key={reelIndex}
+                                                size="compact-xs"
+                                                variant={selectedRow === rowIndex ? "filled" : "default"}
+                                                aria-label={`Set payline ${lineIndex + 1} reel ${reelIndex + 1} to row ${rowIndex + 1}`}
+                                                aria-pressed={selectedRow === rowIndex}
+                                                onClick={() => mutate((b) => setPaylineCell(b, lineIndex, reelIndex, rowIndex))}
+                                            >
+                                                {rowIndex + 1}
+                                            </Button>
+                                        ))}
+                                    </Group>
+                                ))}
+                            </div>
                             <div className="studio-payline-cells">
                                 {line.map((row, reelIndex) => (
                                     <BufferedNumberInput

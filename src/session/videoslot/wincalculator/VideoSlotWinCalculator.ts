@@ -1,5 +1,5 @@
 import {SharedSlotMath, stableSlotMathJson} from "../../../wasm/math/SharedSlotMath.js";
-import {assertConfiguredSharedSlotMathStructure, assertSharedSlotMathConfig, resolveConfiguredSharedSlotMath} from "./internal/resolveConfiguredSharedSlotMath.js";
+import {assertConfiguredSharedSlotMathStructure, assertSharedSlotMathConfig, resolveConfiguredSharedSlotMath, resolveImmutableSharedSlotMathForBet} from "./internal/resolveConfiguredSharedSlotMath.js";
 import {SharedSlotMathWinEvaluator} from "./SharedSlotMathWinEvaluator.js";
 import type {ScreenModifiers} from "../modifiers/ScreenModifiers.js";
 import {MultiplierResolver} from "../winevaluation/MultiplierResolver.js";
@@ -93,7 +93,7 @@ export class VideoSlotWinCalculator<T extends string | number | symbol = string>
             if (!(conf instanceof VideoSlotConfig || conf instanceof VideoSlotWithFreeGamesConfig) || !conf.isResolvedForSessionRestoration() || !(lineWinCalculator instanceof LineWinCalculator) || lineWinCalculator.constructor !== LineWinCalculator || !lineWinCalculator.usesConfig(conf) || !(scatterWinCalculator instanceof ScatterWinCalculator) || scatterWinCalculator.constructor !== ScatterWinCalculator || !scatterWinCalculator.usesConfig(conf) || clusterWinCalculator || waysWinCalculator || valueWinCalculator || options.aggregationPolicy || options.multiplierResolver) {
                 throw new Error("Shared math cannot lower custom evaluators or aggregation policies.");
             }
-            assertSharedSlotMathConfig(conf, options.sharedMathModel);
+            if (options.sharedMathConfigIsImmutable !== true) assertSharedSlotMathConfig(conf, options.sharedMathModel);
             if (options.minimumClusterSize !== undefined && (options.sharedMathModel.winModel.type !== "clusters" ||
                 options.minimumClusterSize !== (options.sharedMathModel.winModel.minimumClusterSize ?? 5))) {
                 throw new Error("Shared math minimumClusterSize does not match the declared win model.");
@@ -113,7 +113,7 @@ export class VideoSlotWinCalculator<T extends string | number | symbol = string>
     }
 
     public isStatelessForSessionRestoration(): boolean {
-        if (this.sharedMath) {
+        if (this.sharedMath && this.options.sharedMathConfigIsImmutable !== true) {
             try {
                 assertConfiguredSharedSlotMathStructure(this.config, this.sharedMath.model.winModel);
             } catch {
@@ -241,7 +241,9 @@ export class VideoSlotWinCalculator<T extends string | number | symbol = string>
 
     public getWinEvaluationPipeline(): WinEvaluationPipeline<T> {
         if (this.sharedMath) {
-            assertConfiguredSharedSlotMathStructure(this.config, this.sharedMath.model.winModel);
+            if (this.options.sharedMathConfigIsImmutable !== true) {
+                assertConfiguredSharedSlotMathStructure(this.config, this.sharedMath.model.winModel);
+            }
             return new WinEvaluationPipeline<T>([new SharedSlotMathWinEvaluator<T>(this.sharedMath, context => {
                 if (context.getConfig() !== this.config) throw new Error("Shared math evaluation context does not match the calculator config.");
                 return this.getConfiguredSharedMath(context.getBet());
@@ -260,6 +262,17 @@ export class VideoSlotWinCalculator<T extends string | number | symbol = string>
     }
 
     private getConfiguredSharedMath(bet: number): OwnedSharedSlotMath {
+        // Trusted exact sessions derive from one immutable blueprint model; the per-bet model is
+        // canonical and cached by identity, so re-resolving the mutable public config (and
+        // re-canonicalizing it) every paid/free spin is unnecessary.
+        if (this.options.sharedMathConfigIsImmutable === true) {
+            const cached = this.configuredSharedMath.get(bet);
+            if (cached !== undefined) return cached.math;
+            const model = resolveImmutableSharedSlotMathForBet(this.sharedMath!.model, bet);
+            const math = this.options.sharedMathPool?.create(model) ?? new SharedSlotMath(model);
+            this.configuredSharedMath.set(bet, {key: `immutable:${bet}`, math});
+            return math;
+        }
         // The config and its Paytable are deliberately mutable (the UI can change a payout in place).
         // Re-resolve every round and compare the stable model key, so an in-place paytable edit can
         // never silently reuse a stale lowered model.

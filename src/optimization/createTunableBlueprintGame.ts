@@ -5,6 +5,7 @@ import {computeGameBlueprintHash} from "../generated/computeGameBlueprintHash.js
 import type {PokieGame} from "../gamepackage/PokieGame.js";
 import {SeededRandomNumberGenerator} from "../session/videoslot/combinations/SeededRandomNumberGenerator.js";
 import {SharedSlotMathPool} from "../wasm/math/internal/SharedSlotMathPool.js";
+import {resolveSharedSlotMathModel} from "../generated/resolveSharedSlotMathModel.js";
 
 /** Executable data-backed package contract. Custom packages can implement the same contract themselves. */
 export function createTunableBlueprintGame(blueprint: GameBlueprint): PokieGame {
@@ -18,6 +19,7 @@ export function createTunableBlueprintGame(blueprint: GameBlueprint): PokieGame 
         "Data-backed exact tuning requires finite authored base reels and simple spins or free-game paid entries.",
     );
     const sharedMathPool = new SharedSlotMathPool();
+    const sharedMathModel = resolveSharedSlotMathModel(blueprint);
     return {
         release: () => {
             sharedMathPool.dispose();
@@ -25,8 +27,8 @@ export function createTunableBlueprintGame(blueprint: GameBlueprint): PokieGame 
         },
         getInfo: () => blueprint.info,
         getConfigHash: () => computeGameBlueprintHash(blueprint),
-        createSession: (context) => createAuthoredSession(blueprint, new SeededRandomNumberGenerator(context?.seed ?? 0), undefined, sharedMathPool).session,
+        createSession: (context) => createAuthoredSession(blueprint, new SeededRandomNumberGenerator(context?.seed ?? 0), undefined, sharedMathPool, sharedMathModel).session,
         createExactEnumerationSession: (forced) =>
-            createAuthoredSession(blueprint, new SeededRandomNumberGenerator(0), forced, sharedMathPool).session,
+            createAuthoredSession(blueprint, new SeededRandomNumberGenerator(0), forced, sharedMathPool, sharedMathModel, true).session,
     };
 }

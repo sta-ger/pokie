@@ -623,14 +623,19 @@ export function ReplayTab({
     return (
         <div data-pokie-replay-project-paytable={projectPaytable === undefined ? "unavailable" : `available:${Object.keys(projectPaytable).length}`}>
             <Text size="sm" c="dimmed" mb="sm">
-                Best-effort reproducibility: replay plays a fresh session forward from round 1 using the same seed, and
-                matches exactly for deterministic games. A game whose logic doesn&apos;t depend solely on the seed (e.g. it
-                reads external state) may not reproduce the original round.
+                Load a seed, recorded round, played spin or simulation to inspect its grid, wins and export.
             </Text>
-            <Text size="sm" c="dimmed" mb="sm">
-                To inspect a spin you just played, choose Played rounds and select it from the list. Once a spin is
-                loaded, its grid, wins, paylines, paytable, and export download are available below.
-            </Text>
+            <AdvancedDisclosure label="how replay and reproducibility work">
+                <Text size="sm" c="dimmed" mb="xs">
+                    Replay plays a fresh session forward from round 1 using the same seed, and matches exactly for
+                    deterministic games. A game whose logic doesn&apos;t depend solely on the seed (for example, one
+                    that reads external state) may not reproduce the original round.
+                </Text>
+                <Text size="sm" c="dimmed">
+                    To inspect a spin you just played, choose Played rounds and select it from the list. Once loaded,
+                    its grid, wins, paylines, paytable and export download are available below.
+                </Text>
+            </AdvancedDisclosure>
             {savedExactMathStale && (
                 <Alert color="yellow" variant="light" title="The saved design changed after its exact outcome table was generated" mb="md">
                     <Text size="sm">

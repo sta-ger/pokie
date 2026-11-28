@@ -3,7 +3,7 @@ import {getProjectContext, ProjectOpenError} from "../api/apiClient";
 import {useStudioApi} from "../context/StudioApiProvider";
 import {errorMessage} from "../domain/errorMessage";
 import {describeProjectContextFailure, describeProjectHeader, type ProjectHeaderView} from "../domain/interpret/ProjectDashboard";
-import {useConfirmedProjectOpen} from "./useOpenProject";
+import {ProjectSwitchCancelledError, useConfirmedProjectOpen} from "./useOpenProject";
 
 // Ports pollProjectDashboard (500ms interval, capped at 40 attempts, ~20s).
 // Direct entry and saved-source revalidation can both require runtime preparation. The old app's own "stop polling once the user navigates away" route-check is replaced
@@ -213,6 +213,18 @@ export function useProjectContext(requestedProjectRoot?: string, refreshGenerati
                             }
                         })
                         .catch((error: unknown) => {
+                            if (error instanceof ProjectSwitchCancelledError) {
+                                // A direct URL/history transition has already changed the requested
+                                // route. The producer chose Stay, so the server still owns the old
+                                // project; say that plainly instead of leaving the new route blank.
+                                if (!cancelled && !finished) {
+                                    publishFailure(
+                                        requestedProjectRoot,
+                                        new Error("Opening this project was cancelled. The current project is unchanged; open the requested one when the running work has finished."),
+                                    );
+                                }
+                                return;
+                            }
                             if (!cancelled && !finished) {
                                 publishFailure(requestedProjectRoot, error);
                             }

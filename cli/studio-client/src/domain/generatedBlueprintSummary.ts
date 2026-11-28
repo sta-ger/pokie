@@ -59,7 +59,11 @@ export function describeGeneratedBlueprint(value: unknown): GeneratedBlueprintSu
         ? "not specified"
         : `${reels} × ${rows}`;
     let paylineDescription: string;
-    if (authoredPaylines > 0) {
+    if (winModel === "ways" || winModel === "clusters") {
+        // Ways and cluster wins do not read the line table at all. Reporting "engine default
+        // (N horizontal lines)" here made a ways game look as if it still paid four fixed lines.
+        paylineDescription = "not used by this win model";
+    } else if (authoredPaylines > 0) {
         paylineDescription = `${authoredPaylines} authored`;
     } else if (rows === undefined) {
         paylineDescription = "engine default (one horizontal line per row)";

@@ -1,8 +1,9 @@
-import {Button, Group, NumberInput, Select, Table, TextInput} from "@mantine/core";
+import {Alert, Button, Group, List, Modal, NumberInput, Select, Table, Text, Textarea, TextInput} from "@mantine/core";
 import {useEffect, useState} from "react";
 import {asStringList} from "../../domain/asStringList";
-import {duplicatePaytablePayout, removePaytablePayout, setPaytablePayout} from "../../domain/blueprintFormOps";
+import {duplicatePaytablePayout, removePaytablePayout, replacePaytableRows, setPaytablePayout} from "../../domain/blueprintFormOps";
 import {parsePayoutInput} from "../../domain/paytableInput";
+import {parsePaytablePaste} from "../../domain/paytablePaste";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
@@ -104,6 +105,9 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
     const [newSymbol, setNewSymbol] = useState<string | null>(null);
     const [newMatchCount, setNewMatchCount] = useState<number | string>("");
     const [newPayout, setNewPayout] = useState<number | string>("");
+    const [pasteOpened, setPasteOpened] = useState(false);
+    const [pasteText, setPasteText] = useState("");
+    const paste = parsePaytablePaste(pasteText, symbols, maxMatchCount);
 
     return (
         <PageSection legend="Paytable">
@@ -165,6 +169,63 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                     </Button>
                 </Group>
             </QuickActions>
+            <QuickActions>
+                <Button variant="default" onClick={() => setPasteOpened(true)}>
+                    Paste from spreadsheet
+                </Button>
+            </QuickActions>
+            <Modal opened={pasteOpened} onClose={() => setPasteOpened(false)} title="Paste paytable" size="lg">
+                <Text size="sm" c="dimmed" mb="sm">
+                    Copy three columns from a spreadsheet: symbol, match count, payout. Comma- or tab-separated
+                    text is accepted; a header row is optional. This replaces the current paytable when applied.
+                </Text>
+                <Textarea
+                    aria-label="Paytable spreadsheet paste"
+                    data-pokie-paytable-paste
+                    minRows={8}
+                    autosize
+                    value={pasteText}
+                    onChange={(event) => setPasteText(event.currentTarget.value)}
+                    placeholder={"Symbol\tMatches\tPayout\nA\t3\t5\nA\t4\t10\nA\t5\t20"}
+                />
+                {pasteText.trim().length > 0 && (
+                    <Alert
+                        color={paste.status === "ok" ? "teal" : "red"}
+                        variant="light"
+                        mt="sm"
+                        title={paste.status === "ok" ? `${paste.rows.length} row${paste.rows.length === 1 ? "" : "s"} ready` : "Fix the paste before applying"}
+                    >
+                        {paste.status === "ok" ? (
+                            <Text size="sm">
+                                {paste.skippedHeader ? "Header skipped. " : ""}
+                                Applying replaces all {rows.length} current row{rows.length === 1 ? "" : "s"} with this table.
+                            </Text>
+                        ) : (
+                            <List size="sm">
+                                {paste.errors.slice(0, 6).map((error, index) => (
+                                    <List.Item key={index}>{error}</List.Item>
+                                ))}
+                                {paste.errors.length > 6 && <List.Item>…and {paste.errors.length - 6} more.</List.Item>}
+                            </List>
+                        )}
+                    </Alert>
+                )}
+                <Group justify="flex-end" mt="md">
+                    <Button variant="default" onClick={() => setPasteOpened(false)}>Cancel</Button>
+                    <Button
+                        data-pokie-paytable-paste-apply
+                        disabled={paste.status !== "ok"}
+                        onClick={() => {
+                            if (paste.status !== "ok") return;
+                            mutate((draft) => replacePaytableRows(draft, paste.rows));
+                            setPasteOpened(false);
+                            setPasteText("");
+                        }}
+                    >
+                        Replace paytable
+                    </Button>
+                </Group>
+            </Modal>
         </PageSection>
     );
 }

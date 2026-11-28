@@ -265,6 +265,59 @@ export function toggleWildSymbol(blueprint: Record<string, unknown>, id: string)
     toggleMembership(blueprint, "wilds", id);
 }
 
+export type WildPlacementResult =
+    | {status: "applied"; reels: number}
+    | {status: "unchanged"; reason: string}
+    | {status: "unsupported"; reason: string};
+
+/**
+ * One guided action a producer reaches for: make this symbol a wild and put it on every reel. It
+ * deliberately supports the two representations the starter/Design flow uses (literal strips and
+ * shared symbol weights) and refuses the advanced per-reel generated modes rather than guessing how
+ * a wild should be injected into a constraint-based generator. The caller confirms the RTP change.
+ */
+export function placeWildOnEveryReel(blueprint: Record<string, unknown>, symbolId: string): WildPlacementResult {
+    const id = symbolId.trim();
+    if (id.length === 0) return {status: "unsupported", reason: "Choose a symbol id first."};
+    if (!asStringArray(blueprint.symbols).includes(id)) addSymbol(blueprint, id);
+    if (!asStringArray(blueprint.wilds).includes(id)) toggleWildSymbol(blueprint, id);
+
+    if (Array.isArray(blueprint.reelStrips)) {
+        const strips = asReelStrips(blueprint.reelStrips).map((strip) => [...strip]);
+        let changed = 0;
+        strips.forEach((strip) => {
+            if (strip.includes(id)) return;
+            strip.push(id);
+            changed++;
+        });
+        if (changed === 0) return {status: "unchanged", reason: `"${id}" already appears on every reel.`};
+        blueprint.reelStrips = strips;
+        return {status: "applied", reels: changed};
+    }
+
+    if (blueprint.reelStripGeneration !== undefined) {
+        return {
+            status: "unsupported",
+            reason: "This design uses per-reel generated strips. Add the wild in Reels → per-reel modeler, or switch to symbol weights.",
+        };
+    }
+
+    if (typeof blueprint.symbolWeights === "object" && blueprint.symbolWeights !== null && !Array.isArray(blueprint.symbolWeights)) {
+        const weights = {...(blueprint.symbolWeights as Record<string, unknown>)};
+        if (typeof weights[id] === "number" && weights[id] > 0) {
+            return {status: "unchanged", reason: `"${id}" already has a positive shared weight.`};
+        }
+        weights[id] = 1;
+        blueprint.symbolWeights = weights;
+        return {status: "applied", reels: reelCount(blueprint)};
+    }
+
+    return {
+        status: "unsupported",
+        reason: "This design has no literal strips or shared symbol weights yet. Add reels in Reels, then place the wild again.",
+    };
+}
+
 export function toggleScatterSymbol(blueprint: Record<string, unknown>, id: string): void {
     toggleMembership(blueprint, "scatters", id);
 }
@@ -453,6 +506,21 @@ function asPaytable(value: unknown): Record<string, Record<string, number>> {
 export function setPaytablePayout(blueprint: Record<string, unknown>, symbolId: string, matchCount: number, payout: number): void {
     const paytable = asPaytable(blueprint.paytable);
     paytable[symbolId] = {...paytable[symbolId], [String(matchCount)]: payout};
+    blueprint.paytable = paytable;
+}
+
+/**
+ * Replace the whole paytable with a validated paste. The paste flow (PaytableEditor) parses and
+ * checks every row first, so this function only has to preserve the symbol/matchCount shape.
+ */
+export function replacePaytableRows(
+    blueprint: Record<string, unknown>,
+    rows: readonly {symbolId: string; matchCount: number; payout: number}[],
+): void {
+    const paytable: Record<string, Record<string, number>> = {};
+    for (const row of rows) {
+        paytable[row.symbolId] = {...paytable[row.symbolId], [String(row.matchCount)]: row.payout};
+    }
     blueprint.paytable = paytable;
 }
 

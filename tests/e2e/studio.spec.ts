@@ -270,13 +270,14 @@ test("a completed PAR build stays downloadable after a page reload", async ({pag
     const build = page.getByRole("button", {name: "Build", exact: true}).first();
     await expect(build).toBeEnabled({timeout: 60_000});
     await build.click();
+    await expect(page.getByText("Building this output…", {exact: true})).toBeVisible({timeout: 30_000});
     await expect(page.getByText("Build completed", {exact: true})).toBeVisible({timeout: 120_000});
     await expect(page.getByRole("link", {name: /Download PAR sheet/})).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole("button", {name: "Build/Export", exact: true})).toBeVisible({timeout: 90_000});
     await expect(page.getByText("Existing output", {exact: true})).toBeVisible({timeout: 60_000});
-    await expect(page.getByRole("button", {name: /Save as a new version|Build current version/})).toBeVisible();
+    await expect(page.getByRole("button", {name: /Choose (new|current)-copy path/})).toBeVisible();
     await expect(page.getByRole("link", {name: /Download PAR sheet/})).toBeVisible();
     await expect(page.getByText(/This file matches the current saved design|Download serves the existing copy|This output is from an earlier design/)).toBeVisible();
 });
@@ -1079,7 +1080,9 @@ test.describe.serial("managed project labels", () => {
             timeout: 60_000,
         });
         await page.getByRole("button", {name: /^Compute exact outcome table$/}).click();
-        await expect.poll(() => page.getByText(/outcome records/).count(), {timeout: 30_000}).toBeGreaterThan(1);
+        // A small table can finish before the progress card is observable. The durable invariant is
+        // the completed outcome count: Studio must never describe it as "unknown outcome records".
+        await expect(page.getByText(/Exact · 3,125 outcomes/)).toBeVisible({timeout: 120_000});
         await expect(page.getByText(/unknown outcome records/)).toHaveCount(0);
         await expect(page.getByRole("button", {name: "Show all exact math figures", exact: true})).toBeVisible({timeout: 120_000});
         await expect(page.getByText(/does not assign an industry-wide low\/medium\/high band/)).toBeVisible();
@@ -1291,6 +1294,10 @@ test.describe.serial("managed project labels", () => {
         }
         await expect(summary).toHaveAttribute("data-pokie-producer-summary-state", "ready", {timeout: 60_000});
         await expect(summary.getByText("Whole round (incl. free games)", {exact: true})).toBeVisible();
+        // When exact whole-round math exists, the sample is intentionally behind a details summary:
+        // the exact reference leads and the sampled figures remain available without competing with it.
+        const sampleDetails = summary.locator("details");
+        if (await sampleDetails.count() > 0) await sampleDetails.locator("summary").click();
         await expect(summary.getByText(/Hit frequency \(whole round\)/)).toBeVisible();
         await expect(summary.getByText(/Volatility \(whole round\)/)).toBeVisible();
         await expect(summary.getByText(/Largest observed whole-round win/)).toBeVisible();

@@ -53,6 +53,35 @@ export function resolveConfiguredSharedSlotMath<T extends string | number | symb
     return model;
 }
 
+// Exact sessions share one immutable, canonical blueprint model across thousands of rounds. Derive
+// each bet's single-bet evaluation model directly from that shared value once, rather than rebuilding
+// it from the mutable public config on every paid/free spin. The cache is keyed by model identity, so
+// an authored/mutated config must keep using resolveConfiguredSharedSlotMath above.
+const immutableBetModels = new WeakMap<SharedSlotMathModel, Map<number, SharedSlotMathModel>>();
+
+export function resolveImmutableSharedSlotMathForBet(model: SharedSlotMathModel, bet: number): SharedSlotMathModel {
+    if (!model.availableBets.includes(bet)) throw new Error("Shared math requires an available bet.");
+    let byBet = immutableBetModels.get(model);
+    if (byBet === undefined) {
+        byBet = new Map<number, SharedSlotMathModel>();
+        immutableBetModels.set(model, byBet);
+    }
+    const cached = byBet.get(bet);
+    if (cached !== undefined) return cached;
+    const scaled: SharedSlotMathModel = {
+        ...model,
+        paytable: Object.fromEntries(Object.entries(model.paytable).map(([symbol, entries]) => [symbol,
+            Object.fromEntries(Object.entries(entries).map(([count, amount]) => [count, amount * bet]))])),
+        availableBets: [1],
+    };
+    if (Object.values(scaled.paytable).some(entries => Object.values(entries).some(amount => amount === Infinity))) {
+        throw new Error("Shared math payout overflow for the selected bet.");
+    }
+    assertSharedSlotMathModel(scaled);
+    byBet.set(bet, scaled);
+    return scaled;
+}
+
 /** A supplied model is a declaration, not permission to override a different public config. */
 export function assertSharedSlotMathConfig<T extends string | number | symbol>(config: VideoSlotConfigDescribing<T>, model: SharedSlotMathModel): void {
     lowerSharedSlotMath(model);

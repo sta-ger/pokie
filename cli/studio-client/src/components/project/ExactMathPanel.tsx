@@ -6,7 +6,6 @@ import {orderContributionEntries} from "../../domain/contributionTableOrder";
 import {describeFeatureEventLabel} from "../../domain/featureEventLabels";
 import {formatOneIn} from "../../domain/formatOneIn";
 import {describeRtpSanityWarning} from "../../../../../src/reporting/describeRtpSanityWarning";
-import {VOLATILITY_SCALE_DECISION} from "../../domain/volatilityScale";
 import {describeExactMathScope, freeGamesAreUncapped, type ExactMathScope} from "../../domain/exactMathScope";
 import type {ExactMathSummary} from "../../domain/exactMathSummary";
 import {
@@ -35,6 +34,27 @@ import {LoadingState} from "../common/LoadingState";
 import {PageSection} from "../common/PageSection";
 import {VolatilityBandBadge} from "../common/VolatilityBandsControl";
 
+// The exact view can contain several full contribution/event tables. Keep the most recent per
+// design identity so navigating away from Overview and back does not blank the card while the
+// server re-reads the same unchanged outcome table. Save/Apply changes sourceRevision (or the
+// monotonic refreshKey), producing a different key and therefore no stale carry-over.
+const EXACT_VIEW_CACHE_LIMIT = 6;
+const exactViewCache = new Map<string, StudioExactMathView>();
+
+function exactViewCacheKey(projectRoot: string, sourceRevision: string | undefined, refreshKey: number | undefined): string {
+    return `${projectRoot}\u0000${sourceRevision ?? ""}\u0000${refreshKey ?? ""}`;
+}
+
+function rememberExactView(key: string, view: StudioExactMathView): void {
+    exactViewCache.delete(key);
+    exactViewCache.set(key, view);
+    while (exactViewCache.size > EXACT_VIEW_CACHE_LIMIT) {
+        const oldest = exactViewCache.keys().next().value;
+        if (oldest === undefined) break;
+        exactViewCache.delete(oldest);
+    }
+}
+
 const STAGE_LABELS: Record<string, string> = {
     generation: "Enumerating combinations",
     finalization: "Preparing outcomes",
@@ -52,6 +72,13 @@ function formatElapsed(ms: number | undefined): string {
     if (seconds < 60) return `${seconds}s`;
     const minutes = Math.floor(seconds / 60);
     return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
+}
+
+function formatProgressLabel(current: number | undefined, total: number | undefined, unit: string): string | undefined {
+    if (current === undefined) return undefined;
+    const currentText = current.toLocaleString("en-US");
+    if (total === undefined) return `${currentText} ${unit}`;
+    return `${currentText} / ${total.toLocaleString("en-US")} ${unit}`;
 }
 
 function isTerminal(job: StudioOutcomeLibraryGenerateJobView): boolean {
@@ -118,7 +145,8 @@ export function ExactMathPanel({
     onOpenPlay?: () => void;
 }) {
     const fetchImpl = useStudioApi();
-    const [view, setView] = useState<StudioExactMathView | undefined>(undefined);
+    const cacheKey = exactViewCacheKey(projectRoot, sourceRevision, refreshKey);
+    const [view, setView] = useState<StudioExactMathView | undefined>(() => exactViewCache.get(cacheKey));
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string>();
     const [starting, setStarting] = useState(false);
@@ -137,11 +165,14 @@ export function ExactMathPanel({
 
     const load = (): void => {
         const generation = ++loadGeneration.current;
+        const key = cacheKey;
         setLoading(true);
         setError(undefined);
         getExactMath(fetchImpl)
             .then((next) => {
-                if (generation === loadGeneration.current) setView(next);
+                if (generation !== loadGeneration.current) return;
+                rememberExactView(key, next);
+                setView(next);
             })
             .catch((failure: unknown) => {
                 if (generation === loadGeneration.current) setError(errorMessage(failure));
@@ -160,9 +191,11 @@ export function ExactMathPanel({
     useEffect(() => {
         setJob(undefined);
         setNotice(undefined);
-        // A saved design change invalidates the exact numbers immediately. Clear the previous view
-        // while the fresh read runs instead of leaving an old RTP on screen until the request settles.
-        setView(undefined);
+        // A saved design change produces a new cache key, so an old design's numbers are never shown
+        // as current. When the key is unchanged, reuse the previously read view while the refresh
+        // runs: tab navigation should not blank the card and re-announce "Reading exact math…" for a
+        // table that has not moved.
+        setView(exactViewCache.get(cacheKey));
         load();
         const loadToken = loadGeneration;
         const pollToken = pollGeneration;
@@ -418,8 +451,12 @@ export function ExactMathPanel({
     const durableCurrent =
         durable === undefined || durable.current === "indeterminate" ? undefined : Number(durable.current);
     const durableTotal = durable === undefined || durable.total === "indeterminate" ? undefined : Number(durable.total);
-    const measuredCurrent = durableCurrent ?? processedRaw;
-    const measuredTotal = durableTotal ?? totalRaw;
+    // The durable stage is authoritative while it exists: its "outcome records" counter is a
+    // different unit from the enumeration's raw-combination cursor. Falling back to the raw total
+    // made a 12,800-outcome table look like a stalled 25,000-record write.
+    const measuredCurrent = durable === undefined ? processedRaw : durableCurrent;
+    const measuredTotal = durable === undefined ? totalRaw : durableTotal;
+    const measuredUnit = durable?.unit ?? "combinations";
     // The first records are written while the writer is still warming up; a linear ETA from that
     // instant can claim minutes for a job that finishes in seconds. Wait for a real rate and a
     // meaningful share of the work, then call the result "rough" rather than presenting it as a promise.
@@ -446,12 +483,7 @@ export function ExactMathPanel({
         etaLabel = estimate === undefined ? "estimating…" : `rough ETA ~${estimate}`;
     }
     const stageLabel = durable?.stage ?? STAGE_LABELS[job?.lifecycleStage ?? ""] ?? job?.lifecycleStage ?? "Working";
-    const progressLabel =
-        measuredCurrent === undefined || measuredTotal === undefined
-            ? undefined
-            : `${measuredCurrent.toLocaleString("en-US")} / ${measuredTotal.toLocaleString("en-US")} ${
-                durable?.unit ?? "combinations"
-            }`;
+    const progressLabel = formatProgressLabel(measuredCurrent, measuredTotal, measuredUnit);
 
     let body: React.ReactNode;
     if (loading && view === undefined) {
@@ -1138,7 +1170,8 @@ function KeyNumbersCard({
                         )}
                     </Group>
                     <Text size="xs" c="dimmed" mt="sm" data-pokie-volatility-policy="true">
-                        {VOLATILITY_SCALE_DECISION}
+                        Volatility uses standard deviation; Studio does not assign an industry-wide low/medium/high band.
+                        See “how to read these figures” for portfolio bands.
                     </Text>
                 </div>
                 {onOpenPlay !== undefined && (

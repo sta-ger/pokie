@@ -32,11 +32,19 @@ import {PercentageOfBetJackpotContributor} from "../session/videoslot/jackpot/Pe
 import {SymbolCountJackpotTrigger} from "../session/videoslot/jackpot/SymbolCountJackpotTrigger.js";
 import {SingleTierJackpotAwarding} from "../session/videoslot/jackpot/SingleTierJackpotAwarding.js";
 import type {SharedSlotMathPool} from "../wasm/math/internal/SharedSlotMathPool.js";
+import type {SharedSlotMathModel} from "../wasm/math/SharedSlotMath.js";
 
 /** Resolved declarative assembly shared by generated packages and portable hosts.
  * No extraction, filesystem access, code evaluation or alternate feature engine.
  */
-export function createAuthoredSession(blueprint: GameBlueprint, random: SeededRandomNumberGenerator | PortableRandomNumberGenerator, forcedGenerator?: SymbolsCombinationsGenerating, sharedMathPool?: SharedSlotMathPool) {
+export function createAuthoredSession(
+    blueprint: GameBlueprint,
+    random: SeededRandomNumberGenerator | PortableRandomNumberGenerator,
+    forcedGenerator?: SymbolsCombinationsGenerating,
+    sharedMathPool?: SharedSlotMathPool,
+    precomputedSharedMathModel?: SharedSlotMathModel,
+    exact?: boolean,
+) {
     if (forcedGenerator && Object.entries(blueprint.mechanics ?? {}).some(([key, value]) => value !== undefined && key !== "freeGames")) throw new Error("Forced exact enumeration is unavailable for stateful authored mechanics.");
     const config = new VideoSlotConfig();
     config.setAvailableBets(blueprint.availableBets ?? [1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 100]);
@@ -50,7 +58,7 @@ export function createAuthoredSession(blueprint: GameBlueprint, random: SeededRa
     const paytable = new Paytable<string>(config.getAvailableBets());
     for (const [symbol, amounts] of Object.entries(blueprint.paytable)) for (const [count, amount] of Object.entries(amounts)) paytable.setPayoutForSymbol(symbol, Number(count), amount);
     config.setPaytable(paytable);
-    const model = resolveSharedSlotMathModel(blueprint);
+    const model = precomputedSharedMathModel ?? resolveSharedSlotMathModel(blueprint);
     const lines = new CustomLinesDefinitions();
     model.paylines.forEach((line, index) => lines.setLineDefinition(String(index), [...line]));
     config.setLinesDefinitions(lines);
@@ -61,7 +69,11 @@ export function createAuthoredSession(blueprint: GameBlueprint, random: SeededRa
     const resolved = free ? new VideoSlotWithFreeGamesConfig(config, {}) : config;
     if (free && resolved instanceof VideoSlotWithFreeGamesConfig) for (const [count, grant] of Object.entries(free.awardsByCount)) resolved.setFreeGamesForScatters(free.scatterSymbol, Number(count), grant);
     const generator = new SymbolsCombinationsGenerator(resolved, random);
-    const calculator = new VideoSlotWinCalculator(resolved, undefined, undefined, undefined, undefined, undefined, {sharedMathModel: model, sharedMathPool});
+    const calculator = new VideoSlotWinCalculator(resolved, undefined, undefined, undefined, undefined, undefined, {
+        sharedMathModel: model,
+        sharedMathPool,
+        sharedMathConfigIsImmutable: exact === true,
+    });
     const {cascade, respins, collection, weightedBonus} = blueprint.mechanics ?? {};
     const bounded = {...(cascade ? {cascade} : {}), ...(respins ? {respins} : {}), ...(collection ? {collection} : {}), ...(weightedBonus ? {weightedBonus} : {})};
     let session: VideoSlotSessionHandling;
