@@ -21,7 +21,9 @@ export type OptimizationMetricOption = {
 // available through the expert JSON policy because they need a bucket/event identity this compact form
 // cannot collect honestly.
 export const OPTIMIZATION_METRICS: readonly OptimizationMetricOption[] = [
-    {metric: "rtp", unit: "ratio", label: "RTP", scale: 100, valueSuffix: "%", toleranceSuffix: "pp", defaultValue: 95, defaultTolerance: 0.5, step: 0.01},
+    // A typical slot brief is 96%, not 95%; starting at 95 made the first default search look like
+    // an arbitrary internal demo rather than the number a producer is actually asked to hit.
+    {metric: "rtp", unit: "ratio", label: "RTP", scale: 100, valueSuffix: "%", toleranceSuffix: "pp", defaultValue: 96, defaultTolerance: 0.5, step: 0.01},
     {metric: "hitFrequency", unit: "ratio", label: "Hit frequency", scale: 100, valueSuffix: "%", toleranceSuffix: "pp", defaultValue: 25, defaultTolerance: 1, step: 0.01},
     {metric: "volatility", unit: "standardDeviation", label: "Volatility (std. deviation, bet units)", scale: 1, valueSuffix: "", toleranceSuffix: "", defaultValue: 3, defaultTolerance: 0.1, step: 0.01},
     {metric: "maxWin", unit: "betMultiple", label: "Max win (× bet)", scale: 1, valueSuffix: "× bet", toleranceSuffix: "× bet", defaultValue: 100, defaultTolerance: 5, step: 0.1},

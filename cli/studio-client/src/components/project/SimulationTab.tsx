@@ -226,28 +226,34 @@ function ExactReferencePanel({reference}: {reference: ExactReferenceView}) {
     );
 }
 
-function GenericFeatureBudgetHint() {
+function GenericFeatureBudgetHint({rounds}: {rounds: number}) {
     return (
-        <Alert color="yellow" variant="light" title="Feature-games simulation budget" mt="sm">
+        <Alert color="yellow" variant="light" title="First-look simulation budget" mt="sm" data-pokie-first-look-budget="true">
             <Text size="sm">
                 This game has feature payouts that settle after the paid spin. Exact math covers paid spins only, so the
-                100,000-spin default is a first look, not a precision total-RTP run. Increase the spin budget and use the report&apos;s
-                interval and exact reference.
+                current {rounds.toLocaleString("en-US")}-spin budget is a first look, not a precision total-RTP run.
+                Set Target precision or use the suggested budget before treating the sampled RTP as a sign-off number.
             </Text>
         </Alert>
     );
 }
 
-function FeatureSimulationBudgetHint({view, hasAuthoredFeatures}: {view?: Extract<StudioExactMathView, {status: "ok"}>; hasAuthoredFeatures: boolean}) {
-    if (view === undefined) return hasAuthoredFeatures ? <GenericFeatureBudgetHint /> : null;
+function FeatureSimulationBudgetHint({view, hasAuthoredFeatures, rounds, onUseBudget}: {
+    view?: Extract<StudioExactMathView, {status: "ok"}>;
+    hasAuthoredFeatures: boolean;
+    rounds: number;
+    onUseBudget: (plays: number) => void;
+}) {
+    if (view === undefined) return hasAuthoredFeatures ? <GenericFeatureBudgetHint rounds={rounds} /> : null;
     const freeGames = view.freeGamesRtp?.status === "available" ? view.freeGamesRtp : undefined;
     if (freeGames !== undefined) {
         const playsPerPaidRound = 1 + freeGames.triggerProbability * freeGames.expectedFreeSpins;
         const sigma = view.analysis.standardDeviation;
         const paidRounds = Number.isFinite(sigma) && sigma > 0 ? Math.ceil((1.96 * sigma / 0.01) ** 2) : undefined;
         const plays = paidRounds === undefined ? undefined : Math.ceil(paidRounds * playsPerPaidRound);
+        const belowBudget = plays !== undefined && rounds < plays;
         return (
-            <Alert color="blue" variant="light" title="Feature-games simulation budget" mt="sm">
+            <Alert color={belowBudget ? "yellow" : "blue"} variant="light" title={belowBudget ? "First look, not a sign-off run" : "Feature-games simulation budget"} mt="sm" data-pokie-first-look-budget={belowBudget ? "true" : undefined}>
                 <Text size="sm">
                     This game expands one paid round into about <strong>{playsPerPaidRound.toFixed(2)}</strong> spins (paid + free) when
                     free games are included. The spin budget counts paid and free spins, while the RTP interval counts completed
@@ -260,6 +266,17 @@ function FeatureSimulationBudgetHint({view, hasAuthoredFeatures}: {view?: Extrac
                         <strong>{formatRoundsEstimate(plays)}</strong> spins). Feature variance can make the real requirement larger.
                     </Text>
                 )}
+                {belowBudget && (
+                    <Text size="sm" c="orange" mt={4} data-pokie-budget-below-target="true">
+                        The current {rounds.toLocaleString("en-US")}-spin budget is below that estimate. Expect a rough RTP
+                        interval; set Target precision or use the suggested budget for a sign-off run.
+                    </Text>
+                )}
+                {belowBudget && plays !== undefined && (
+                    <Button variant="default" size="xs" mt="sm" onClick={() => onUseBudget(Math.min(MAX_STUDIO_SIMULATION_ROUNDS, plays))}>
+                        Use about {formatRoundsEstimate(Math.min(MAX_STUDIO_SIMULATION_ROUNDS, plays))} spins
+                    </Button>
+                )}
                 <Text size="xs" c="dimmed" mt={4}>
                     Exact math on Overview is the exact reference; increase the spin budget for a tighter sampled total. The report
                     will show the actual 95% interval.
@@ -268,7 +285,7 @@ function FeatureSimulationBudgetHint({view, hasAuthoredFeatures}: {view?: Extrac
         );
     }
     if (view.featurePayoutsIncluded === false || hasAuthoredFeatures) {
-        return <GenericFeatureBudgetHint />;
+        return <GenericFeatureBudgetHint rounds={rounds} />;
     }
     return null;
 }
@@ -816,7 +833,18 @@ export function SimulationTab({
                             onUseBudget={(plays) => form.setFieldValue("rounds", Math.min(MAX_STUDIO_SIMULATION_ROUNDS, plays))}
                         />
                     ) : (
-                        <FeatureSimulationBudgetHint view={exactMathView?.status === "ok" ? exactMathView : undefined} hasAuthoredFeatures={hasAuthoredFeatures} />
+                        <FeatureSimulationBudgetHint
+                            view={exactMathView?.status === "ok" ? exactMathView : undefined}
+                            hasAuthoredFeatures={hasAuthoredFeatures}
+                            rounds={currentRounds}
+                            onUseBudget={(plays) => form.setFieldValue("rounds", Math.min(MAX_STUDIO_SIMULATION_ROUNDS, plays))}
+                        />
+                    )}
+                    {targetPrecisionNumber === undefined && !(exactMathView?.status === "ok" && exactMathView.freeGamesRtp?.status === "available") && (
+                        <Text size="xs" c="dimmed" mt="sm" data-pokie-first-look-budget="true">
+                            Fixed spin budget — no target precision. The run stops at {currentRounds.toLocaleString("en-US")} spins;
+                            this is a first look, not a sign-off. Set Target precision above for a stable 95% interval.
+                        </Text>
                     )}
                     {longEstimatedRun && (
                         <Text size="xs" c="orange" mb="sm">

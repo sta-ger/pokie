@@ -447,7 +447,15 @@ export function ExactMathPanel({
         onSummaryChange?.({
             rtp: freeGamesTotal?.totalRtp ?? view.analysis.rtp,
             paidRtp: view.analysis.rtp,
-            ...(freeGamesTotal === undefined ? {} : {freeRtp: freeGamesTotal.featureRtp}),
+            ...(freeGamesTotal === undefined ? {} : {
+                freeRtp: freeGamesTotal.featureRtp,
+                freeGames: {
+                    triggerProbability: freeGamesTotal.triggerProbability,
+                    expectedAward: freeGamesTotal.expectedAward,
+                    expectedFreeSpins: freeGamesTotal.expectedFreeSpins,
+                    ...(freeGamesTotal.maxFreeGames === undefined ? {} : {maxFreeGames: freeGamesTotal.maxFreeGames}),
+                },
+            }),
             hitFrequency: view.analysis.hitFrequency,
             volatility: view.analysis.standardDeviation,
             maxWin: view.analysis.maxWin / view.stake,
@@ -601,6 +609,13 @@ export function ExactMathPanel({
                     outcomes={view.outcomeCount}
                     exactScope={exactScope}
                     uncapped={uncapped}
+                    freeGames={freeGamesTotal === undefined ? undefined : {
+                        triggerProbability: freeGamesTotal.triggerProbability,
+                        expectedAward: freeGamesTotal.expectedAward,
+                        expectedFreeSpins: freeGamesTotal.expectedFreeSpins,
+                        ...(freeGamesTotal.maxFreeGames === undefined ? {} : {maxFreeGames: freeGamesTotal.maxFreeGames}),
+                    }}
+                    simulationHref={`#/project/${encodeURIComponent(projectRoot)}/simulation`}
                     onOpenPlay={onOpenPlay}
                 />
                 {rtpWarning !== undefined && (
@@ -680,8 +695,10 @@ export function ExactMathPanel({
                         />
                     </SimpleGrid>
                     <Text size="xs" c="dimmed" mt="sm">
-                        Exact enumeration of {view.outcomeCount.toLocaleString("en-US")} paid-spin outcomes for bet mode
-                        &quot;{view.modeName}&quot;; not a sample. This table is a fixed snapshot of this saved design.
+                        Exact enumeration of {view.outcomeCount.toLocaleString("en-US")} distinct paid-spin payout
+                        outcomes for bet mode &quot;{view.modeName}&quot;; not a sample. Identical payouts are grouped,
+                        so the raw reel-combination count can be larger. This table is a fixed snapshot of this saved
+                        design.
                     </Text>
                     <Text size="xs" c="dimmed">
                         Outcome table {view.libraryId} · generated {view.generatedAt}
@@ -948,7 +965,7 @@ export function ExactMathPanel({
                             </Button>
                         </Group>
                         <Text size="xs" c="dimmed" mt={4}>
-                            Later leaves the old table unavailable until you choose Recompute exact outcome table.
+                            Later leaves the old table unavailable until you choose Rebuild exact outcome table.
                         </Text>
                     </Alert>
                 ) : (
@@ -962,7 +979,7 @@ export function ExactMathPanel({
                         )}
                         <Group>
                             <Button onClick={start} loading={starting || active}>
-                                {stale ? "Recompute exact outcome table" : "Compute exact outcome table"}
+                                {stale ? "Rebuild exact outcome table" : "Compute exact outcome table"}
                             </Button>
                         </Group>
                         <Text size="xs" c="dimmed">
@@ -1066,6 +1083,8 @@ function KeyNumbersCard({
     outcomes,
     exactScope,
     uncapped,
+    freeGames,
+    simulationHref,
     onOpenPlay,
 }: {
     totalRtp?: number;
@@ -1081,6 +1100,10 @@ function KeyNumbersCard({
     outcomes: number;
     exactScope: ExactMathScope;
     uncapped: boolean;
+    /** Present when the exact table derives additive free-games RTP; surfaces producer-facing bonus metrics. */
+    freeGames?: {triggerProbability: number; expectedAward: number; expectedFreeSpins: number; maxFreeGames?: number};
+    /** Inline link to the Simulation tab for whole-round hit frequency/volatility, which exact math cannot derive. */
+    simulationHref?: string;
     onOpenPlay?: () => void;
 }) {
     const headline = totalRtp ?? paidRtp;
@@ -1131,35 +1154,76 @@ function KeyNumbersCard({
                             {formatAnalysisNumber(freeRtp * 100, 4)}%
                         </Text>
                     )}
-                    <Group gap="lg" mt="sm" wrap="wrap">
-                        <KeyStat
-                            label={freeRtp === undefined ? "Hit frequency" : "Hit frequency (paid spins)"}
-                            value={`${formatAnalysisNumber(hitFrequency * 100, 4)}%`}
-                        />
-                        <KeyStat
-                            label={volatilityLabel}
-                            value={formatAnalysisNumber(volatility, 4)}
-                            title="Standard deviation of payout per paid spin, in bet units."
-                            badge={<VolatilityBandBadge value={volatility} basis={freeRtp === undefined ? undefined : "paid-spin volatility"} />}
-                        />
-                        <KeyStat
-                            label={maxWinLabel}
-                            value={formatAnalysisNumber(maxWin, 4)}
-                            title="Largest paid-spin payout in bet units. Feature wins that settle later are not included here."
-                        />
-                        {wholeRoundMaxLabel !== undefined && wholeRoundMaxValue !== undefined && (
-                            <KeyStat
-                                label={wholeRoundMaxLabel}
-                                value={wholeRoundMaxValue}
-                                tone={uncapped ? "warning" : undefined}
-                                title={
-                                    uncapped
-                                        ? "There is no hard limit on free games, so a single round has no theoretical maximum. The paid-spin maximum above is not the whole-round maximum."
-                                        : "The paid-spin maximum plus the capped free-games allowance, each at the paid-spin maximum."
-                                }
-                            />
+                    <SimpleGrid cols={{base: 1, sm: 2}} spacing="sm" mt="sm">
+                        <Paper withBorder p="sm" radius="sm" data-pokie-exact-paid-column="true">
+                            <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
+                                Paid spin
+                            </Text>
+                            <Stack gap="xs" mt="xs">
+                                <KeyStat
+                                    label={freeRtp === undefined ? "Hit frequency" : "Hit frequency (paid spins)"}
+                                    value={`${formatAnalysisNumber(hitFrequency * 100, 4)}%`}
+                                />
+                                <KeyStat
+                                    label={volatilityLabel}
+                                    value={formatAnalysisNumber(volatility, 4)}
+                                    title="Standard deviation of payout per paid spin, in bet units."
+                                    badge={<VolatilityBandBadge value={volatility} basis={freeRtp === undefined ? undefined : "paid-spin volatility"} />}
+                                />
+                                <KeyStat
+                                    label={maxWinLabel}
+                                    value={formatAnalysisNumber(maxWin, 4)}
+                                    title="Largest paid-spin payout in bet units. Feature wins that settle later are not included here."
+                                />
+                            </Stack>
+                        </Paper>
+                        {totalRtp !== undefined && (
+                            <Paper withBorder p="sm" radius="sm" data-pokie-exact-whole-round-column="true">
+                                <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
+                                    Whole round (incl. free games)
+                                </Text>
+                                <Stack gap="xs" mt="xs">
+                                    <KeyStat
+                                        label="Total RTP (paid + free games)"
+                                        value={`${formatAnalysisNumber(totalRtp * 100, 4)}%`}
+                                    />
+                                    {freeRtp !== undefined && (
+                                        <KeyStat label="Free-games RTP" value={`${formatAnalysisNumber(freeRtp * 100, 4)}%`} />
+                                    )}
+                                    {freeGames !== undefined && (
+                                        <KeyStat
+                                            label="Free-games trigger"
+                                            value={`${formatAnalysisNumber(freeGames.triggerProbability * 100, 4)}% · 1 in ${formatOneIn(freeGames.triggerProbability)}`}
+                                        />
+                                    )}
+                                    {freeGames !== undefined && (
+                                        <KeyStat
+                                            label="Average award"
+                                            value={`${formatAnalysisNumber(freeGames.expectedAward, 2)} free games · ${formatAnalysisNumber(freeGames.expectedFreeSpins, 2)} expected incl. retriggers`}
+                                        />
+                                    )}
+                                    {wholeRoundMaxLabel !== undefined && wholeRoundMaxValue !== undefined && (
+                                        <KeyStat
+                                            label={wholeRoundMaxLabel}
+                                            value={wholeRoundMaxValue}
+                                            tone={uncapped ? "warning" : undefined}
+                                            title={
+                                                uncapped
+                                                    ? "There is no hard limit on free games, so a single round has no theoretical maximum. The paid-spin maximum above is not the whole-round maximum."
+                                                    : "The paid-spin maximum plus the capped free-games allowance, each at the paid-spin maximum."
+                                            }
+                                        />
+                                    )}
+                                    <Text size="sm" c="dimmed">
+                                        Whole-round hit frequency and volatility are whole-paid-round metrics.{" "}
+                                        {simulationHref === undefined ? "Run Simulation to estimate them." : (
+                                            <Anchor href={simulationHref}>Run Simulation</Anchor>
+                                        )}
+                                    </Text>
+                                </Stack>
+                            </Paper>
                         )}
-                    </Group>
+                    </SimpleGrid>
                     {uncapped && (
                         <Text size="sm" mt="sm" data-pokie-producer-uncapped-note="true">
                             The average RTP is exact, but this game has no hard cap on free games: one round can run
@@ -1176,8 +1240,13 @@ function KeyNumbersCard({
                         </Text>
                     )}
                     <Group gap="xs" mt="sm">
-                        <Badge color="gray" variant="light" tt="none">
-                            Exact · {outcomes.toLocaleString("en-US")} outcomes
+                        <Badge
+                            color="gray"
+                            variant="light"
+                            tt="none"
+                            title="Distinct payout outcomes after identical results are grouped; the raw reel-combination count can be larger and is shown in Build/Export."
+                        >
+                            Exact · {outcomes.toLocaleString("en-US")} distinct payout outcomes
                         </Badge>
                         {uncapped && (
                             <Badge

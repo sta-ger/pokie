@@ -383,6 +383,10 @@ test("Build/Export keeps the PAR sheet primary and collapses developer outputs",
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     await page.getByRole("button", {name: "Build/Export", exact: true}).click();
     await expect(page.getByText("PAR sheet (.xlsx)", {exact: true}).first()).toBeVisible({timeout: 60_000});
+    await expect(page.getByRole("button", {name: "Build PAR sheet", exact: true})).toBeVisible();
+    const outcomeTableCard = page.locator('[data-pokie-outcome-table-card="true"]');
+    await expect(outcomeTableCard).toBeVisible({timeout: 60_000});
+    await expect(outcomeTableCard.getByRole("button", {name: /^Configure /})).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByText("TypeScript Game Package", {exact: true}).first()).toBeHidden();
     await expect(page.getByText("Developer outputs", {exact: true})).toBeVisible();
     await page.getByRole("button", {name: "Show Developer outputs details"}).click();
@@ -399,7 +403,7 @@ test("a completed PAR build stays downloadable after a page reload", async ({pag
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
     await page.getByRole("button", {name: "Build/Export", exact: true}).click();
-    const build = page.getByRole("button", {name: "Build", exact: true}).first();
+    const build = page.getByRole("button", {name: "Build PAR sheet", exact: true}).first();
     await expect(build).toBeEnabled({timeout: 60_000});
     await build.click();
     await expect(page.getByText("Building this output…", {exact: true})).toBeVisible({timeout: 30_000});
@@ -441,7 +445,7 @@ test("a transient build-preview failure retries instead of permanently disabling
     await page.getByRole("button", {name: "Create game design"}).click();
     await expect(page.getByRole("button", {name: "Build/Export", exact: true})).toBeVisible({timeout: 90_000});
     await page.getByRole("button", {name: "Build/Export", exact: true}).click();
-    const build = page.getByRole("button", {name: "Build", exact: true}).first();
+    const build = page.getByRole("button", {name: "Build PAR sheet", exact: true}).first();
     await expect(build).toBeEnabled({timeout: 60_000});
     expect(failedOnce).toBe(true);
 });
@@ -1127,7 +1131,7 @@ test.describe.serial("managed project labels", () => {
         // Selecting a spin must take the reader to its inspector instead of leaving it below the whole list.
         await expect(page.locator("[data-pokie-spin-inspector]")).toBeInViewport({timeout: 15_000});
         await expect(page.getByRole("button", {name: "Back to played rounds"})).toBeVisible();
-        const openRecord = page.getByRole("button", {name: "Replay recorded round"});
+        const openRecord = page.getByRole("button", {name: "Replay whole round"});
         await expect(openRecord).toBeVisible({timeout: 30_000});
         await openRecord.click();
 
@@ -1208,19 +1212,45 @@ test.describe.serial("managed project labels", () => {
 
     test("Overview computes exact math and exposes the complete payout distribution", async ({page}) => {
         await page.goto("/");
-        await expect(page.getByRole("heading", {name: "Exact math for this saved design"})).toBeVisible({
-            timeout: 60_000,
+        // This test follows the serial suite's starter project. When run alone (a filtered e2e
+        // invocation), there is no current project yet, so open or create the same starter first.
+        const exactHeading = page.getByRole("heading", {name: "Exact math for this saved design"});
+        const designHeading = page.getByRole("heading", {name: "Design Your Game"});
+        await expect(exactHeading.or(designHeading)).toBeVisible({timeout: 60_000});
+        if (!(await exactHeading.isVisible().catch(() => false))) {
+            await page.goto("/#/home/projects");
+            const starterRow = page.getByRole("row", {name: /starter-slot\/blueprint\.json/});
+            // The list is fetched after the route mounts; a bare count() here used to race the load
+            // and create a second project, breaking the serial suite's shared project.
+            const starterVisible = await expect(starterRow)
+                .toBeVisible({timeout: 30_000})
+                .then(() => true)
+                .catch(() => false);
+            if (starterVisible) {
+                await starterRow.getByRole("button", {name: "Open"}).click();
+            } else {
+                await page.goto("/#/home/design");
+                await page.getByRole("button", {name: "Use the starter"}).click();
+                await page.getByLabel("Game id", {exact: true}).fill(`exact-distribution-${Date.now()}`);
+                await page.getByLabel("Game name", {exact: true}).fill("Exact Distribution E2E");
+                const create = page.getByRole("button", {name: "Create game design"});
+                await expect(create).toBeEnabled({timeout: 60_000});
+                await create.click();
+            }
+        }
+        await expect(exactHeading).toBeVisible({
+            timeout: 90_000,
         });
         await page.getByRole("button", {name: /^Compute exact outcome table$/}).click();
         // A small table can finish before the progress card is observable. The durable invariant is
         // the completed outcome count: Studio must never describe it as "unknown outcome records".
-        await expect(page.getByText(/Exact · 3,125 outcomes/)).toBeVisible({timeout: 120_000});
+        await expect(page.getByText(/Exact · 3,125 distinct payout outcomes/)).toBeVisible({timeout: 120_000});
         await expect(page.getByText(/unknown outcome records/)).toHaveCount(0);
         await expect(page.getByRole("button", {name: "Show all exact math figures", exact: true})).toBeVisible({timeout: 120_000});
         await expect(page.getByText(/does not assign an industry-wide low\/medium\/high band/)).toBeVisible();
         await page.getByRole("button", {name: "Show all exact math figures", exact: true}).click();
         await expect(page.getByText(/Exact enumeration of/)).toBeVisible();
-        await expect(page.getByText(/Outcome table starter-slot/)).toBeVisible();
+        await expect(page.getByText(/^Outcome table .+ · generated /)).toBeVisible();
         await page.getByRole("button", {name: /payout distribution/}).click();
         const distribution = page.getByRole("table", {name: "Exact payout distribution"});
         await expect(distribution).toBeVisible();
@@ -1249,6 +1279,9 @@ test.describe.serial("managed project labels", () => {
         // remove any other selected field, and use the original candidate ladder so the reviewed
         // result is the same 7-value candidate this test has always asserted.
         await page.getByRole("button", {name: "Show Fields to tune details"}).click();
+        // This regression is about Apply/Undo, not the default target. Pin the historic 95% target so
+        // the reviewed candidate remains deterministic after the producer-facing default moved to 96%.
+        await page.getByLabel(/Target \(%\)/).fill("95");
         const tuneA3 = page.getByLabel("Tune A, 3 symbols payout");
         if (!(await tuneA3.isChecked())) await tuneA3.click();
         for (let guard = 0; guard < 20; guard++) {
@@ -1336,7 +1369,7 @@ test.describe.serial("managed project labels", () => {
         await expect(firstChoice).toBeVisible({timeout: 60_000});
         await expect(firstChoice).toContainText(/last exact rebuild took|Typical rebuilds/);
         await firstChoice.getByRole("button", {name: "Later"}).click();
-        await expect(page.getByRole("button", {name: "Recompute exact outcome table"})).toBeVisible({timeout: 30_000});
+        await expect(page.getByRole("button", {name: "Rebuild exact outcome table"})).toBeVisible({timeout: 30_000});
 
         await page.getByRole("button", {name: "Game design", exact: true}).click();
         await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
@@ -1380,7 +1413,7 @@ test.describe.serial("managed project labels", () => {
         await page.goto("/");
         // The exact card may still be loading when the page first paints; wait for whichever action it
         // settles on instead of sampling visibility once and guessing wrong.
-        const exactAction = page.getByRole("button", {name: /^(Compute|Recompute) exact outcome table$/}).first();
+        const exactAction = page.getByRole("button", {name: /^(Compute|Recompute|Rebuild) exact outcome table$/}).first();
         await expect(exactAction).toBeVisible({timeout: 30_000});
         await exactAction.click();
         await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 120_000});
@@ -1426,21 +1459,19 @@ test.describe.serial("managed project labels", () => {
         }
         await expect(summary).toHaveAttribute("data-pokie-producer-summary-state", "ready", {timeout: 60_000});
         await expect(summary.getByText("Whole round (incl. free games)", {exact: true})).toBeVisible();
-        // When exact whole-round math exists, the sample is intentionally behind a details summary:
-        // the exact reference leads and the sampled figures remain available without competing with it.
-        const sampleDetails = summary.locator("details");
-        if (await sampleDetails.count() > 0) await sampleDetails.locator("summary").click();
+        // Exact whole-round math leads; the sampled whole-round figures stay visible underneath so a
+        // producer sees both the sign-off reference and the behavioural estimate without a hidden click.
         await expect(summary.getByText(/Hit frequency \(whole round\)/)).toBeVisible();
         await expect(summary.getByText(/Volatility \(whole round\)/)).toBeVisible();
         await expect(summary.getByText(/Largest observed whole-round win/)).toBeVisible();
         await expect(summary.getByRole("link", {name: "Glossary: Hit frequency"})).toBeVisible();
         await expect(summary.getByRole("button", {name: "Open Simulation"})).toBeVisible();
-        const compute = page.getByRole("button", {name: /^(Compute|Recompute) exact outcome table$/}).first();
+        const compute = page.getByRole("button", {name: /^(Compute|Recompute|Rebuild) exact outcome table$/}).first();
         if (await compute.isVisible().catch(() => false)) await compute.click();
         const exactHeadline = page.locator('[data-pokie-exact-headline="true"]');
         await expect(exactHeadline).toBeVisible({timeout: 180_000});
         await expect(exactHeadline).toContainText("Whole-round exact RTP");
-        await expect(summary.locator("details")).toContainText("Latest whole-round sample");
+        await expect(summary.locator('[data-pokie-producer-sample="visible"]')).toContainText("Latest whole-round sample");
     });
 });
 
@@ -1482,6 +1513,10 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
 
     await page.getByRole("button", {name: "Compute exact outcome table"}).click();
     await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 240_000});
+    await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("Hit frequency (paid spins)");
+    await expect(page.locator('[data-pokie-exact-whole-round-column="true"]')).toContainText("Free-games trigger");
+    const producerSummary = page.locator('[data-pokie-producer-summary="whole-round"]');
+    await expect(producerSummary.locator('[data-pokie-producer-bonus-metrics="true"]')).toContainText("Free-games trigger");
     await expect(page.getByText("265.3620%").first()).toBeVisible();
     await expect(page.getByText("208.8856%").first()).toBeVisible();
     await expect(page.getByText("Paid-spin RTP").first()).toBeVisible();
@@ -1525,11 +1560,12 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
     const rounds = page.getByLabel(/^Spins \(paid \+ free\)/);
     await expect(rounds.or(change)).toBeVisible({timeout: 60_000});
     if (await change.isVisible().catch(() => false)) await change.click();
-    await expect(page.getByText("Feature-games simulation budget")).toBeVisible({timeout: 30_000});
+    await expect(page.getByText(/First look, not a sign-off run|Feature-games simulation budget/)).toBeVisible({timeout: 30_000});
     await expect(page.getByText(/expands one paid round into about/)).toBeVisible();
     await rounds.fill("1000");
     await page.getByRole("button", {name: "Run Simulation", exact: true}).click();
     await expect(page.getByText(/Simulation completed/).first()).toBeVisible({timeout: 120_000});
+    await expect(page.locator('[data-pokie-simulation-feature-summary="true"]').first()).toContainText("Free-games trigger");
     await expect(page.getByText("Exact math reference (paid + free games)").first()).toBeVisible({timeout: 60_000});
     await expect(page.getByText(/Exact total RTP/).first()).toBeVisible();
     await expect(page.getByText(/additive retriggers/).first()).toBeVisible();
@@ -1660,8 +1696,8 @@ test("Replay groups free spins under the paid round's full spin count", async ({
     await expect(roundRows).toHaveCount(recordedSpins);
     await expect(page.locator(`[data-pokie-recorded-spin-round-id="${roundId}"][data-pokie-recorded-spin-stake="1"]`)).toHaveCount(1);
     await expect(page.locator(`[data-pokie-recorded-spin-round-id="${roundId}"][data-pokie-recorded-spin-stake="0"]`)).toHaveCount(recordedSpins - 1);
-    await multiSpinHeader.getByRole("button", {name: "Inspect paid round"}).click();
-    await expect(multiSpinHeader.getByRole("button", {name: "Replay recorded round"})).toBeVisible({timeout: 30_000});
+    await multiSpinHeader.getByRole("button", {name: "Inspect paid trigger"}).click();
+    await expect(multiSpinHeader.getByRole("button", {name: "Replay whole round"})).toBeVisible({timeout: 30_000});
     await multiSpinHeader.getByRole("button", {name: "Load & reproduce"}).click();
     await expect(page.getByText("Loaded replay")).toBeVisible({timeout: 30_000});
     await expect(page.getByText(/Source: Recreated/)).toBeVisible({timeout: 60_000});

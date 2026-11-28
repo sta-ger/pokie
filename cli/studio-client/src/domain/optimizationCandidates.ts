@@ -24,6 +24,10 @@ function candidateLadder(suggested: number, integer: boolean, current: number | 
     const values = [-2, -1, 0, 1, 2]
         .map((offset) => roundCandidate(suggested + offset * step, integer))
         .filter((value) => value >= 0);
+    // Keep the precise linear estimate in the ladder even when the field's authored value is an
+    // integer. An integer-only ladder can miss a reachable fractional target (for example 8.19),
+    // which previously made "Suggest candidates" look like a no-op and forced a second failed run.
+    values.push(Math.round(suggested * 100) / 100);
     if (current !== undefined) values.push(current);
     return [...new Set(values)].sort((left, right) => left - right);
 }
@@ -115,7 +119,7 @@ export function suggestTunableCandidates({
         };
     }
     const integer = Number.isInteger(current);
-    const estimate = roundCandidate(raw, integer);
+    const estimate = Math.round(raw * 100) / 100;
     const values = candidateLadder(raw, integer, current);
     const extreme = raw > current * 10;
     return {
@@ -124,6 +128,6 @@ export function suggestTunableCandidates({
         estimate,
         note: extreme
             ? `Estimated from this field's exact RTP contribution, but the estimate (${estimate}) is more than 10× the current value. Verify the field choice before running the search.`
-            : `Estimated from this field's exact RTP contribution. The ladder around ${estimate} is a hint; run the exact search to confirm.`,
+            : `Estimated from this field's exact RTP contribution. The ladder includes the precise estimate ${estimate}; the exact search confirms it. Round to your paytable's own precision before applying if needed.`,
     };
 }

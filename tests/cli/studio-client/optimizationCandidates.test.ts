@@ -88,6 +88,19 @@ describe("optimization candidate suggestion", () => {
         expect(suggestion?.values).toContain(12);
     });
 
+    it("keeps a fractional exact estimate in the suggested ladder", () => {
+        const suggestion = suggestTunableCandidates({
+            path: "/paytable/A/3",
+            target: {metric: "rtp", unit: "ratio", value: 0.91, tolerance: {kind: "absolute", value: 0.001}},
+            scope: "paid-entry",
+            model: modelWithA3(),
+            exactMath: exactMath({paidRtp: 0.9, contribution: 0.1}),
+        });
+        expect(suggestion?.source).toBe("exact-contribution");
+        expect(suggestion?.estimate).toBe(8.8);
+        expect(suggestion?.values).toContain(8.8);
+    });
+
     it("offers a broad range when exact math is missing", () => {
         const suggestion = suggestTunableCandidates({
             path: "/paytable/A/3",

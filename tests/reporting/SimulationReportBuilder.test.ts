@@ -1073,6 +1073,32 @@ describe("SimulationReportBuilder convergence/stopReason", () => {
         expect(report.convergence).toEqual(convergence);
     });
 
+    test("calls a final interval within tolerance a near miss instead of an unqualified precision failure", () => {
+        const accumulator = new SimulationAccumulator();
+        for (let index = 0; index < 1000; index++) accumulator.addRound(1, index % 2 === 0 ? 0 : 2);
+        const statistics = accumulator.getStatistics();
+        const builder = new SimulationReportBuilder();
+        const report = builder.build({
+            gameInfo,
+            requestedRounds: 1000,
+            statistics,
+            durationMs: 10,
+            stopReason: "maxRounds",
+            convergence: {
+                minRounds: 100,
+                rtpTolerance: 0.1,
+                checkIntervalRounds: 100,
+                stableChecks: 3,
+                checksPerformed: 10,
+                consecutiveStableChecks: 1,
+                achievedRtpHalfWidth: 0.06,
+            },
+        });
+        expect(report.diagnostics?.precision).toBe("insufficientPrecision");
+        expect(report.warnings?.some((warning) => (/near miss/i).test(warning) && (/within the requested/i).test(warning))).toBe(true);
+        expect(report.warnings?.some((warning) => (/Maximum budget or session stop reached without the requested empirical precision/).test(warning))).toBe(false);
+    });
+
     test("includes convergence flags in the reproducibility re-run command when convergence was set", () => {
         const statistics = new SimulationAccumulator().getStatistics();
         const builder = new SimulationReportBuilder();

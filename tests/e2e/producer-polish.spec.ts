@@ -81,3 +81,35 @@ test("a wild symbol can be placed on every reel in one confirmed action", async 
     await page.getByRole("tab", {name: /Reels/}).click();
     expect(await page.getByText("W", {exact: true}).count()).toBeGreaterThanOrEqual(5);
 });
+
+test("the starter and the separate 20-line shape are visually distinct", async ({page}) => {
+    await page.goto("/#/home/design");
+    const starter = page.locator("[data-pokie-starter-choice]");
+    await expect(starter).toContainText("5×3 · 3 lines · demo math");
+    await expect(starter).toContainText("Demo math: about 96.8% RTP");
+    await expect(page.locator("[data-pokie-standard-shapes]")).toContainText("20 lines");
+    await expect(page.getByText(/The 20-line option is a separate standard shape/)).toBeVisible();
+});
+
+test("an unsaved Design Game draft is offered at the top after a refresh", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game name", {exact: true}).fill("Recovered Producer Draft");
+    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Producer Draft");
+    await page.waitForTimeout(1000);
+    await page.reload();
+    const notice = page.locator('[data-pokie-draft-recovery="true"]');
+    await expect(notice).toBeVisible();
+    await expect(notice).toBeInViewport();
+    await expect(notice).toContainText("unsaved Design Game draft");
+    await notice.getByRole("button", {name: "Restore"}).click();
+    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Producer Draft");
+});
+
+test("ordinary bets are distinguished from optional bet modes", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("tab", {name: /Bets/}).click();
+    await expect(page.getByText(/These are the ordinary bet levels/)).toBeVisible();
+    await expect(page.getByText(/No separate bet modes are configured/)).toBeVisible();
+});

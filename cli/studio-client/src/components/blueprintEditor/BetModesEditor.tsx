@@ -19,8 +19,13 @@ export function BetModesEditor({blueprint, mutate}: {blueprint: Record<string, u
     const update = (index: number, values: Partial<BlueprintBetMode>): void => mutate((b) => updateBetMode(b, index, values));
 
     return (
-        <PageSection legend="Bet modes">
-            {modes.length === 0 ? <Text size="sm" c="dimmed">No bet modes configured.</Text> : (
+        <PageSection legend="Bet modes (optional)">
+            {modes.length === 0 ? (
+                <Text size="sm" c="dimmed">
+                    No separate bet modes are configured. The available bets above are the ordinary bet levels;
+                    add a bet mode only for an ante, buy-feature or metadata-only variant.
+                </Text>
+            ) : (
                 <Table.ScrollContainer minWidth={760}>
                     <Table>
                         <Table.Thead><Table.Tr><Table.Th>Id</Table.Th><Table.Th>Label</Table.Th><Table.Th>Cost multiplier</Table.Th><Table.Th>Target RTP</Table.Th><Table.Th>Runtime</Table.Th><Table.Th>Default</Table.Th><Table.Th>Forced free games</Table.Th><Table.Th /></Table.Tr></Table.Thead>

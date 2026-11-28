@@ -1376,8 +1376,8 @@ export function BlueprintEditorPage({
                     </Text>
                     {!savingBackToSource && (
                         <Text c="dimmed" size="xs" mb="md">
-                            This is a new design draft, not the last saved project. To continue an existing game, open it
-                            from Projects.
+                            This is a new design draft. A refresh keeps a recovery copy in this tab; use Projects to
+                            reopen a saved game.
                         </Text>
                     )}
                     <div className="studio-create-action-bar" data-pokie-primary-action-bar>
@@ -1509,6 +1509,18 @@ export function BlueprintEditorPage({
                         )}
                     </div>
 
+                    {persistedDraft && !draftRecoveryDismissed && (
+                        <div data-pokie-draft-recovery="true">
+                            <RecoveryNotice
+                                message="This tab has an unsaved Design Game draft from your last visit. Restore it to keep editing, or Discard it. Restoring does not save anything."
+                                actionLabel="Restore"
+                                onAction={handleRestoreDraft}
+                                secondaryActionLabel="Discard"
+                                onSecondaryAction={handleDiscardDraft}
+                            />
+                        </div>
+                    )}
+
                     {showStartingPoint && (
                         <div data-pokie-starting-point>
                             <StartingPointPanel
@@ -1584,16 +1596,6 @@ export function BlueprintEditorPage({
                     <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} />
                     <GettingStartedGuide />
                 </>
-            )}
-
-            {persistedDraft && !draftRecoveryDismissed && (
-                <RecoveryNotice
-                    message="Recovered an unsaved draft from your last session in this tab."
-                    actionLabel="Restore"
-                    onAction={handleRestoreDraft}
-                    secondaryActionLabel="Discard"
-                    onSecondaryAction={handleDiscardDraft}
-                />
             )}
 
             {guided && recoveredDestination !== undefined && (
