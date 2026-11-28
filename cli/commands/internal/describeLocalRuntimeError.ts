@@ -38,6 +38,9 @@ export function describeRuntimePackageLoadError(packageRoot: string, error: unkn
         (error instanceof ProjectTargetMalformedError || error instanceof ProjectTargetUnsupportedError) &&
         error.targetType === "wasm"
     ) return error;
+    // A recognized-but-unsupported target (for example raw weighted-outcome JSON) already explains
+    // exactly what it is and how to convert it; wrapping that in generic package advice hides the fix.
+    if (error instanceof ProjectTargetUnsupportedError) return error;
     // Planner/materialization errors already name the attempted runtime path
     // and exact failed stage. Replacing them with package-validation advice is
     // actively misleading for a valid Blueprint or PAR workbook.

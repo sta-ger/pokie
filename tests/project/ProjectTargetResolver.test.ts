@@ -335,6 +335,15 @@ describe("ProjectTargetResolver", () => {
         expect(await resolver.resolve(unknownFile)).toBeUndefined();
     });
 
+    it("explains raw weighted-outcome JSON instead of surfacing a package ENOTDIR", async () => {
+        const rawLibrary = path.join(workDir, "generated.json");
+        fs.writeFileSync(rawLibrary, JSON.stringify({schemaVersion: 1, libraryId: "generated", outcomes: []}));
+
+        await expect(resolver.resolve(rawLibrary)).rejects.toThrow(ProjectTargetUnsupportedError);
+        await expect(resolver.resolve(rawLibrary)).rejects.toThrow(/raw weighted-outcome JSON library, not a POKIE project/);
+        await expect(resolver.resolve(rawLibrary)).rejects.toThrow(/pokie build <packageRoot> --target outcomeLibrary/);
+    });
+
     it("returns undefined for a plain directory that matches none of the known project shapes", async () => {
         const plainDir = path.join(workDir, "plain");
         fs.mkdirSync(plainDir, {recursive: true});

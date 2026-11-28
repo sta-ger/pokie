@@ -194,7 +194,8 @@ export class EditCommand implements CliCommandHandling {
                 return 1;
             }
 
-            this.printDiff(original, blueprint, savePath);
+            const changes = this.diffLines(original, blueprint);
+            this.printDiff(changes, savePath);
             const confirmed = await this.confirmSave(prompt);
             if (!confirmed) {
                 console.log("\nEdit cancelled.");
@@ -202,7 +203,14 @@ export class EditCommand implements CliCommandHandling {
             }
 
             assertBlueprintJsonDestination(savePath, "an edited Blueprint");
-            await this.writeFile(savePath, `${JSON.stringify(blueprint, null, 4)}\n`);
+            const originalText = this.readOriginalText(blueprintPath);
+            // A no-op save preserves the original bytes exactly (including indentation/key order). A real
+            // edit keeps the source file's own indentation when it can be detected, so a one-field change
+            // does not turn into a whole-file reformat diff.
+            const contents = changes.length === 0 && originalText !== undefined
+                ? originalText
+                : `${JSON.stringify(blueprint, null, this.detectIndent(originalText))}\n`;
+            await this.writeFile(savePath, contents);
             console.log(`\n  saved  ${savePath}`);
             console.log(`\nGame blueprint "${blueprint.info.name}" (id: "${blueprint.info.id}") saved at "${savePath}".`);
             return 0;
@@ -211,8 +219,22 @@ export class EditCommand implements CliCommandHandling {
         }
     }
 
-    private printDiff(original: GameBlueprint, edited: GameBlueprint, savePath: string): void {
-        const lines = this.diffLines(original, edited);
+    private readOriginalText(filePath: string): string | undefined {
+        try {
+            return fs.readFileSync(filePath, "utf-8");
+        } catch {
+            return undefined;
+        }
+    }
+
+    private detectIndent(text: string | undefined): string | number {
+        if (text === undefined) return 4;
+        const match = text.match(/\n([ \t]+)"/);
+        if (match === null) return 4;
+        return match[1].includes("\t") ? "\t" : Math.min(Math.max(match[1].length, 2), 8);
+    }
+
+    private printDiff(lines: string[], savePath: string): void {
         console.log("\nChanges:");
         if (lines.length === 0) {
             console.log("  (no changes)");

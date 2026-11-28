@@ -23,6 +23,38 @@ export function packHash(value: unknown): string {
     return sha256OfBytes(JSON.stringify(toCanonicalJson(value)));
 }
 
+// Reports reconstructed through a different execution path can differ by a few ulps even when their
+// mathematics is identical: free-game wins are accumulated in a different order by the CLI's report
+// path and ParallelSimulationRunner's replay path. The certification boundary must reject a changed
+// result, but it must not reject the same result merely because binary64 addition is not associative.
+// This comparison preserves the complete structure/keys/array order and only widens equality for
+// finite numbers; integer identities, strings, booleans, null and undefined remain exact.
+const REPORT_NUMERIC_ABSOLUTE_TOLERANCE = 1e-9;
+const REPORT_NUMERIC_RELATIVE_TOLERANCE = 1e-12;
+
+export function reportValuesEquivalent(left: unknown, right: unknown): boolean {
+    if (typeof left === "number" && typeof right === "number") {
+        if (Object.is(left, right)) return true;
+        if (!Number.isFinite(left) || !Number.isFinite(right)) return false;
+        const delta = Math.abs(left - right);
+        return delta <= REPORT_NUMERIC_ABSOLUTE_TOLERANCE + REPORT_NUMERIC_RELATIVE_TOLERANCE * Math.max(Math.abs(left), Math.abs(right));
+    }
+    if (left === null || right === null || left === undefined || right === undefined) return left === right;
+    if (Array.isArray(left) || Array.isArray(right)) {
+        if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+        return left.every((entry, index) => reportValuesEquivalent(entry, right[index]));
+    }
+    if (typeof left === "object" && typeof right === "object") {
+        const leftRecord = left as Record<string, unknown>;
+        const rightRecord = right as Record<string, unknown>;
+        const leftKeys = Object.keys(leftRecord).sort();
+        const rightKeys = Object.keys(rightRecord).sort();
+        if (leftKeys.length !== rightKeys.length || leftKeys.some((key, index) => key !== rightKeys[index])) return false;
+        return leftKeys.every((key) => reportValuesEquivalent(leftRecord[key], rightRecord[key]));
+    }
+    return Object.is(left, right);
+}
+
 /** Paths are caller-selected, physical, bounded inputs. Directory identity includes every executable/config byte. */
 export function certificationSourceHash(source: string): string {
     const entries: {name: string; hash: string}[] = [];
@@ -115,13 +147,13 @@ export async function acquireCertificationPack(source: OutcomeLibraryFolderIndex
                 check();
                 if (!result.supported) throw new Error(result.diagnostic.message);
                 reproduced = projectOutcomeSourceSimulationReport(result.report);
-                if (packHash(Reflect.get(report, "statistics")) !== packHash(result.report.statistics)) throw new Error("Outcome-source statistics differ from deterministic execution.");
+                if (!reportValuesEquivalent(Reflect.get(report, "statistics"), result.report.statistics)) throw new Error("Outcome-source statistics differ from deterministic execution.");
                 const stableReplay = (value: unknown): unknown => {
                     if (!value || typeof value !== "object") return null;
                     const {timestamp: _time, durationMs: _duration, ...stable} = value as Record<string, unknown>;
                     return stable;
                 };
-                if (packHash(stableReplay(Reflect.get(report, "lastReplay"))) !== packHash(stableReplay(result.report.lastReplay))) throw new Error("Outcome-source replay sample differs from deterministic selection.");
+                if (!reportValuesEquivalent(stableReplay(Reflect.get(report, "lastReplay")), stableReplay(result.report.lastReplay))) throw new Error("Outcome-source replay sample differs from deterministic selection.");
                 seedStrategy = result.report.workerSeedStrategy!;
             } else {
                 if (!inputs.modelSource || !loaded) throw new Error("Runtime statistics require an explicitly selected executable package; a definition alone cannot grant execution.");
@@ -137,7 +169,7 @@ export async function acquireCertificationPack(source: OutcomeLibraryFolderIndex
             }
             const fields = ["rounds", "totalBet", "totalWin", "rtp", "hitFrequency", "maxWin", "averageBet", "averagePayout", "volatility", "averagePayoutConfidenceInterval95", "rtpConfidenceInterval95", "convergence", "stopReason", "diagnostics", "sampling", "logicalRounds", "analytics", "modifiers", "weightedBonus", "reelSequences", "breakdown", "jackpot", "payoutHistogram", "maxWinFrequency"] as const;
             for (const field of fields) {
-                if (report[field] !== undefined && packHash(report[field]) !== packHash(reproduced[field])) throw new Error(`Simulation report ${field} differs from deterministic execution of the selected model.`);
+                if (report[field] !== undefined && !reportValuesEquivalent(report[field], reproduced[field])) throw new Error(`Simulation report ${field} differs from deterministic execution of the selected model.`);
             }
             if (report.reproducibility.workerSeedStrategy !== seedStrategy) throw new Error("Reproduced simulation model/seed strategy differs from the report.");
             estimates.push({hash: attachment.hash, raw: attachment.raw, value: report});

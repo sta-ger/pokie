@@ -431,6 +431,13 @@ Nothing is written until that confirmation — declining it, cancelling (**Ctrl+
 write itself is atomic (staged beside the destination, then renamed into place — see `writeFileAtomically`), so a
 failed or interrupted save can never leave a truncated or partially-edited file behind either.
 
+Editing is a round trip, not a rebuild. Fields the wizard does not ask about are preserved exactly as loaded:
+`info.description`/`info.author`, top-level declarations such as `betModes`, and mechanics the guided wizard does
+not expose (`cascade`, `holdAndWin`, `jackpot`, `respins`, `collection`, `modifiers`). Free-games editing merges only
+`scatterSymbol`/`awardsByCount`; explicit `maxFreeGames` and `retriggerPolicy` survive. If a removed symbol makes a
+preserved mechanic invalid, the canonical validator reports the conflict instead of the wizard silently deleting
+that mechanic.
+
 `--out <file>` is a **Save As**: the result is always written there instead of overwriting `<blueprint>`, leaving the
 original file untouched. The destination question still shows `--out`'s value as its own default and still asks, but
 unlike every other question here it isn't actually editable — whatever it's answered, the file is written to `--out`.
@@ -485,6 +492,14 @@ pokie generate./sample-slot --sample 10000 --seed audit-seed --format json --out
 `--config-hash`, `--library-id`, `--max-outcome-space-size`, `--resume`, and `--progress` retain their exact
 meanings from `pokie generate --help`; the help output is the complete grammar for this intentionally
 specialized workflow.
+
+`--out` writes a **raw weighted-outcome JSON library** for API/batch consumers, not a POKIE project: `inspect`,
+`sim`, `sample`, and `validate` do not open it as a project. To create an inspectable Outcome Library bundle
+(a folder with `index.json`), use:
+
+```
+pokie build ./sample-slot --target outcomeLibrary --out ./sample-slot-outcomes
+```
 
 ## `pokie build <project> --target <format>`
 
@@ -1504,7 +1519,7 @@ code is non-zero.
 
 ## Outcome-source project workflows
 
-Use `pokie report <path>`, `pokie sample <path> --mode <modeName>`, or `pokie diff <leftPath> <rightPath>`.
+Use `pokie report <path>`, `pokie sample <path>` (add `--mode <modeName>` when the library declares more than one mode), or `pokie diff <leftPath> <rightPath>`.
 
 Operates directly on a resolved outcome-source project — an Outcome Library Folder written by `pokie build
 <config.json> --target outcomeLibrary` or a Stake adapter directory written by `pokie build <config.json> --target stakeAdapter`
@@ -1513,8 +1528,9 @@ game-model calculation.
 
 ```
 pokie report library
-pokie sample library --mode <modeName>
-pokie sample library --mode <modeName> --seed demo-seed
+pokie sample library
+pokie sample library --seed demo-seed
+pokie sample multi-mode-library --mode <modeName>
 pokie diff library-v1 library-v2
 pokie diff library stake-export --format json --out diff.json
 ```
@@ -1522,7 +1538,8 @@ pokie diff library stake-export --format json --out diff.json
 `report` prints the source's own kind/streaming/limitations plus, for a structurally valid source, an exact
 per-mode analysis (every outcome's own weight, enumerated exactly — no simulation). `sample` draws exactly one
 outcome from a native outcome library's own mode through the same selector/session/server path live and
-pre-generated play already use (`WeightedOutcomeSelector` over the mode's own index). With `--seed <string>`, it
+pre-generated play already use. A bundle that declares exactly one mode needs no `--mode`; a multi-mode
+bundle still requires it and lists the available modes instead of guessing (`WeightedOutcomeSelector` over the mode's own index). With `--seed <string>`, it
 selects derived round 1 (`derived-round-seed-v1`) and prints the standard JSON `ReplayDescriptor`, including its
 complete `outcomeSource` provenance (seed, round, mode, game/library identity and result). Replay it
 with `pokie replay <folder> --seed <seed> --round 1 --mode <mode>`. Without `--seed`, `sample` uses a
@@ -1721,7 +1738,10 @@ file instead, see [`pokie create`](#pokie-create-name) above.
 
 The scaffold starts from a small balanced five-line demo (mid-90s RTP), not a production-certified model.
 "Prepared and verified" means the package loads and its contract is valid; run `pokie sim` or the exact table
-before treating its math as final. While `@fromstan/pokie 2.0.0` is unpublished, a bare `npm ci` in a fresh
+before treating its math as final. Its starter reels are literal and deterministic, and `src/index.ts` exposes a
+version-1 `getModelDescriptor()`/`getConfigHash()` for that effective model, so Studio can show its layout,
+symbols and reels (read-only) and package → Blueprint extraction has a complete source instead of treating it as
+an opaque legacy package. While `@fromstan/pokie 2.0.0` is unpublished, a bare `npm ci` in a fresh
 copy needs a published version or another `pokie init`; `package.json` itself keeps a portable version range.
 
 ```
@@ -2090,6 +2110,7 @@ exact per-mode outcome analysis.
 ```
 pokie sim./sample-slot --rounds 10000 --out sim.json
 pokie report sim.json --format html --out report.html
+pokie report sim.json --details --out full-audit.md
 
 pokie report outcome-library-folder
 pokie report stakeengine --format json --out stake-analysis.json
@@ -2100,6 +2121,9 @@ Options:
 - `--format markdown|html|json` — output format for either supported input (default `markdown`). JSON preserves the
  complete simulation report (including every mode of an all-modes simulation report set) or source-analysis
  payload; Markdown and HTML are readable documents.
+- `--details` — include the full technical/audit appendix in Markdown reports. It is omitted by default so the
+ producer-facing summary stays readable (a feature-level Breakdown table still remains); HTML keeps its collapsible
+ appendix.
 - `--out <file>` — also write the complete printed output to `<file>`. The command writes atomically and only
  announces the destination after success; for a write error choose an existing writable directory and rerun the
  shown command.
@@ -2108,11 +2132,12 @@ The rendered report includes, at minimum: game id/name/version, requested rounds
 total win, RTP, hit frequency, max win, duration, and spins per second. The HTML output is plain semantic HTML
 (a heading and a table) — no charts.
 
-When the report has a `reproducibility` block, a **Reproducibility** section follows with the game, seed,
-requested/actual rounds, and a ready-to-run `pokie sim` command. When `warnings`/`recommendations` are non-empty,
-matching **Warnings**/**Recommendations** sections list them. When the report has a `breakdown` block, a
-**Breakdown** section lists rounds/total bet/total win/RTP/contribution/hit frequency/max win per category (e.g.
-`base`, `freeGames`) as a table. All sections are omitted when the report doesn't have the corresponding field
+With `--details`, a report with a `reproducibility` block gains a **Reproducibility** section with the game, seed,
+requested/actual rounds, and a ready-to-run `pokie sim` command. A report with a `breakdown` block keeps its
+producer-facing **Breakdown** table (rounds/total bet/total win/RTP/contribution/hit frequency/max win per category,
+e.g. `base`, `freeGames`) in the default Markdown summary; the full sampling/line-level/feature-analytics appendix
+is what `--details` adds. When `warnings`/`recommendations` are non-empty, matching **Warnings**/**Recommendations**
+sections list them. All sections are omitted when the report doesn't have the corresponding field
 (e.g. an older `sim.json` without these fields, or a game whose session doesn't support round categorization) or the
 array is empty — a report can always be rendered, whether it has these fields or not.
 
@@ -4250,7 +4275,7 @@ Optimization uses the shared engine: `pokie optimize SOURCE --policy request.jso
 prints a review without changing source; `--progress` writes phase/count JSON to stderr. To save an
 independent same-type output use `--out NEW_OR_EMPTY_DESTINATION`. For explicit authored
 Blueprint/PAR/declared-package apply, capture the preview outside the source tree in `review.json`,
-inspect it, then run `pokie optimize SOURCE --policy request.json --apply review.json`.
+inspect it, then run `pokie optimize SOURCE --apply review.json` (the reviewed output already carries `evidence.request`; add `--policy request.json` only for a bare `{review}` file).
 The latter reruns the request and checks reviewed source, request and candidate revisions before
 committing. Changed locks/source/policy require another review; `--apply` cannot combine with `--out`.
 Exit codes remain success/attained 0, operational failure 1, infeasible 2, invalid 3, unsupported 4,

@@ -162,6 +162,7 @@ export class ValidateCommand implements CliCommandHandling {
         } catch (error) {
             let message = `POKIE could not inspect "${packageRoot}" as a supported project.`;
             if (error instanceof Error && error.message.startsWith("Source changed")) message = error.message;
+            if (error instanceof ProjectTargetUnsupportedError) message = error.message;
             if (error instanceof ValidationLeaseCleanupError) message = "Runtime validation lease cleanup failed; validation did not complete successfully.";
             report = this.failedReport(
                 packageRoot,
@@ -197,6 +198,15 @@ export class ValidateCommand implements CliCommandHandling {
         } catch (error) {
             if (this.isWasmPath(packageRoot) && this.isWasmResolutionFailure(error)) {
                 return this.wasmValidationFailure(packageRoot, error.message);
+            }
+            if (error instanceof ProjectTargetUnsupportedError) {
+                return this.failedReport(
+                    packageRoot,
+                    "unknown",
+                    "validate-project-unavailable",
+                    error.message,
+                    "Use the conversion command named in the message, then validate the resulting POKIE project.",
+                );
             }
             // A deliberately Blueprint-shaped malformed file still earns field-level diagnostics.
             if (this.looksLikeBlueprintIntent(packageRoot)) return this.validateBlueprint(packageRoot, signal);
@@ -646,7 +656,7 @@ export class ValidateCommand implements CliCommandHandling {
 
     private describeAdvancedStatus(status: AdvancedModelValidationReport["status"]): string {
         switch (status) {
-            case "budget-exhausted": return "optional check skipped (analysis limit reached)";
+            case "budget-exhausted": return "inconclusive (analysis limit reached)";
             case "unsupported": return "not available for this source";
             case "invalid": return "failed";
             case "complete": return "complete";
@@ -657,7 +667,7 @@ export class ValidateCommand implements CliCommandHandling {
     private describeAdvancedVerdict(verdict: AdvancedModelValidationReport["verdict"]): string {
         switch (verdict) {
             case "proved-within-assumptions": return "proved under stated assumptions";
-            case "violated": return "failed (counterexample found)";
+            case "violated": return "counterexamples found";
             default: return "optional deep check not completed";
         }
     }
@@ -675,9 +685,17 @@ export class ValidateCommand implements CliCommandHandling {
         console.log(`  valid           ${report.valid ? "yes" : "no"} (structural/contract validation)`);
         if (report.advanced) {
             const advancedStatus = this.describeAdvancedStatus(report.advanced.status);
-            const advancedSummary = report.advanced.status === "unsupported"
-                ? advancedStatus
-                : `${advancedStatus}: ${this.describeAdvancedVerdict(report.advanced.verdict)}`;
+            const advancedVerdict = this.describeAdvancedVerdict(report.advanced.verdict);
+            let advancedSummary: string;
+            if (report.advanced.status === "unsupported") {
+                advancedSummary = advancedStatus;
+            } else if (report.advanced.status === "budget-exhausted") {
+                advancedSummary = `inconclusive (analysis limit reached${report.advanced.verdict === "violated" ? "; counterexamples found before the limit" : ""})`;
+            } else if (report.advanced.status === "counterexample") {
+                advancedSummary = "counterexample found";
+            } else {
+                advancedSummary = `${advancedStatus}: ${advancedVerdict}`;
+            }
             const optional = report.advanced.verdict === "proved-within-assumptions" ? "" : " — optional check; it does not change structural validity";
             const scope = report.advanced.scope === "declared-model" ? "the saved game design" : report.advanced.scope;
             console.log(`  advanced check  ${advancedSummary} (${scope})${optional}`);

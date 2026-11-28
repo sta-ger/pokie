@@ -1,7 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import {assertDeclaredOutcomeLibraryMode} from "../../../cli/commands/internal/assertDeclaredOutcomeLibraryMode.js";
+import {assertDeclaredOutcomeLibraryMode, resolveDeclaredOutcomeLibraryMode} from "../../../cli/commands/internal/assertDeclaredOutcomeLibraryMode.js";
 
 describe("assertDeclaredOutcomeLibraryMode", () => {
     let directory: string;
@@ -33,5 +33,21 @@ describe("assertDeclaredOutcomeLibraryMode", () => {
 
         fs.writeFileSync(path.join(directory, "index.json"), "{");
         await expect(assertDeclaredOutcomeLibraryMode(directory, "base")).rejects.toThrow(/Could not read the Outcome Library index/);
+    });
+
+    it("defaults an omitted --mode to the sole declared mode", async () => {
+        fs.writeFileSync(path.join(directory, "index.json"), JSON.stringify({modes: [{modeName: "base"}]}));
+        await expect(resolveDeclaredOutcomeLibraryMode(directory)).resolves.toBe("base");
+        await expect(resolveDeclaredOutcomeLibraryMode(directory, "base")).resolves.toBe("base");
+    });
+
+    it("refuses to guess between several declared modes", async () => {
+        await expect(resolveDeclaredOutcomeLibraryMode(directory)).rejects.toThrow(/--mode is required.*Available modes: "base", "ante"/);
+        await expect(resolveDeclaredOutcomeLibraryMode(directory, "nope")).rejects.toThrow(/Mode "nope" is not declared/);
+    });
+
+    it("reports a mode-less bundle instead of silently drawing from nothing", async () => {
+        fs.writeFileSync(path.join(directory, "index.json"), JSON.stringify({modes: []}));
+        await expect(resolveDeclaredOutcomeLibraryMode(directory)).rejects.toThrow(/declares no usable modes/);
     });
 });

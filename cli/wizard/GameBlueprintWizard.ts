@@ -135,10 +135,20 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
             const mechanics = await this.askMechanics(prompt, scatters ?? [], editing);
             const outDir = await this.askOutDir(prompt, manifest.id, options?.destination);
 
-            const preserved = editing && reelSequences !== undefined ? {...this.defaults} : {};
-            for (const key of ["manifest", "reels", "rows", "symbols", "paytable", "wilds", "scatters", "paylines", "availableBets", "mechanics"]) Reflect.deleteProperty(preserved, key);
+            // Editing must be a round trip, not a rebuild: start from every field the loaded blueprint
+            // already carried, then replace only the fields this wizard actually asked about. This keeps
+            // metadata such as info.description/info.author, top-level declarations such as betModes, and
+            // mechanics the wizard has no question for (cascade/holdAndWin/jackpot/respins/collection/
+            // modifiers) intact. A field the wizard cannot edit is preserved or left for the canonical
+            // validator to reject, never silently deleted.
+            const preserved: Record<string, unknown> = editing ? {...this.defaults} : {};
+            for (const key of [
+                "manifest", "info", "reels", "rows", "symbols", "paytable", "wilds", "scatters", "paylines",
+                "availableBets", "mechanics", "screenGeometry", "winModel", "reelStrips", "symbolWeights",
+                "reelStripGeneration", "reelSequences",
+            ]) Reflect.deleteProperty(preserved, key);
             const blueprint: GameBlueprint = {
-                ...preserved,
+                ...(preserved as Partial<GameBlueprint>),
                 info: manifest,
                 reels,
                 rows,
@@ -211,7 +221,10 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
         const defaultVersion = this.defaults.info.version;
         const version = await this.askWithDefault(prompt, `Version [${defaultVersion}]: `, defaultVersion);
 
-        return {id, name, version};
+        // The wizard asks for the three identity fields only. Editing keeps every other authored info
+        // field (description, author, and any future/unknown field) exactly as loaded; rebuilding just
+        // "id/name/version" here was what silently discarded them before.
+        return editing ? {...this.defaults.info, id, name, version} : {id, name, version};
     }
 
     // Both ask for symbol ids drawn from the declared "symbols" list; a symbol may be at most one of
@@ -621,12 +634,19 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
     // needs a scatter symbol to trigger off of (GameBlueprintValidator's own
     // "blueprint-mechanics-freegames-unknown-scatter"), so with none declared this mechanic has nothing
     // valid to configure and the question is skipped entirely, same as askPaytable skipping wilds.
+    //
+    // Editing merges into the loaded mechanics object instead of replacing it. The wizard owns only
+    // freeGames.scatterSymbol/awardsByCount; maxFreeGames, retriggerPolicy, and every other mechanic
+    // (cascade/holdAndWin/jackpot/respins/collection/modifiers) must survive an Enter-only edit.
     private async askMechanics(prompt: PromptAdapting, scatters: string[], editing?: boolean): Promise<GameBlueprintMechanics | undefined> {
+        const existingMechanics = editing ? this.defaults.mechanics : undefined;
         if (scatters.length === 0) {
-            return undefined;
+            // Keep unasked mechanics (and even a now-invalid freeGames section) so the canonical
+            // validator can explain a scatter-removal conflict rather than this prompt deleting math.
+            return existingMechanics === undefined ? undefined : {...existingMechanics};
         }
 
-        const existingFreeGames = editing ? this.defaults.mechanics?.freeGames : undefined;
+        const existingFreeGames = existingMechanics?.freeGames;
         const defaultScatterSymbol =
             existingFreeGames !== undefined && scatters.includes(existingFreeGames.scatterSymbol) ? existingFreeGames.scatterSymbol : scatters[0];
 
@@ -647,12 +667,15 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
             },
         );
         if (scatterSymbol === null) {
-            return undefined;
+            if (existingMechanics === undefined) return undefined;
+            const {freeGames: _removed, ...otherMechanics} = existingMechanics;
+            return Object.keys(otherMechanics).length === 0 ? undefined : otherMechanics;
         }
 
         // The edited blueprint's own awards only default forward when the trigger symbol is still the
         // same one they were configured for -- a changed trigger has no meaningful award ladder to carry
-        // over.
+        // over. Optional free-game fields (maxFreeGames, retriggerPolicy) are preserved by the final
+        // merge below even when the trigger/awards change.
         const defaultAwards = existingFreeGames !== undefined && scatterSymbol === existingFreeGames.scatterSymbol ? existingFreeGames.awardsByCount : undefined;
         const awardsQuestion =
             defaultAwards !== undefined
@@ -681,7 +704,14 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
             return awards;
         });
 
-        return {freeGames: {scatterSymbol, awardsByCount}};
+        return {
+            ...(existingMechanics ?? {}),
+            freeGames: {
+                ...(existingFreeGames ?? {}),
+                scatterSymbol,
+                awardsByCount,
+            },
+        };
     }
 
     private async askOutDir(

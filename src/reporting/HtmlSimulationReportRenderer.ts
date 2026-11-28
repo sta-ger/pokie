@@ -118,7 +118,7 @@ export class HtmlSimulationReportRenderer implements SimulationReportRendering {
                 : `RTP: unavailable — ${report.rtpUnavailable.message}`,
             `Hit frequency: ${(report.hitFrequency * 100).toFixed(2)}% of completed paid rounds produced at least one win.`,
             ...(report.volatility !== undefined ? [`Volatility (std. deviation, bet units): ${report.volatility.toFixed(2)} (standard deviation of payout per paid round, in bet units).`] : []),
-            `Largest observed whole-round win: ${report.maxWin.toFixed(2)}× bet${report.maxWinFrequency === undefined ? "" : `; observed in ${(report.maxWinFrequency * 100).toFixed(4)}% of paid rounds`}. This is a sample maximum for a completed paid round, not the theoretical game maximum. The separate single-spin maximum in the technical appendix is a smaller unit.`,
+            `Largest observed whole-round win: ${report.maxWin.toFixed(2)}× bet${report.maxWinFrequency === undefined ? "" : `; observed in ${(report.maxWinFrequency * 100).toFixed(4)}% of paid rounds`}. This is a sample maximum for a completed paid round, not the theoretical game maximum. The separate single-spin maximum is a smaller unit.`,
             ...(report.averagePayout !== undefined ? [`Average payout: ${report.averagePayout.toFixed(2)}× bet${report.averagePayoutConfidenceInterval95 === undefined ? "" : ` (95% CI ${formatAmountInterval(report.averagePayoutConfidenceInterval95)})`}.`] : []),
             ...(histogramRows.length > 0 ? [`Payout profile: ${histogramRows.map((row) => `${(row.share * 100).toFixed(2)}% ${row.label}`).join("; ")}.`] : []),
         ];

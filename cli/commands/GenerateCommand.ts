@@ -17,7 +17,11 @@ export class GenerateCommand implements CliCommandHandling {
     }
 
     public getDescription(): string {
-        return "Generate weighted outcomes from a runnable POKIE project.";
+        return (
+            "Generate a raw weighted-outcome JSON library for API/batch use from a runnable POKIE project. " +
+            "The JSON is not a POKIE project; use \"pokie build <packageRoot> --target outcomeLibrary --out <dir>\" " +
+            "when you need an inspectable Outcome Library bundle."
+        );
     }
 
     public getCommanderCommand(): Command {
