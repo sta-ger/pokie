@@ -1197,8 +1197,15 @@ export type StudioOutcomeLibraryGenerateEstimateView =
           maxOutcomeSpaceSize: number | string;
           strategy: OutcomeLibraryGenerationStrategy;
           requiresBounded: boolean;
+          oneClickExactEligible?: boolean;
+          oneClickExactLimit?: number | string;
           expectedRawWork: number | string;
           warnings: string[];
+          estimatedDuration?: {
+              rawEnumeration: string;
+              fullBuild: string;
+              note: string;
+          };
           operationalEstimates?: {
               recordCount: "unknown";
               outputSize: "unknown";

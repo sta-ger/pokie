@@ -44,6 +44,7 @@ import {
 import fs from "fs";
 import path from "path";
 import {randomUUID} from "crypto";
+import {estimateFullOutcomeBuildDuration, estimateOutcomeGenerationDuration} from "../../../src/project/BlueprintStakeOutcomeLibraryWorkflow.js";
 import {resolveProjectDirectory} from "./resolveProjectDirectory.js";
 import {StudioFormatConversionPlanning, StudioFormatConversionPlanningService} from "../build/StudioFormatConversionPlanningService.js";
 import {describePreparedBuildPlanDrift} from "../build/describePreparedBuildPlanDrift.js";
@@ -58,6 +59,11 @@ import type {ValidatedOutcomeLibraryGenerateRequest, ValidatedOutcomeLibraryGene
 // formatBigIntSafely/toBigIntSafeDecimal -- a raw reel-stop combination count routinely exceeds
 // Number.MAX_SAFE_INTEGER, so it's only ever silently narrowed to a plain `number` when it's actually
 // small enough to survive that round-trip.
+// Above this raw reel-stop count, one-click Overview exact math is replaced by a clear
+// Build/Export handoff. The CLI still permits an explicit exact build; this only protects the
+// accidental dashboard click from becoming a many-minute, apparently frozen job.
+const STUDIO_ONE_CLICK_EXACT_MAX_RAW_COMBINATIONS = BigInt(100_000);
+
 function formatBigIntSafely(value: bigint): number | string {
     return value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : value.toString();
 }
@@ -332,8 +338,16 @@ export class StudioOutcomeLibraryGenerateService {
                 maxOutcomeSpaceSize: formatBigIntSafely(preparedRequest.preflight.maxExactOutcomeSpaceSize),
                 strategy: preparedRequest.preflight.strategy,
                 requiresBounded: preparedRequest.preflight.requiresSampledOptIn,
+                oneClickExactEligible: !preparedRequest.preflight.requiresSampledOptIn &&
+                    estimate.totalOutcomeSpaceSize <= STUDIO_ONE_CLICK_EXACT_MAX_RAW_COMBINATIONS,
+                oneClickExactLimit: formatBigIntSafely(STUDIO_ONE_CLICK_EXACT_MAX_RAW_COMBINATIONS),
                 expectedRawWork: formatBigIntSafely(preparedRequest.preflight.expectedRawWork),
                 warnings: preparedRequest.preflight.warnings,
+                estimatedDuration: {
+                    rawEnumeration: estimateOutcomeGenerationDuration(estimate.totalOutcomeSpaceSize),
+                    fullBuild: estimateFullOutcomeBuildDuration(estimate.totalOutcomeSpaceSize),
+                    note: "Planning estimate at the CLI preflight rates (2,000 raw combinations/s, then 400 full outcomes/s). Actual speed depends on the model and machine; progress and a measured ETA replace this once enough work has run.",
+                },
                 // Raw combination cardinality proves neither the number of
                 // deduplicated outcomes nor their serialized artifact size.
                 // Do not turn it into a host-dependent time/space promise.

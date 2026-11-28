@@ -38,6 +38,20 @@ export type StudioOutcomeLibraryGenerateEstimateView =
           // were supplied -- the same "requires --bounded --sample-size --seed" signal the CLI reports,
           // surfaced here before the caller ever commits to a real generate() run.
           readonly requiresBounded: boolean;
+          /**
+           * One-click Overview exact math is intentionally capped below the public managed maximum:
+           * a 600k-stop table can take tens of minutes and makes the card look hung. Larger exact
+           * tables remain available through Build/Export with an explicit destination; the UI offers
+           * sampled coverage for one-click use.
+           */
+          readonly oneClickExactEligible: boolean;
+          readonly oneClickExactLimit: number | string;
+          /** Planning guidance from the same rates as the CLI preflight; not a host promise. */
+          readonly estimatedDuration?: {
+              readonly rawEnumeration: string;
+              readonly fullBuild: string;
+              readonly note: string;
+          };
           readonly plan: FormatConversionPlan;
           /** Versioned public domain policy serialized for browser clients. */
           readonly defaults: {

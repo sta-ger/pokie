@@ -4,6 +4,49 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+function writeExactMathProject(label: string, reels: number, stripLength: number, symbolCount: number): string {
+    const root = path.join(
+        process.env.POKIE_E2E_HOME ?? path.join(os.homedir(), ".pokie-e2e-home"),
+        "tmp",
+        `exact-${label}-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    );
+    fs.mkdirSync(root, {recursive: true});
+    const symbols = ["A", "K", "Q", "J", "10", "9", "8"].slice(0, symbolCount);
+    const strips = Array.from({length: reels}, (_, reel) =>
+        Array.from({length: stripLength}, (_, index) => symbols[(index + reel) % symbols.length]!),
+    );
+    const paytable = Object.fromEntries(symbols.map((symbol, rank) => [
+        symbol,
+        Object.fromEntries(Array.from({length: reels - 2}, (_, index) => {
+            const matchCount = index + 3;
+            return [String(matchCount), (symbolCount - rank) * (matchCount - 2)];
+        })),
+    ]));
+    const file = path.join(root, `${label}.blueprint.json`);
+    fs.writeFileSync(file, JSON.stringify({
+        info: {id: `exact-${label}-${Date.now()}`, name: `Exact ${label}`, version: "0.1.0"},
+        reels,
+        rows: 3,
+        symbols,
+        paytable,
+        reelStrips: strips,
+        availableBets: [1],
+    }, null, 2));
+    return file;
+}
+
+function exactProgressJob(id: string, durationMs: number, current: number, total: number) {
+    return {
+        id,
+        status: "running" as const,
+        cancellationRequested: false,
+        lifecycleStage: "generation" as const,
+        durationMs,
+        progress: {processedRawIndex: String(current), progressTotal: String(total)},
+        durableProgress: {stage: "generation", unit: "raw combinations", current: String(current), total: String(total)},
+    };
+}
+
 test("Home opens at the top with the design intro visible", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByRole("heading", {name: "Design Your Game"})).toBeVisible();
@@ -238,6 +281,95 @@ test("Game design previews exact math from the saved design, not an empty draft"
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
     await expect(page.getByText(/must be a non-empty string/)).toHaveCount(0);
     await expect(page.getByText(/must be a non-empty array of non-empty strings/)).toHaveCount(0);
+});
+
+test("Overview exact math shows a planning estimate, live progress and a measured ETA", async ({page}) => {
+    test.setTimeout(120_000);
+    const file = writeExactMathProject("progress", 5, 10, 4);
+    let cancelled = false;
+    let polls = 0;
+    try {
+        await page.goto(`/#/project/${encodeURIComponent(file)}/overview`);
+        const compute = page.getByRole("button", {name: "Compute exact outcome table"});
+        await expect(compute).toBeVisible({timeout: 90_000});
+        await page.route("**/api/project/outcome-libraries/generate/estimate", (route) => route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                status: "ok",
+                game: {id: "exact-progress-e2e", name: "Exact progress E2E", version: "0.1.0"},
+                reelsNumber: 5, reelsSymbolsNumber: 3, reelSizes: [10, 10, 10, 10, 10],
+                totalOutcomeSpaceSize: 100_000, maxOutcomeSpaceSize: 20_000_000,
+                strategy: "exact", requiresBounded: false, oneClickExactEligible: true, oneClickExactLimit: 100_000,
+                expectedRawWork: 100_000, warnings: [],
+                estimatedDuration: {rawEnumeration: "about 50 second(s)", fullBuild: "about 4 minute(s)", note: "planning"},
+                preflightToken: "exact-progress-e2e-token",
+            }),
+        }));
+        await page.route("**/api/project/outcome-libraries/generate/jobs", (route) => {
+            if (route.request().method() !== "POST") return route.continue();
+            return route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({job: exactProgressJob("eta-e2e", 1_000, 100, 100_000)}),
+            });
+        });
+        await page.route("**/api/project/outcome-libraries/generate/jobs/eta-e2e", (route) => {
+            polls += 1;
+            let nextJob;
+            if (cancelled) nextJob = {...exactProgressJob("eta-e2e", 9_000, 5_000, 100_000), status: "cancelled", cancellationRequested: true};
+            else if (polls < 2) nextJob = exactProgressJob("eta-e2e", 1_000, 100, 100_000);
+            else nextJob = exactProgressJob("eta-e2e", 9_000, 5_000, 100_000);
+            return route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify(nextJob),
+            });
+        });
+        await page.route("**/api/project/outcome-libraries/generate/jobs/eta-e2e/cancel", (route) => {
+            cancelled = true;
+            return route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({...exactProgressJob("eta-e2e", 9_000, 5_000, 100_000), status: "cancelled", cancellationRequested: true}),
+            });
+        });
+
+        await compute.click();
+        const progress = page.locator("[data-pokie-exact-progress]");
+        await expect(progress).toBeVisible({timeout: 15_000});
+        await expect(progress).toContainText("100 / 100,000 raw combinations");
+        await expect(page.locator("[data-pokie-exact-eta]")).toContainText("planning ETA about 4 minute(s)");
+        await expect(page.locator("[data-pokie-exact-eta]")).toContainText("rough ETA ~", {timeout: 15_000});
+        await progress.getByRole("button", {name: "Cancel and recompute later"}).click();
+        await expect(progress).toBeHidden({timeout: 15_000});
+        await page.getByRole("button", {name: "Close project"}).click();
+    } finally {
+        try {
+            fs.rmSync(path.dirname(file), {recursive: true, force: true});
+        } catch {
+            // Studio may still hold the just-opened project briefly; the disposable e2e HOME is cleaned next run.
+        }
+    }
+});
+
+test("Overview exact math refuses an unsafe one-click enumeration and points to Build/Export", async ({page}) => {
+    test.setTimeout(120_000);
+    const file = writeExactMathProject("large", 4, 28, 7);
+    try {
+        await page.goto(`/#/project/${encodeURIComponent(file)}/overview`);
+        await page.getByRole("button", {name: "Compute exact outcome table"}).click();
+        await expect(page.getByText(/above Studio's one-click exact limit of 100,000/)).toBeVisible({timeout: 30_000});
+        await expect(page.getByText(/Build\/Export → Outcome tables/)).toBeVisible();
+        await expect(page.locator("[data-pokie-exact-progress]")).toHaveCount(0);
+        await page.getByRole("button", {name: "Close project"}).click();
+    } finally {
+        try {
+            fs.rmSync(path.dirname(file), {recursive: true, force: true});
+        } catch {
+            // Studio may still hold the just-opened project briefly; the disposable e2e HOME is cleaned next run.
+        }
+    }
 });
 
 test("Build/Export keeps the PAR sheet primary and collapses developer outputs", async ({page}) => {
@@ -1079,7 +1211,9 @@ test.describe.serial("managed project labels", () => {
             timeout: 60_000,
         });
         await page.getByRole("button", {name: /^Compute exact outcome table$/}).click();
-        await expect.poll(() => page.getByText(/outcome records/).count(), {timeout: 30_000}).toBeGreaterThan(1);
+        // A 3,125-outcome starter can finish before the first progress poll. Accept either the live
+        // progress copy or the completed-table notice; the assertion that matters is the exact view below.
+        await expect(page.getByText(/Exact outcome table generated|outcome records/).first()).toBeVisible({timeout: 120_000});
         await expect(page.getByText(/unknown outcome records/)).toHaveCount(0);
         await expect(page.getByRole("button", {name: "Show all exact math figures", exact: true})).toBeVisible({timeout: 120_000});
         await expect(page.getByText(/does not assign an industry-wide low\/medium\/high band/)).toBeVisible();
