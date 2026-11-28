@@ -343,12 +343,14 @@ function TunableValuesInput({
     values,
     onCommit,
     onSuggest,
+    onUseEstimate,
     suggestionNote,
 }: {
     label: string;
     values: readonly (number | string)[];
     onCommit: (values: number[]) => void;
     onSuggest?: () => void;
+    onUseEstimate?: () => void;
     suggestionNote?: string;
 }) {
     const formatted = formatTunableValues(values);
@@ -403,6 +405,16 @@ function TunableValuesInput({
                     >
                         Suggest candidates
                     </Button>
+                    {onUseEstimate !== undefined && (
+                        <Button
+                            size="compact-xs"
+                            variant="subtle"
+                            title="Run only the linear estimate instead of the whole ladder. Faster, but confirm the exact result."
+                            onClick={onUseEstimate}
+                        >
+                            Use estimate only
+                        </Button>
+                    )}
                     {suggestionNote !== undefined && (
                         <Text size="xs" c="dimmed">{suggestionNote}</Text>
                     )}
@@ -1303,6 +1315,9 @@ export function OptimizationPanel({
                                                                     onSuggest={candidateSuggestion === undefined
                                                                         ? undefined
                                                                         : () => setTunableValues(path, candidateSuggestion.values)}
+                                                                    onUseEstimate={candidateSuggestion?.estimate === undefined
+                                                                        ? undefined
+                                                                        : () => setTunableValues(path, [candidateSuggestion.estimate!])}
                                                                     suggestionNote={candidateSuggestion?.note}
                                                                 />
                                                             )}

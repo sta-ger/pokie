@@ -71,6 +71,7 @@ describe("optimization candidate suggestion", () => {
         expect(suggestion?.source).toBe("exact-contribution");
         expect(suggestion?.values).toContain(16);
         expect(suggestion?.values).toContain(8);
+        expect(suggestion?.estimate).toBe(16);
         expect(suggestion?.note).toMatch(/exact RTP contribution/i);
     });
 

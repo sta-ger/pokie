@@ -10,6 +10,8 @@ export type TunableCandidateSuggestion = {
     readonly values: number[];
     readonly source: "exact-contribution" | "broad-range";
     readonly note: string;
+    /** The linear estimate itself, when a single-candidate confirmation is useful. */
+    readonly estimate?: number;
 };
 
 function roundCandidate(value: number, integer: boolean): number {
@@ -113,13 +115,15 @@ export function suggestTunableCandidates({
         };
     }
     const integer = Number.isInteger(current);
+    const estimate = roundCandidate(raw, integer);
     const values = candidateLadder(raw, integer, current);
     const extreme = raw > current * 10;
     return {
         values,
         source: "exact-contribution",
+        estimate,
         note: extreme
-            ? `Estimated from this field's exact RTP contribution, but the estimate (${roundCandidate(raw, integer)}) is more than 10× the current value. Verify the field choice before running the search.`
-            : `Estimated from this field's exact RTP contribution. The ladder around ${roundCandidate(raw, integer)} is a hint; run the exact search to confirm.`,
+            ? `Estimated from this field's exact RTP contribution, but the estimate (${estimate}) is more than 10× the current value. Verify the field choice before running the search.`
+            : `Estimated from this field's exact RTP contribution. The ladder around ${estimate} is a hint; run the exact search to confirm.`,
     };
 }

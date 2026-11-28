@@ -47,6 +47,11 @@ test("an exact table is reused across tabs and can suggest optimization candidat
     const before = await candidates.inputValue();
     await page.getByRole("button", {name: "Suggest candidates"}).click();
     await expect.poll(() => candidates.inputValue()).not.toBe(before);
+    const estimate = page.getByRole("button", {name: "Use estimate only"});
+    if (await estimate.isVisible().catch(() => false)) {
+        await estimate.click();
+        await expect.poll(async () => (await candidates.inputValue()).includes(",")).toBe(false);
+    }
 });
 
 test("a spreadsheet paste replaces the paytable only after validation", async ({page}) => {
