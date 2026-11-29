@@ -33,4 +33,17 @@ describe("advanced analysis default budget", () => {
         expect(report.verdict).not.toBe("inconclusive");
         expect(report.limitations).toEqual([]);
     });
+
+    it("names the exhausted counter and its used/limit values", async () => {
+        const report = await new AdvancedModelSourceValidator().validate(
+            {kind: "blueprint", model: deterministicStarter()},
+            {limits: {outcomes: 1}},
+        );
+
+        expect(report.status).toBe("budget-exhausted");
+        expect(report.limitations.join("\n")).toContain("outcomes limit exhausted");
+        expect(report.limitations.join("\n")).toContain("1/1 used");
+        expect(report.limitations.join("\n")).toContain("this step would add");
+        expect(report.limitations.join("\n")).toContain("reaching");
+    });
 });

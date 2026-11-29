@@ -2427,6 +2427,13 @@ export class StudioServer implements StudioServerHandling {
     private handleSymbolArtwork(res: ServerResponse, url: URL): void {
         const blueprintPath = this.activeBlueprintDocumentPath();
         if (blueprintPath === undefined) {
+            // Artwork is optional presentation metadata. A package project (or any project without
+            // an active Blueprint) has no artwork map, so the map request is an ordinary empty
+            // answer. Reserve 404 for an actual image reference that cannot be served.
+            if (url.searchParams.get("path") === null) {
+                this.sendJson(res, 200, {artwork: {}});
+                return;
+            }
             this.sendJson(res, 404, {error: "No active project artwork."});
             return;
         }

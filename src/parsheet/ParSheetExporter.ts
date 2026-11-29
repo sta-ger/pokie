@@ -100,7 +100,7 @@ export function prepareBlueprintForParSheetExport(
                 ...validationIssues,
                 materializationIssue(
                     "parsheet-generated-reels-materialized",
-                    "Generated reelStripGeneration entries were resolved to literal ReelStrips for the PAR workbook; importing this workbook cannot restore the generated source.",
+                    "Generated reelStripGeneration entries were resolved to literal ReelStrips for the PAR workbook; importing this workbook cannot restore the generated source. Each reel keeps the same symbol multiset (and therefore its probability distribution), but the strip order can differ, so a seeded trace may not match the original Blueprint.",
                 ),
             ],
         };

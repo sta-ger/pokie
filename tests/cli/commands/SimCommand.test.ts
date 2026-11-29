@@ -399,6 +399,23 @@ describe("SimCommand", () => {
         (console.log as jest.Mock).mockRestore();
     });
 
+    it("--quiet writes the report without printing it and requires --out", async () => {
+        const writeFile = jest.fn();
+        const command = new SimCommand(() => Promise.resolve(createFakeGame(manifest)), writeFile);
+        const logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
+
+        await expect(command.run(["./sample-slot", "--rounds", "5", "--quiet"]))
+            .rejects.toThrow(/--quiet requires --out/);
+        expect(writeFile).not.toHaveBeenCalled();
+        expect(logSpy).not.toHaveBeenCalled();
+
+        await command.run(["./sample-slot", "--rounds", "5", "--out", "quiet.json", "--quiet"]);
+        expect(writeFile).toHaveBeenCalledTimes(1);
+        expect(logSpy).not.toHaveBeenCalled();
+
+        logSpy.mockRestore();
+    });
+
     it("surfaces persisted report warnings in the human-readable summary", async () => {
         const writeFile = jest.fn();
         const command = new SimCommand(() => Promise.resolve(createFakeGame(manifest)), writeFile);
