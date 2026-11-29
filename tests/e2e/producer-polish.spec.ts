@@ -1,4 +1,7 @@
 import {expect, test} from "@playwright/test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 test("standard 20-line shape opens a paintable payline grid", async ({page}) => {
     await page.goto("/#/home/design");
@@ -89,7 +92,7 @@ test("the starter and the separate 20-line shape are visually distinct", async (
     await expect(starter).toContainText("5×3 · 3 lines · demo math");
     await expect(starter).toContainText("Demo math: about 96.8% RTP");
     await expect(page.locator("[data-pokie-standard-shapes]")).toContainText("20 lines");
-    await expect(page.getByText(/The 20-line option is a separate standard shape/)).toBeVisible();
+    await expect(page.getByText(/the 20-line option is a separate standard shape/i)).toBeVisible();
 });
 
 test("an unsaved Design Game draft is offered at the top after a refresh", async ({page}) => {
@@ -113,4 +116,48 @@ test("ordinary bets are distinguished from optional bet modes", async ({page}) =
     await page.getByRole("tab", {name: /Bets/}).click();
     await expect(page.getByText(/These are the ordinary bet levels/)).toBeVisible();
     await expect(page.getByText(/No separate bet modes are configured/)).toBeVisible();
+});
+
+test("an authored max-win cap is saved and used by exact math", async ({page}) => {
+    test.setTimeout(180_000);
+    const id = `cap-model-${Date.now()}`;
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill(id);
+    await page.getByLabel("Game name").fill("Cap Model");
+    await page.getByLabel("Max win cap").fill("10");
+    await page.getByLabel("Max win cap").press("Tab");
+    await expect(page.getByLabel("Max win cap")).toHaveValue("10");
+    await page.getByRole("button", {name: "Create game design"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+    await page.getByRole("button", {name: "Compute exact outcome table"}).click();
+    await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 180_000});
+    await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("Max win (× bet)");
+    await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("10.0000");
+});
+
+test("unsaved changes are visible in the Design Game action bar", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game name", {exact: true}).fill("Dirty Draft");
+    await expect(page.locator('[data-pokie-unsaved-indicator="true"]')).toContainText("Unsaved changes");
+});
+
+test("adding a managed project folder uses its authored game name", async ({page}) => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-folder-import-"));
+    fs.copyFileSync(
+        path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"),
+        path.join(folder, "blueprint.json"),
+    );
+    try {
+        await page.goto("/#/home/projects");
+        await page.getByLabel("Game location").fill(folder);
+        await page.getByRole("button", {name: "Check game"}).click();
+        await expect(page.getByText(/Found a Game design at/)).toBeVisible({timeout: 30_000});
+        await expect(page.getByLabel("Name", {exact: true})).toHaveValue("Free Games Scope");
+        await page.getByRole("button", {name: "Add to projects"}).click();
+        await expect(page.getByText('Added "Free Games Scope" to Your projects.')).toBeVisible({timeout: 30_000});
+    } finally {
+        fs.rmSync(folder, {recursive: true, force: true});
+    }
 });

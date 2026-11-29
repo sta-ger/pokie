@@ -185,6 +185,7 @@ export class GameBlueprintValidator implements GameBlueprintValidating {
         }
 
         this.validateWinModel(b.winModel, b.paylines !== undefined, issues);
+        this.validateMaxWin(b.maxWin, issues);
         issues.push(...validateAuthoredMechanics(b));
         this.validateMechanics(b.mechanics, scatters, issues);
         this.validateBetModes(b.betModes, b.mechanics, issues);
@@ -236,6 +237,45 @@ export class GameBlueprintValidator implements GameBlueprintValidating {
                 severity: "warning",
                 message: `"paylines" is set, but "winModel.type" is "${w.type}" — ways/cluster wins ignore paylines entirely, so it has no effect.`,
                 suggestion: 'Remove "paylines", or set "winModel.type" to "lines" (or omit "winModel") to use it.',
+            });
+        }
+    }
+
+    private validateMaxWin(maxWin: unknown, issues: ValidationIssue[]): void {
+        if (maxWin === undefined) return;
+        if (typeof maxWin !== "object" || maxWin === null || Array.isArray(maxWin)) {
+            issues.push({
+                code: "blueprint-maxwin-invalid",
+                severity: "error",
+                message: '"maxWin", if present, must be an object with a finite positive "value" and unit "betMultiple".',
+                path: "maxWin",
+            });
+            return;
+        }
+        const value = maxWin as Record<string, unknown>;
+        const keys = Object.keys(value);
+        if (keys.some((key) => !["value", "unit"].includes(key))) {
+            issues.push({
+                code: "blueprint-maxwin-invalid",
+                severity: "error",
+                message: '"maxWin" accepts only "value" and "unit".',
+                path: "maxWin",
+            });
+        }
+        if (typeof value.value !== "number" || !Number.isFinite(value.value) || value.value <= 0) {
+            issues.push({
+                code: "blueprint-maxwin-invalid",
+                severity: "error",
+                message: '"maxWin.value" must be a finite positive multiplier.',
+                path: "maxWin.value",
+            });
+        }
+        if (value.unit !== "betMultiple") {
+            issues.push({
+                code: "blueprint-maxwin-unit",
+                severity: "error",
+                message: '"maxWin.unit" must be "betMultiple" (the cap is expressed in × bet).',
+                path: "maxWin.unit",
             });
         }
     }

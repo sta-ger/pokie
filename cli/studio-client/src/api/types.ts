@@ -221,7 +221,7 @@ export type PokieGamePackageValidationReport = {
 // exactly this, never flattening a paytable or inferring a reel generation mode itself.
 export type GameModelSection<T> = {status: "available"; data: T} | {status: "unavailable"; reason: string};
 
-export type GameModelBasics = {id?: string; name?: string; version?: string; description?: string; author?: string};
+export type GameModelBasics = {id?: string; name?: string; version?: string; description?: string; author?: string; maxWin?: number};
 
 export type GameModelWinModel = {type: "lines" | "ways" | "clusters"; minimumClusterSize?: number};
 

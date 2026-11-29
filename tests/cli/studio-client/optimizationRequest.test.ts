@@ -8,6 +8,7 @@ import {
     freeGamesAwardPath,
     hasFreeGames,
     nearestOptimizationCandidate,
+    OPTIMIZATION_METRICS,
     optimizationDomainSize,
     optimizationScopeLabel,
     optimizationTargetLabel,
@@ -73,6 +74,16 @@ describe("optimization request helpers", () => {
         expect(optimizationTargetLabel(target, "logical-round")).toBe("Total RTP (paid + free games)");
         expect(optimizationTargetLabel(target, "native-outcomes")).toBe("RTP (native outcomes)");
         expect(optimizationScopeLabel("logical-round")).toBe("Whole paid round (incl. free games)");
+    });
+
+    it("exposes volatility and feature-frequency targets with readable units", () => {
+        const volatility = OPTIMIZATION_METRICS.find((option) => option.metric === "volatility");
+        const bonus = OPTIMIZATION_METRICS.find((option) => option.metric === "featureFrequency");
+        expect(volatility?.unit).toBe("standardDeviation");
+        expect(bonus).toMatchObject({unit: "ratio", label: "Bonus trigger frequency", scale: 100});
+        const target = {metric: "featureFrequency" as const, unit: "ratio" as const, value: 0.027, tolerance: {kind: "absolute" as const, value: 0.002}, event: "freeGames"};
+        expect(optimizationTargetLabel(target, "paid-entry")).toBe("Bonus trigger frequency");
+        expect(formatOptimizationMetricValue(target, target.value)).toBe("2.7000%");
     });
 
     it("suggests nearby values and keeps decimal payouts at a finer step", () => {

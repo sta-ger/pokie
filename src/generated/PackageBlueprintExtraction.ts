@@ -55,6 +55,7 @@ const OPTIONAL_DEFAULTS: Record<string, string> = {
     paylines: "generated runtime: horizontal evaluated rows",
     availableBets: "VideoSlotConfig default stakes",
     winModel: "generated runtime: lines",
+    maxWin: "generated runtime: no authored payout cap",
     mechanics: "generated runtime: no features",
     betModes: "generated runtime: no modes",
     screenGeometry: "VideoSlotConfig: visible/evaluated grid equals reels x rows",
@@ -242,6 +243,7 @@ export class PackageBlueprintExtraction implements PackageBlueprintExtracting {
                 "reelSequences",
                 "availableBets",
                 "winModel",
+                "maxWin",
                 "mechanics",
                 "betModes",
             ]);
@@ -268,6 +270,7 @@ export class PackageBlueprintExtraction implements PackageBlueprintExtracting {
             };
             checkKeys(model.info, "info", ["id", "name", "version", "description", "author"]);
             checkKeys(model.winModel, "winModel", ["type", "minimumClusterSize"]);
+            checkKeys(model.maxWin, "maxWin", ["value", "unit"]);
             checkKeys(model.mechanics, "mechanics", ["freeGames", "holdAndWin", "jackpot", "modifiers", "cascade", "respins", "collection", "weightedBonus"]);
             checkKeys(model.mechanics?.cascade, "mechanics.cascade", ["maxCascades"]);
             checkKeys(model.mechanics?.respins, "mechanics.respins", ["trigger", "grant", "retrigger", "maxRespins"]);
@@ -401,11 +404,17 @@ export class PackageBlueprintExtraction implements PackageBlueprintExtracting {
             else if (result.diagnostics.some((issue) => issue.severity === undefined || issue.severity === "error")) result.status = "unsupported";
             else {
                 result.status = "complete";
-                if (result.maxWinPolicy && result.maxWinPolicy.type !== "none") {
+                const declaredCap = result.maxWinPolicy;
+                const representableCap = declaredCap?.type === "declared" &&
+                    model.maxWin !== undefined &&
+                    declaredCap.scope === "logical-round" &&
+                    declaredCap.unit === "bet-multiple" &&
+                    declaredCap.value === model.maxWin.value;
+                if (declaredCap && declaredCap.type !== "none" && !representableCap) {
                     result.conversionDiagnostics = [{
                         path: "maxWinPolicy",
                         code: "max-win-policy-not-representable",
-                        message: "Blueprint conversion cannot preserve a declared or explicitly unknown max-win policy. Keep the original package; no payout cap is implemented by Blueprint.",
+                        message: "Blueprint conversion can preserve a whole-round bet-multiple cap only when model.maxWin carries the same value. Keep the original package for any other declared or explicitly unknown max-win policy.",
                     }];
                 } else {
                     result.blueprint = model as GameBlueprint;

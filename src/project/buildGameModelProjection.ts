@@ -144,7 +144,7 @@ export function buildGameModelProjection(
     // neither the draft nor unrelated inspectable sections are discarded or repaired here.
 
     return {
-        basics: available({...blueprint.info}),
+        basics: available({...blueprint.info, ...(blueprint.maxWin === undefined ? {} : {maxWin: blueprint.maxWin.value})}),
         layout: available({
             reels: blueprint.reels,
             rows: blueprint.rows,

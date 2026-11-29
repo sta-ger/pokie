@@ -282,7 +282,9 @@ export class MathDefinitionSourceReader implements MathDefinitionSourceReading {
             snapshot.authored = authored as unknown as DefinitionJson;
             snapshot.identity.revision = computeGameBlueprintHash(authored);
             if (options?.analysisOnly) {
-                const policy = input.maxWinPolicy ?? {type: "none" as const, scope: "logical-round" as const, authority: "Blueprint runtime has no payout cap"};
+                const policy = input.maxWinPolicy ?? (authored.maxWin === undefined
+                    ? {type: "none" as const, scope: "logical-round" as const, authority: "Blueprint runtime has no payout cap"}
+                    : {type: "declared" as const, value: authored.maxWin.value, unit: "bet-multiple" as const, scope: "logical-round" as const, authority: "GameBlueprint.maxWin"});
                 snapshot.effective = {...authored, maxWinPolicy: policy} as unknown as DefinitionJson;
                 return snapshot;
             }
@@ -321,6 +323,9 @@ export class MathDefinitionSourceReader implements MathDefinitionSourceReading {
                         blueprintSchemaVersion: 1,
                         sourceKind: "generated",
                         model,
+                        ...(model.maxWin === undefined
+                            ? {}
+                            : {maxWinPolicy: {type: "declared", value: model.maxWin.value, unit: "bet-multiple", scope: "logical-round", authority: "GameBlueprint.maxWin"}}),
                     }),
                     createSession: () => {
                         throw new Error("Comparison never constructs a session");

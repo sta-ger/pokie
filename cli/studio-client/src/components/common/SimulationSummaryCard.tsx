@@ -7,6 +7,7 @@ import {AdvancedDisclosure} from "./AdvancedDisclosure";
 import {SimulationAssessment} from "./SimulationAssessment";
 import {VolatilityBandBadge} from "./VolatilityBandsControl";
 import {simulationScopeSuffix, type SingleSimulationReportView, type SimulationReportView} from "../../domain/interpret/Simulation";
+import {formatOneIn} from "../../domain/formatOneIn";
 
 // Shared by the Run step's live elapsed-time readout and this card's duration readout -- one
 // formatting implementation for both, same reasoning SimulationReportDisplay's own
@@ -31,12 +32,22 @@ export function SimulationFeatureSummary({view}: {view: SingleSimulationReportVi
     const trigger = freeGames?.entryPerPaidRound.value;
     const averageWin = freeGames?.averageWin.value;
     const averageDuration = freeGames?.averageDuration.value;
+    const averageBet = view.averageBet ?? (view.rounds > 0 ? view.totalBet / view.rounds : undefined);
+    const averageWinBet = averageWin !== undefined && averageBet !== undefined && averageBet > 0
+        ? averageWin / averageBet
+        : undefined;
+    let averageWinText = "";
+    if (averageWinBet !== undefined) {
+        averageWinText = ` · ${averageWinBet.toFixed(2)}× bet`;
+    } else if (averageWin !== undefined) {
+        averageWinText = ` · ${averageWin.toFixed(2)} payout units`;
+    }
     return (
         <SimpleGrid cols={{base: 1, sm: 3}} spacing="sm" mt="sm" data-pokie-simulation-feature-summary="true">
             {trigger !== undefined && (
-                <div>
+                <div data-pokie-simulation-feature-trigger="true">
                     <Text size="xs" c="dimmed">Free-games trigger</Text>
-                    <Text fw={700}>{(trigger * 100).toFixed(4)}% of paid rounds</Text>
+                    <Text fw={700}>{(trigger * 100).toFixed(4)}% of paid rounds · 1 in {formatOneIn(trigger)}</Text>
                 </div>
             )}
             {freeGamesRow !== undefined && (
@@ -46,11 +57,11 @@ export function SimulationFeatureSummary({view}: {view: SingleSimulationReportVi
                 </div>
             )}
             {(averageWin !== undefined || averageDuration !== undefined) && (
-                <div>
-                    <Text size="xs" c="dimmed">Average feature</Text>
+                <div data-pokie-simulation-feature-average="true">
+                    <Text size="xs" c="dimmed">Average bonus</Text>
                     <Text fw={700}>
                         {averageDuration === undefined ? "" : `${averageDuration.toFixed(2)} spins`}
-                        {averageWin === undefined ? "" : ` · ${averageWin.toFixed(2)} win`}
+                        {averageWinText}
                     </Text>
                 </div>
             )}

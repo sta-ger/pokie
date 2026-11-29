@@ -993,20 +993,24 @@ export function SimulationTab({
                                     <Text size="sm" c="dimmed">Comparison reports retain the design used for each original run. A design version identifies the saved authored source, not merely the game id/version.</Text>
                                     {comparableEntries.length === 0 && <EmptyState message="No other completed runs yet to compare against." />}
                                     {comparableEntries.length > 0 && (
-                                        <List listStyleType="none" spacing={4} mb="sm">
-                                            {comparableEntries.map((entry) => (
-                                                <List.Item key={entry.id}>
-                                                    <Anchor
-                                                        component="button"
-                                                        type="button"
-                                                        onClick={() => onCompare(entry)}
-                                                        style={{overflowWrap: "anywhere", whiteSpace: "normal", textAlign: "left"}}
-                                                    >
-                                                        {describeReportListEntry(entry)}
-                                                    </Anchor>
-                                                </List.Item>
-                                            ))}
-                                        </List>
+                                        <>
+                                            <Text size="sm" fw={600} mt="sm">Select a completed run to compare:</Text>
+                                            <List listStyleType="none" spacing={4} mb="sm">
+                                                {comparableEntries.map((entry) => (
+                                                    <List.Item key={entry.id}>
+                                                        <Anchor
+                                                            component="button"
+                                                            type="button"
+                                                            underline="always"
+                                                            onClick={() => onCompare(entry)}
+                                                            style={{overflowWrap: "anywhere", whiteSpace: "normal", textAlign: "left"}}
+                                                        >
+                                                            {describeReportListEntry(entry)}
+                                                        </Anchor>
+                                                    </List.Item>
+                                                ))}
+                                            </List>
+                                        </>
                                     )}
                                     {compareDetail.status === "loading" && <LoadingState label="Loading comparison…" />}
                                     {compareDetail.status === "error" && (

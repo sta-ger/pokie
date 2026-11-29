@@ -60,7 +60,9 @@ test("the starting-point launcher stays compact after the starter is loaded", as
     await expect(launcher).toBeVisible();
     const box = await launcher.boundingBox();
     expect(box).not.toBeNull();
-    expect(box!.height).toBeLessThan(300);
+    // The launcher also carries the starter's demo-math note and the standard-shape caveat; 340 keeps
+    // both visible while still holding the whole starting decision to roughly a third of the viewport.
+    expect(box!.height).toBeLessThan(340);
     await expect(page.getByRole("button", {name: "Use the starter"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Open PAR import"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Open Projects"})).toBeVisible();
@@ -1564,6 +1566,10 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
         timeout: 30_000,
     });
     await expect(page.getByText(/reports exact total RTP/).first()).toBeVisible();
+    await page.getByRole("combobox", {name: "Metric"}).click();
+    await page.getByRole("option", {name: "Bonus trigger frequency"}).click();
+    await expect(page.getByRole("combobox", {name: "Feature event"})).toHaveValue("Free games triggered");
+    await expect(page.getByText(/Targeting Bonus trigger frequency/)).toBeVisible();
 
     await page.getByRole("button", {name: "Simulation", exact: true}).click();
     const change = page.getByRole("button", {name: "Change settings", exact: true});
@@ -1575,11 +1581,18 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
     await rounds.fill("1000");
     await page.getByRole("button", {name: "Run Simulation", exact: true}).click();
     await expect(page.getByText(/Simulation completed/).first()).toBeVisible({timeout: 120_000});
-    await expect(page.locator('[data-pokie-simulation-feature-summary="true"]').first()).toContainText("Free-games trigger");
+    const featureSummary = page.locator('[data-pokie-simulation-feature-summary="true"]').first();
+    await expect(featureSummary).toContainText("Free-games trigger");
+    await expect(featureSummary.locator('[data-pokie-simulation-feature-trigger="true"]')).toContainText("1 in");
+    await expect(featureSummary.locator('[data-pokie-simulation-feature-average="true"]')).toContainText("× bet");
     await expect(page.getByText("Exact math reference (paid + free games)").first()).toBeVisible({timeout: 60_000});
     await expect(page.getByText(/Exact total RTP/).first()).toBeVisible();
     await expect(page.getByText(/additive retriggers/).first()).toBeVisible();
     await expect(page.getByText(/paid rounds completed from .* spins \(paid \+ free\)/i).first()).toBeVisible({timeout: 60_000});
+    await page.getByRole("button", {name: "Overview", exact: true}).click();
+    const overviewSummary = page.locator('[data-pokie-producer-summary="whole-round"]');
+    await expect(overviewSummary.locator('[data-pokie-producer-sample-bonus="true"]')).toContainText("Average bonus win", {timeout: 60_000});
+    await expect(overviewSummary.locator('[data-pokie-producer-sample-bonus="true"]')).toContainText("× bet");
     fs.rmSync(path.dirname(projectPath), {recursive: true, force: true});
 });
 
@@ -1595,6 +1608,8 @@ test("a hard free-games cap makes termination and total RTP explicit", async ({p
     await page.getByRole("dialog").getByRole("button", {name: "Add scatter and free games"}).click();
     const cap = page.getByLabel("Maximum free games per feature");
     await expect(cap).toBeVisible({timeout: 30_000});
+    await expect(page.locator('[data-pokie-unreachable-awards="true"]')).toContainText("4- and 5-scatter awards");
+    await expect(page.getByText("Unreachable", {exact: true})).toHaveCount(2);
     await cap.fill("100");
     await cap.press("Tab");
     await expect(page.getByText("Capped at 100 free games per feature", {exact: true})).toBeVisible();

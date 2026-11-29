@@ -77,6 +77,24 @@ describe("GamePackageGenerator", () => {
         return loadGeneratedEntrypoints(fractionalBetBlueprint(bets, mixed));
     }
 
+    it("applies the authored max-win cap in generated and compiled typed entrypoints", async () => {
+        const blueprint = buildBlueprint({
+            rows: 1,
+            reelStrips: [["A"], ["A"], ["A"]],
+            paylines: [[0, 0, 0]],
+            paytable: {A: {3: 100}},
+            availableBets: [1],
+            maxWin: {value: 10, unit: "betMultiple"},
+        });
+        for (const game of await loadGeneratedEntrypoints(blueprint)) {
+            const session = game.createSession({seed: "max-win"});
+            session.setCreditsAmount(1000);
+            session.play();
+            expect(session.getWinAmount()).toBe(10);
+            expect(session.getCreditsAmount()).toBe(1009);
+        }
+    });
+
     it("preserves weighted variants and seeded math in generated and compiled typed entrypoints", async () => {
         const games = await loadGeneratedEntrypoints(weightedBlueprint);
         const sessions = games.map(game => game.createSession({seed: "weighted-formats"}) as import("@fromstan/pokie").VideoSlotSession);

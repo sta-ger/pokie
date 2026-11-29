@@ -10,7 +10,7 @@ export function describeFeatureAnalytics(a?: FeatureAnalytics): string[] {
         `Feature analytics: accepted-spin sampling; zero denominator yields 0. Model: ${a.envelope.modelId ?? "unavailable"}; schema ${a.envelope.schemaVersion}.`,
         `Paid entries: ${a.paidEntries}; all entries: ${a.logicalEntries}; completed paid rounds: ${a.logicalCompletions}; accepted spins: ${a.subrounds}; mathematical cascade steps: ${a.cascadeSteps}; carried-in spins: ${a.carriedSubrounds}.`,
         `Dead spins (zero-win spins): ${ratio(a.deadSpinRate)}.`,
-        `Largest single-spin win observed (currency amount; not the whole-paid-round or theoretical maximum): ${a.maxWin}; occurrence / accepted spins: ${ratio(a.maxWinRate)}; maximum single-spin payout share: ${ratio(a.maxWinContribution)}.`,
+        `Largest single-spin win observed (payout units; not the whole-paid-round or theoretical maximum): ${a.maxWin}; occurrence / accepted spins: ${ratio(a.maxWinRate)}; maximum single-spin payout share: ${ratio(a.maxWinContribution)}.`,
         `Top 10 positive single-spin wins (descending; ties occupy slots): [${a.topWins.join(", ")}]; single-spin payout share: ${ratio(a.topWinContribution)}.`,
     ];
     if (!a.envelope.lifecycle) lines.push("Feature status unavailable: entry/exit evidence absent; event presence is not duration.");
@@ -34,7 +34,7 @@ export function describeFeatureAnalytics(a?: FeatureAnalytics): string[] {
                 r.averageDuration,
             )}; bonus win / completions: ${ratio(r.averageWin)}; duration distribution [0,(0,10),[10,100),100+]: [${
                 f.durationHistogram
-            }]; win distribution (currency amounts; bins [0,(0,10),[10,100),100+]; completed features only): [${f.winHistogram}].`,
+            }]; win distribution (payout units; bins [0,(0,10),[10,100),100+]; completed features only): [${f.winHistogram}].`,
         );
     }
     lines.push("Feature wins can overlap; do not sum them as additive payouts. Base/feature/jackpot/unavailable partitions are additive; bet modes are a separate dimension.");

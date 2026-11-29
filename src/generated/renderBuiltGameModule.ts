@@ -86,6 +86,7 @@ function renderBuiltGameModuleImpl(blueprint: GameBlueprint, pokieVersion: strin
     }
     if (holdAndWin) requireNames.push("VideoSlotWithHoldAndWinSession", "SymbolSetHoldAndWinCollector", "MinimumCountHoldAndWinTrigger", "SumWithMultiplierHoldAndWinPayoutAggregator");
     if (jackpot) requireNames.push("VideoSlotWithJackpotSession", "FixedJackpotPool", "AccumulatingJackpotPool", "PercentageOfBetJackpotContributor", "SymbolCountJackpotTrigger", "SingleTierJackpotAwarding");
+    if (blueprint.maxWin !== undefined) requireNames.push("VideoSlotWithMaxWinSession");
     if (hasBounded) {
         requireNames.push("FeatureChainSession");
         if (!requireNames.includes("VideoSlotWinCalculator")) requireNames.push("VideoSlotWinCalculator");
@@ -124,6 +125,9 @@ function renderBuiltGameModuleImpl(blueprint: GameBlueprint, pokieVersion: strin
     const wrapJackpot = (expression: string): string => jackpot
         ? `new VideoSlotWithJackpotSession(${expression}, [new ${jackpot.pool.type === "fixed" ? "FixedJackpotPool" : "AccumulatingJackpotPool"}(${JSON.stringify(jackpot.pool.id)}, ${jackpot.pool.type === "fixed" ? jackpot.pool.amount : jackpot.pool.seedValue})], new PercentageOfBetJackpotContributor(${jackpot.contribution.percentage}), new SymbolCountJackpotTrigger(${JSON.stringify(jackpot.trigger.symbolId)}, ${jackpot.trigger.minimumCount}), new SingleTierJackpotAwarding())`
         : expression;
+    const wrapMaxWin = (expression: string): string => blueprint.maxWin === undefined
+        ? expression
+        : `new VideoSlotWithMaxWinSession(${expression}, ${blueprint.maxWin.value})`;
     // "config" and "combinationsGenerator" locals are always introduced (not just when a winCalculator
     // needs to reference "config"): createSession(context) must thread a caller-supplied context.seed
     // into the same SymbolsCombinationsGenerator/SeededRandomNumberGenerator pairing
@@ -157,11 +161,11 @@ ${betModeWiring.buyFeatureModes
             forcesFeatureEntry: mode.runtimeType === "buyFeature",
             targetRtp: mode.targetRtp,
         }));
-${forcedFeatureEntryHandlerDeclaration}        return ${wrapJackpot(`new VideoSlotWithBetModesSession(session, new BetModesConfig(betModes, ${JSON.stringify(betModeWiring.defaultModeId)})${
+${forcedFeatureEntryHandlerDeclaration}        return ${wrapMaxWin(wrapJackpot(`new VideoSlotWithBetModesSession(session, new BetModesConfig(betModes, ${JSON.stringify(betModeWiring.defaultModeId)})${
     betModeWiring.buyFeatureModes.length > 0 ? ", forcedFeatureEntryHandler" : ""
-})`)};
+})`))};
 `
-        : `        return ${wrapJackpot(sessionConstructionExpression)};
+        : `        return ${wrapMaxWin(wrapJackpot(sessionConstructionExpression))};
 `;
     const createSessionBody = `${configDeclaration}${betModesWrapCode}`;
 
@@ -216,15 +220,15 @@ ${winCalculatorDeclaration}        const session = ${sessionConstructionExpressi
             forcesFeatureEntry: mode.runtimeType === "buyFeature",
             targetRtp: mode.targetRtp,
         }));
-${forcedFeatureEntryHandlerDeclaration}        return ${wrapJackpot(`new VideoSlotWithBetModesSession(session, new BetModesConfig(betModes, ${JSON.stringify(betModeWiring.defaultModeId)})${
+${forcedFeatureEntryHandlerDeclaration}        return ${wrapMaxWin(wrapJackpot(`new VideoSlotWithBetModesSession(session, new BetModesConfig(betModes, ${JSON.stringify(betModeWiring.defaultModeId)})${
     betModeWiring.buyFeatureModes.length > 0 ? ", forcedFeatureEntryHandler" : ""
-})`)};
+})`))};
     },`;
     } else {
         exactEnumerationSessionExport = `
     createExactEnumerationSession(${combinationsGeneratorParam}) {
         const config = createConfig();
-${winCalculatorDeclaration}        return ${wrapJackpot(sessionConstructionExpression)};
+${winCalculatorDeclaration}        return ${wrapMaxWin(wrapJackpot(sessionConstructionExpression))};
     },`;
     }
 
@@ -355,7 +359,13 @@ module.exports = {
         return blueprint.info;
     },
     getModelDescriptor() {
-        return {descriptorVersion: 1, blueprintSchemaVersion: 1, sourceKind: "generated", model: blueprint};
+        return {
+            descriptorVersion: 1,
+            blueprintSchemaVersion: 1,
+            sourceKind: "generated",
+            model: blueprint,
+            ${blueprint.maxWin === undefined ? "" : `maxWinPolicy: {type: "declared", value: ${blueprint.maxWin.value}, unit: "bet-multiple", scope: "logical-round", authority: "GameBlueprint.maxWin"},`}
+        };
     },
     getSessionStateSchema() {
         return ${stateSchemaExpression};

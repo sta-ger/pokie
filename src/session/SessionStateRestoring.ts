@@ -11,7 +11,8 @@ export type SessionStateSchema =
     | {readonly kind: "free-games"; readonly base: SessionStateSchema}
     | {readonly kind: "bet-modes"; readonly stakeModifying?: true; readonly base: SessionStateSchema}
     | {readonly kind: "hold-and-win"; readonly bets?: readonly number[]; readonly reels: number; readonly rows: number; readonly initialRespins: number; readonly symbolEffects: Readonly<Record<string, unknown>>; readonly base: SessionStateSchema}
-    | {readonly kind: "jackpot"; readonly pools: readonly {id: string; type: "fixed" | "accumulating"; amount?: number; seedValue?: number}[]; readonly base: SessionStateSchema};
+    | {readonly kind: "jackpot"; readonly pools: readonly {id: string; type: "fixed" | "accumulating"; amount?: number; seedValue?: number}[]; readonly base: SessionStateSchema}
+    | {readonly kind: "max-win"; readonly maxWinMultiple: number; readonly base: SessionStateSchema};
 
 /** Explicit promise that the codec covers every collaborator influencing future rounds,
  * including resolved configuration, paytables, feature grants and nested calculator dependencies.

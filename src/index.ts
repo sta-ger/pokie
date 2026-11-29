@@ -655,6 +655,7 @@ export * from "./session/videoslot/linespatterns/LeftToRightLinesPatterns.js";
 export * from "./session/videoslot/linespatterns/LinesPatternsDescribing.js";
 export * from "./session/videoslot/linespatterns/RightToLeftLinesPatterns.js";
 export * from "./session/videoslot/linespatterns/ScatteredLinesPatterns.js";
+export * from "./session/videoslot/maxwin/VideoSlotWithMaxWinSession.js";
 export * from "./session/videoslot/modifiers/ScreenModifierEngine.js";
 export * from "./session/videoslot/modifiers/ScreenModifierHandling.js";
 export * from "./session/videoslot/modifiers/ScreenModifiers.js";
