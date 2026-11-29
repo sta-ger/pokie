@@ -82,10 +82,41 @@ describe("optimization candidate suggestion", () => {
             scope: "logical-round",
             model: modelWithA3(),
             exactMath: exactMath({paidRtp: 0.8, totalRtp: 0.9}),
+            rounding: 1,
         });
         expect(suggestion?.source).toBe("exact-contribution");
-        // 8 × (1 + (0.95 − 0.90) / (0.10 × 0.90/0.80)) ≈ 11.56 → integer ladder around 12.
+        // 8 × (1 + (0.95 − 0.90) / (0.10 × 0.90/0.80)) ≈ 11.56 → whole-number ladder around 12.
         expect(suggestion?.values).toContain(12);
+    });
+
+    it("keeps a fractional exact estimate in the suggested ladder", () => {
+        const suggestion = suggestTunableCandidates({
+            path: "/paytable/A/3",
+            target: {metric: "rtp", unit: "ratio", value: 0.91, tolerance: {kind: "absolute", value: 0.001}},
+            scope: "paid-entry",
+            model: modelWithA3(),
+            exactMath: exactMath({paidRtp: 0.9, contribution: 0.1}),
+        });
+        expect(suggestion?.source).toBe("exact-contribution");
+        expect(suggestion?.estimate).toBe(8.8);
+        expect(suggestion?.values).toContain(8.8);
+    });
+
+    it("rounds suggestions to the producer-selected paytable precision", () => {
+        const suggest = (rounding: 1 | 0.5 | 0.1 | 0.01) => suggestTunableCandidates({
+            path: "/paytable/A/3",
+            target: {metric: "rtp", unit: "ratio", value: 0.902375, tolerance: {kind: "absolute", value: 0.001}},
+            scope: "paid-entry",
+            model: modelWithA3(),
+            exactMath: exactMath({paidRtp: 0.9, contribution: 0.1}),
+            rounding,
+        });
+        // 8 × (1 + 0.002375 / 0.1) = 8.19.
+        expect(suggest(1)?.estimate).toBe(8);
+        expect(suggest(0.5)?.estimate).toBe(8);
+        expect(suggest(0.1)?.estimate).toBe(8.2);
+        expect(suggest(0.01)?.estimate).toBe(8.19);
+        expect(suggest(0.01)?.values).toContain(8.19);
     });
 
     it("offers a broad range when exact math is missing", () => {

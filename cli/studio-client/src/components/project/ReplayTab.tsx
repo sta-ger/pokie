@@ -369,6 +369,11 @@ export function ReplayTab({
     // records, but showing every step by default turned a session list into a wall of near-identical
     // rows. Default to one row per paid round; the explicit checkbox reveals every recorded step.
     const [showFreeGameSteps, setShowFreeGameSteps] = useState(false);
+    // Play's "Find any win"/"Find symbol win"/"Find free games" scenarios record every attempt, so a
+    // single search can add dozens of losing spins to this list. Hide those failed search attempts by
+    // default; the winning match and every multi-spin feature round remain visible. The checkbox keeps
+    // the complete audit trail one click away.
+    const [hideFailedScenarioSearches, setHideFailedScenarioSearches] = useState(true);
     const spinListRef = useRef<HTMLDivElement>(null);
     const spinInspectorRef = useRef<HTMLDivElement>(null);
     // Resets the filter back to "all" the moment its selected session no longer appears in the list at
@@ -398,8 +403,23 @@ export function ReplayTab({
     const spinSessionIds = Array.from(new Set(loadedSpins.map((entry) => entry.sessionId)))
         .sort((left, right) => (sessionFirstRecordedAt.get(left) ?? 0) - (sessionFirstRecordedAt.get(right) ?? 0));
     const describeSpinSession = (sessionId: string): string => `Session ${spinSessionIds.indexOf(sessionId) + 1}`;
+    const roundEntryCounts = new Map<string, number>();
+    for (const entry of loadedSpins) {
+        const roundId = entry.logicalRound?.roundId;
+        if (roundId !== undefined) roundEntryCounts.set(roundId, (roundEntryCounts.get(roundId) ?? 0) + 1);
+    }
+    const isFailedScenarioSearch = (entry: StudioRuntimeSessionView): boolean => {
+        const operation = entry.studioOperation;
+        if (operation !== "find-any-win" && operation !== "find-symbol-win" && operation !== "find-free-games") return false;
+        if ((entry.win ?? 0) > 0) return false;
+        const roundId = entry.logicalRound?.roundId;
+        // A paid trigger with win 0 belongs to the real feature round; keep it when the group has
+        // additional free-game/cascade screens. Only a standalone losing search attempt is noise.
+        return roundId === undefined || (roundEntryCounts.get(roundId) ?? 0) <= 1;
+    };
     const filteredSpins = (spinSessionFilter === "all" ? loadedSpins : loadedSpins.filter((entry) => entry.sessionId === spinSessionFilter))
-        .filter((entry) => !winsOnly || (entry.win ?? 0) > 0);
+        .filter((entry) => !winsOnly || (entry.win ?? 0) > 0)
+        .filter((entry) => !hideFailedScenarioSearches || !isFailedScenarioSearch(entry));
     // The inspector lives farther down the page than the list. Selecting a row must take the reader to
     // the round they just chose instead of leaving them staring at an unchanged list.
     useEffect(() => {
@@ -827,10 +847,14 @@ export function ReplayTab({
                                 aria-label="Filter by session"
                             />
                             {(() => {
+                                let emptyMessage = "No spins recorded for the selected session.";
+                                if (winsOnly) {
+                                    emptyMessage = "No winning spins match these filters. Clear “Only winning spins” to see every recorded spin.";
+                                } else if (hideFailedScenarioSearches) {
+                                    emptyMessage = "Only failed scenario-search attempts are recorded for this session. Clear “Hide failed scenario-search spins” to inspect them.";
+                                }
                                 return filteredSpins.length === 0 ? (
-                                    <EmptyState message={winsOnly
-                                        ? "No winning spins match these filters. Clear “Only winning spins” to see every recorded spin."
-                                        : "No spins recorded for the selected session."} />
+                                    <EmptyState message={emptyMessage} />
                                 ) : (
                                     <>
                                         <Text size="xs" c="dimmed" mb="xs">
@@ -849,6 +873,13 @@ export function ReplayTab({
                                                 label="Show free-game steps"
                                                 checked={showFreeGameSteps}
                                                 onChange={(event) => setShowFreeGameSteps(event.currentTarget.checked)}
+                                            />
+                                            <Checkbox
+                                                size="xs"
+                                                label="Hide failed scenario-search spins"
+                                                checked={hideFailedScenarioSearches}
+                                                onChange={(event) => setHideFailedScenarioSearches(event.currentTarget.checked)}
+                                                data-pokie-hide-scenario-searches="true"
                                             />
                                         </Group>
                                         {(() => {
@@ -924,7 +955,7 @@ export function ReplayTab({
                                                                             title="Inspect the paid trigger screen and this paid round's total stake and payout."
                                                                             onClick={() => inspectSpin(paidEntry)}
                                                                         >
-                                                                            Inspect paid round
+                                                                            Inspect paid trigger
                                                                         </Button>
                                                                     )}
                                                                     {groupLastEntry.logicalRound?.status === "completed" && (groupLastEntry.logicalRound?.cursor ?? 0) > 1 && groupLastEntry.debug?.recording !== undefined && (
@@ -935,7 +966,7 @@ export function ReplayTab({
                                                                                 title="Replay the complete recorded paid round. The loaded screen may be a free-game step with stake 0."
                                                                                 onClick={() => openRecordedRound(groupLastEntry, paidEntry)}
                                                                             >
-                                                                                Replay recorded round
+                                                                                Replay whole round
                                                                             </Button>
                                                                             <Button
                                                                                 size="xs"
@@ -954,7 +985,10 @@ export function ReplayTab({
                                                                     </Text>
                                                                 )}
                                                                 <Text size="xs" c="dimmed" mt={4}>
-                                                                    This paid round contains extra screens with stake 0, such as free-game steps or cascades. Use Inspect paid round for the round total, or Replay recorded round to reproduce it.
+                                                                    This paid round contains extra screens with stake 0, such as free-game steps or cascades.
+                                                                    Inspect paid trigger shows the trigger screen and the round total; Replay whole round
+                                                                    loads the completed record (press Reproduce to run all spins); Load &amp; reproduce
+                                                                    runs it immediately.
                                                                 </Text>
                                                             </div>
                                                         )}
@@ -1173,7 +1207,7 @@ export function ReplayTab({
                                         disabled={!selectedSpinMatchesCurrentGame}
                                         onClick={() => openRecordedRound(selectedSpin)}
                                     >
-                                        {selectedSpin.logicalRound?.status === "completed" ? "Replay recorded round" : "Replay paid trigger"}
+                                        {selectedSpin.logicalRound?.status === "completed" ? "Replay whole round" : "Replay paid trigger"}
                                     </Button>
                                     <Button
                                         variant="subtle"
@@ -1209,8 +1243,8 @@ export function ReplayTab({
                             {selectedSpin.debug?.recording && recordedSpinStake(selectedSpin) === 0 && (
                                 <Text size="sm" c="dimmed">
                                     {selectedSpin.logicalRound?.status === "completed"
-                                        ? "This is a free-game step with stake 0. Use “Inspect paid round” for the trigger and the round total, or “Replay recorded round” above to reproduce the whole paid round."
-                                        : "This is a free-game step. Use “Inspect paid round” for the trigger; the completed round becomes available after the feature ends."}
+                                        ? "This is a free-game step with stake 0. Use “Inspect paid trigger” for the trigger and the round total, or “Replay whole round” above to reproduce the whole paid round."
+                                        : "This is a free-game step. Use “Inspect paid trigger” for the trigger; the completed round becomes available after the feature ends."}
                                 </Text>
                             )}
                             {/* The Loaded replay card's Reproducible row above already says there's nothing to reproduce;
@@ -1446,7 +1480,7 @@ export function ReplayTab({
                                                 <Alert color="blue" variant="light" title="This recording is a free-game step" mb="sm">
                                                     <Text size="sm">
                                                         The recorded stake is 0 because this screen is a free spin, not the paid trigger.
-                                                        Use Played rounds → Inspect paid round to see the paid round&apos;s total stake and payout.
+                                                        Use Played rounds → Inspect paid trigger to see the paid round&apos;s total stake and payout.
                                                     </Text>
                                                 </Alert>
                                             )}

@@ -11,6 +11,13 @@ export type ExactMathSummary = {
     readonly rtp: number;
     readonly paidRtp: number;
     readonly freeRtp?: number;
+    /** Present when the exact table derives additive free-games RTP. */
+    readonly freeGames?: {
+        readonly triggerProbability: number;
+        readonly expectedAward: number;
+        readonly expectedFreeSpins: number;
+        readonly maxFreeGames?: number;
+    };
     readonly hitFrequency: number;
     readonly volatility: number;
     readonly maxWin: number;

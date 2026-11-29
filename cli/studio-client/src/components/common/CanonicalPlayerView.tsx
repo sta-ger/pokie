@@ -71,9 +71,15 @@ export function CanonicalPlayerView({
     const displayedWin = logicalRound?.currentStep?.totalWin ?? totalWin;
     // A saved cascade delivery can show a zero-win step after its subround was already settled.
     // Normalize that step's win to the entry bet, never to the caller's aggregate artifact ratio.
-    const displayedMultiplier = logicalRound?.currentStep
+    const rawMultiplier = logicalRound?.currentStep
         ? logicalRound.currentStep.totalWin / logicalRound.entry.bet
         : payoutMultiplier;
+    // A free spin has stake 0, so "win / stake" is not a meaningful multiplier. A positive win next
+    // to a literal "0.00×" reads as a contradiction; hide the row rather than inventing a ratio.
+    const displayedMultiplier = rawMultiplier !== undefined && Number.isFinite(rawMultiplier) &&
+        !(displayedWin !== undefined && displayedWin > 0 && rawMultiplier === 0)
+        ? rawMultiplier
+        : undefined;
     // A feature round shows one screen at a time. Calling the step's own win "Win" next to a
     // paid-round total above it reads as a contradiction when the last free spin paid nothing.
     const stepScoped = (logicalRound?.subrounds.length ?? 0) > 1;

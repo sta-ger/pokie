@@ -8,6 +8,7 @@ import {AdvancedDisclosure} from "./AdvancedDisclosure";
 import {PageSection} from "./PageSection";
 import {SimulationAnalyticsDisplay} from "./SimulationAnalyticsDisplay";
 import {SimulationAssessment} from "./SimulationAssessment";
+import {SimulationFeatureSummary} from "./SimulationSummaryCard";
 import {PayoutHistogramChart} from "./PayoutHistogramChart";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
 
@@ -71,6 +72,7 @@ export function SimulationReportDisplay({view}: {view: SimulationReportView}) {
             {scopeSuffix !== "" && <Text size="xs" c="dimmed">These metrics describe the whole paid round, including free games and other observed features. Exact math reports paid-spin figures separately.</Text>}
             {view.sampling && <Text size="xs" c="dimmed">The spin count includes every played spin, including free spins. RTP confidence intervals use completed paid rounds as their sample count.</Text>}
 
+            <SimulationFeatureSummary view={view} />
             <PayoutHistogramChart histogram={view.payoutHistogram} />
 
             <SimulationAssessment view={view} />

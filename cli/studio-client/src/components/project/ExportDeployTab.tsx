@@ -84,8 +84,8 @@ function ParConversionDiagnostics({report}: {report: StudioFormatConversionPlan[
 
 const GROUP_LABELS: Record<ExportDeployTargetKind, {legend: string; blurb: string}> = {
     outcomeLibrary: {
-        legend: "Outcome tables",
-        blurb: "Create or refresh the paid-spin exact table used by exact math and exports.",
+        legend: "Outcome table",
+        blurb: "The paid-spin exact table used by exact math and exports. It is generated automatically on Overview; open this only to refresh or inspect the technical table.",
     },
     buildArtifact: {
         legend: "Build output",
@@ -496,8 +496,11 @@ function TargetCard({
     if (!card.supported) summaryStatus = "Unavailable";
     else if (operationPending) summaryStatus = "Running";
     useEffect(() => {
-        if (hasOperation) setOpened(true);
-    }, [hasOperation]);
+        // A completed outcome table is a technical artifact, not a form the producer needs open on
+        // every visit. Keep active work visible, but let a Completed table collapse to its header
+        // badge; "Configure" still opens every option.
+        if (operationPending || (hasOperation && card.kind !== "outcomeLibrary")) setOpened(true);
+    }, [card.kind, hasOperation, operationPending]);
     useEffect(() => {
         if (recoveryRequest !== undefined) setOpened(true);
     }, [recoveryRequest]);
@@ -539,6 +542,8 @@ function TargetCard({
         artifactBuildLabel = "Building…";
     } else if (card.artifactTarget === "blueprint" && artifactPreview.status === "ok" && artifactPreview.result.plan?.packageExtraction) {
         artifactBuildLabel = "Save game design";
+    } else if (card.artifactTarget === "parWorkbook") {
+        artifactBuildLabel = "Build PAR sheet";
     } else {
         artifactBuildLabel = "Build";
     }
@@ -557,6 +562,7 @@ function TargetCard({
             className="studio-output-choice"
             data-pokie-lifecycle-card={card.kind === "outcomeLibrary" ? OUTCOME_LIBRARY_TRANSACTION.cardId : undefined}
             data-pokie-lifecycle-form={lifecycleForm}
+            data-pokie-outcome-table-card={card.kind === "outcomeLibrary" ? "true" : undefined}
         >
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
                 <Group gap="xs" wrap="wrap">

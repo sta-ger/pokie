@@ -1,12 +1,12 @@
 import {describeSimulationDiagnostics} from "../../../../../src/reporting/describeSimulationDiagnostics";
 import {describeRtpSanityWarning} from "../../../../../src/reporting/describeRtpSanityWarning";
-import {Alert, Badge, Group, Table, Text} from "@mantine/core";
+import {Alert, Badge, Group, SimpleGrid, Table, Text} from "@mantine/core";
 import {EmptyState} from "./EmptyState";
 import {ErrorState} from "./ErrorState";
 import {AdvancedDisclosure} from "./AdvancedDisclosure";
 import {SimulationAssessment} from "./SimulationAssessment";
 import {VolatilityBandBadge} from "./VolatilityBandsControl";
-import {simulationScopeSuffix, type SimulationReportView} from "../../domain/interpret/Simulation";
+import {simulationScopeSuffix, type SingleSimulationReportView, type SimulationReportView} from "../../domain/interpret/Simulation";
 
 // Shared by the Run step's live elapsed-time readout and this card's duration readout -- one
 // formatting implementation for both, same reasoning SimulationReportDisplay's own
@@ -19,6 +19,43 @@ export function formatElapsedMs(ms: number): string {
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
     return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+}
+
+// The producer question a whole-round report must answer before the reader opens "analytical tables":
+// how often the bonus runs, how much RTP it contributes, and how long/valuable it is. Both the
+// compact review and the full report render this same summary.
+export function SimulationFeatureSummary({view}: {view: SingleSimulationReportView}) {
+    const freeGamesRow = view.breakdown?.find((row) => row.category === "freeGames");
+    const freeGames = view.analytics?.lifecycle.freeGames;
+    if (freeGamesRow === undefined && freeGames === undefined) return null;
+    const trigger = freeGames?.entryPerPaidRound.value;
+    const averageWin = freeGames?.averageWin.value;
+    const averageDuration = freeGames?.averageDuration.value;
+    return (
+        <SimpleGrid cols={{base: 1, sm: 3}} spacing="sm" mt="sm" data-pokie-simulation-feature-summary="true">
+            {trigger !== undefined && (
+                <div>
+                    <Text size="xs" c="dimmed">Free-games trigger</Text>
+                    <Text fw={700}>{(trigger * 100).toFixed(4)}% of paid rounds</Text>
+                </div>
+            )}
+            {freeGamesRow !== undefined && (
+                <div>
+                    <Text size="xs" c="dimmed">Free-games RTP contribution</Text>
+                    <Text fw={700}>{(freeGamesRow.contribution * 100).toFixed(4)}%</Text>
+                </div>
+            )}
+            {(averageWin !== undefined || averageDuration !== undefined) && (
+                <div>
+                    <Text size="xs" c="dimmed">Average feature</Text>
+                    <Text fw={700}>
+                        {averageDuration === undefined ? "" : `${averageDuration.toFixed(2)} spins`}
+                        {averageWin === undefined ? "" : ` · ${averageWin.toFixed(2)} win`}
+                    </Text>
+                </div>
+            )}
+        </SimpleGrid>
+    );
 }
 
 // A discriminated union rather than a raw SimulationProgressView -- the Review step shows this for
@@ -62,6 +99,11 @@ export function SimulationSummaryCard({outcome}: {outcome: SimulationOutcome}) {
     const rtpWarningIntervalCrosses100 = report.rtpConfidenceInterval95 !== undefined &&
         report.rtpConfidenceInterval95.low <= 1 &&
         report.rtpConfidenceInterval95.high >= 1;
+    const precisionNearMiss =
+        report.diagnostics?.precision === "insufficientPrecision" &&
+        report.diagnostics.achievedRtpHalfWidth !== null &&
+        report.convergence !== undefined &&
+        report.diagnostics.achievedRtpHalfWidth <= report.convergence.rtpTolerance;
     return (
         <div className="studio-simulation-summary">
             {report.betMode !== undefined && <Text>Bet mode: {report.betMode}</Text>}
@@ -110,6 +152,7 @@ export function SimulationSummaryCard({outcome}: {outcome: SimulationOutcome}) {
                 </Table.Tbody>
             </Table>
 
+            <SimulationFeatureSummary view={report} />
             <Text size="sm" className="studio-simulation-run-facts">Duration: {formatElapsedMs(report.durationMs)}</Text>
             <Text size="xs" c="dimmed">Volatility is the standard deviation of payout per completed paid round, in bet units. The largest observed win is a sample maximum, not the theoretical game maximum.{scopeSuffix === "" ? "" : " These metrics include free games and other observed features; exact math reports paid-spin figures separately."}</Text>
             {roughSample && (
@@ -117,6 +160,14 @@ export function SimulationSummaryCard({outcome}: {outcome: SimulationOutcome}) {
                     Rough sample: the 95% RTP interval is wider than ±1 percentage point. Use exact math when the
                     design can be enumerated, or raise Target precision before treating this RTP as a sign-off
                     number.
+                </Text>
+            )}
+            {precisionNearMiss && report.convergence !== undefined && report.diagnostics?.achievedRtpHalfWidth !== null && report.diagnostics?.achievedRtpHalfWidth !== undefined && (
+                <Text size="xs" c="dimmed" mt={4} data-pokie-precision-near-miss="true">
+                    The final 95% interval is within the requested ±{(report.convergence.rtpTolerance * 100).toFixed(2)} pp
+                    tolerance ({report.convergence.consecutiveStableChecks}/{report.convergence.stableChecks} stable checks),
+                    but the run reached its spin budget before the target was confirmed for three checks. This is a near
+                    miss, not a failed interval; run more spins to confirm stability.
                 </Text>
             )}
             {rtpWarning !== undefined && (

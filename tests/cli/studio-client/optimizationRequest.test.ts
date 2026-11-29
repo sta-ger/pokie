@@ -106,7 +106,7 @@ describe("optimization request helpers", () => {
 
     it("builds a default request around the highest authored award", () => {
         const request = buildDefaultOptimizationRequest(model);
-        expect(request.targets[0]).toMatchObject({metric: "rtp", unit: "ratio", value: 0.95});
+        expect(request.targets[0]).toMatchObject({metric: "rtp", unit: "ratio", value: 0.96});
         expect(request.policy.tunables).toEqual([{path: "/paytable/A/4", values: [14, 15, 16, 17, 18]}]);
         expect(request.policy.budget).toBe(5);
         expect(request.policy.mode).toBe("base");

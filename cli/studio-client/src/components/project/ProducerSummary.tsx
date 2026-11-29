@@ -6,6 +6,7 @@ import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage} from "../../domain/errorMessage";
 import type {ExactMathSummary} from "../../domain/exactMathSummary";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
+import {formatOneIn} from "../../domain/formatOneIn";
 import {describeSimulationReport, formatSimulationRtp, type SingleSimulationReportView} from "../../domain/interpret/Simulation";
 import {formatAnalysisNumber} from "../../../../../src/internal/formatAnalysisNumber";
 import type {SimulationReport} from "../../../../../src/reporting/SimulationReport.js";
@@ -262,27 +263,43 @@ export function ProducerSummary({
                     </Group>
                     <Text size="xs" c="dimmed" mt={2}>
                         {exactWholeRound
-                            ? `Exact reference for the saved design from ${exact.outcomes.toLocaleString("en-US")} paid-spin outcomes. The sampled whole-round estimate is below; it is not a second exact number.`
+                            ? `Exact reference for the saved design from ${exact.outcomes.toLocaleString("en-US")} distinct payout outcomes. The sampled whole-round estimate is below; it is not a second exact number.`
                             : "The exact table covers paid spins only. Use the sampled whole-round estimate below for player experience, and the exact card for the paid-spin reference."}
                     </Text>
+                    {exact.freeGames !== undefined && (
+                        <Group gap="lg" mt="xs" wrap="wrap" data-pokie-producer-bonus-metrics="true">
+                            <ProducerMetric
+                                label="Free-games trigger"
+                                value={`${(exact.freeGames.triggerProbability * 100).toFixed(4)}% · 1 in ${formatOneIn(exact.freeGames.triggerProbability)}`}
+                            />
+                            {exact.freeRtp !== undefined && (
+                                <ProducerMetric
+                                    label="Free-games RTP"
+                                    value={`${(exact.freeRtp * 100).toFixed(4)}%`}
+                                />
+                            )}
+                            <ProducerMetric
+                                label="Average award"
+                                value={`${exact.freeGames.expectedAward.toFixed(2)} free games · ${exact.freeGames.expectedFreeSpins.toFixed(2)} expected incl. retriggers`}
+                            />
+                        </Group>
+                    )}
                 </div>
             )}
 
-            {exactWholeRound ? (
-                <details style={{marginTop: "var(--mantine-spacing-sm)"}}>
-                    <summary>Latest whole-round sample — behavioural estimate, not the exact reference</summary>
-                    {sampleBody}
-                </details>
-            ) : (
-                <>
-                    {sampleBody}
-                    {exact !== undefined && (
-                        <Text size="xs" c="dimmed" mt="sm" data-pokie-exact-paid-spin-reference="true">
-                            Exact paid-spin reference: {formatAnalysisNumber(exact.paidRtp * 100, 4)}% from{" "}
-                            {exact.outcomes.toLocaleString("en-US")} outcomes. This is not the whole-round RTP.
-                        </Text>
-                    )}
-                </>
+            <div data-pokie-producer-sample="visible" style={{marginTop: "var(--mantine-spacing-sm)"}}>
+                {state.status === "ready" && (
+                    <Text size="sm" c="dimmed" fw={600}>
+                        Latest whole-round sample — behavioural estimate, not the exact reference
+                    </Text>
+                )}
+                {sampleBody}
+            </div>
+            {!exactWholeRound && exact !== undefined && (
+                <Text size="xs" c="dimmed" mt="sm" data-pokie-exact-paid-spin-reference="true">
+                    Exact paid-spin reference: {formatAnalysisNumber(exact.paidRtp * 100, 4)}% from{" "}
+                    {exact.outcomes.toLocaleString("en-US")} outcomes. This is not the whole-round RTP.
+                </Text>
             )}
         </Paper>
     );

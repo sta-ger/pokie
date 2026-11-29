@@ -152,6 +152,20 @@ This page explains the words POKIE uses. If a term is missing, the page that int
 - **ESM** — ECMAScript modules, the standard JavaScript module format.
 - **WASM** — WebAssembly, a portable binary format.
 
+## Producer precision terms
+
+- **Distinct payout outcomes** — exact-table rows after identical paid-spin payouts are grouped. The raw reel-stop
+  combination count can be larger; Build/Export shows that raw count separately.
+- **First-look simulation** — a fixed-spin-budget run with no Target precision. It is useful for a quick check, but its
+  95% RTP interval may be too wide for a sign-off; the report labels a wide interval **Rough sample**.
+- **Near miss (precision)** — the final 95% RTP interval half-width is already within the requested tolerance, but the
+  run reached its spin budget before the target stayed stable for the required number of consecutive checks. It is not
+  the same as an interval that never reached the target.
+- **Free-games trigger** — the share of paid rounds that start the free-games feature. This is different from the
+  free-game hit frequency (the share of feature spins that win).
+- **Paid trigger** — the paid spin that starts a feature round. A recorded paid round may contain the trigger plus
+  several zero-stake free spins or cascade screens.
+
 ## Audit terms
 
 - **Provenance** — where a piece of data came from.

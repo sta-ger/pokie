@@ -83,7 +83,18 @@ export class SimulationReportBuilder implements SimulationReportBuilding {
         const jackpot = this.buildJackpot(input.jackpot, core.totalBet);
         const diagnostics = this.buildDiagnostics(core, input);
         const warnings = this.buildWarnings(core, breakdown, statistics.logicalRoundMetrics ? statistics.rounds : undefined);
-        if (diagnostics.precision === "insufficientPrecision") warnings.push("Maximum budget or session stop reached without the requested empirical precision.");
+        if (diagnostics.precision === "insufficientPrecision") {
+            const tolerance = core.convergence?.rtpTolerance;
+            const nearMiss =
+                core.convergence !== undefined &&
+                diagnostics.achievedRtpHalfWidth !== null &&
+                tolerance !== undefined &&
+                diagnostics.achievedRtpHalfWidth <= tolerance &&
+                core.convergence.consecutiveStableChecks < core.convergence.stableChecks;
+            warnings.push(nearMiss
+                ? `The final 95% RTP interval half-width (${(diagnostics.achievedRtpHalfWidth! * 100).toFixed(2)} pp) is already within the requested ±${(tolerance! * 100).toFixed(2)} pp tolerance, but the run reached its spin budget after ${core.convergence!.consecutiveStableChecks}/${core.convergence!.stableChecks} stable checks. This is a near miss, not a failed interval: run more spins to confirm stability.`
+                : "Maximum budget or session stop reached without the requested empirical precision.");
+        }
         if (diagnostics.precision === "insufficientSamples" || diagnostics.precision === "uninformative") warnings.push("Insufficient evidence for precision: too few usable samples, no charged stake or an uninformative losing prefix.");
         return {
             schemaVersion: 1,

@@ -1,4 +1,4 @@
-import {Button, Group, List, NumberInput} from "@mantine/core";
+import {Button, Group, List, NumberInput, Text} from "@mantine/core";
 import {useState} from "react";
 import {addBet, duplicateBetAt, moveBetAt, removeBetAt, setBetAt} from "../../domain/blueprintFormOps";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
@@ -17,6 +17,10 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
 
     return (
         <PageSection legend="Available bets">
+            <Text size="xs" c="dimmed" mb="xs">
+                These are the ordinary bet levels a player can choose. Bet modes are an optional advanced layer
+                for ante, buy-feature or metadata-only variants, not a second list of bet levels.
+            </Text>
             <List listStyleType="none" spacing={4}>
                 {bets.map((bet, index) => (
                     <List.Item key={index}>
