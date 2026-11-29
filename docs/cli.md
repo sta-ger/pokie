@@ -136,7 +136,9 @@ declared); and the destination file. A given `<name>` *pre-fills* the id/name qu
 requiring it to be typed. Once every question is answered, it runs a real math preview and prints the resulting
 blueprint for confirmation before writing anything. Designs within the 25,000-outcome preview cap
 show exact paid-spin/total RTP; larger designs show a deterministic 5,000-spin sampled estimate,
-explicitly marked `not exact`. The same preview also prints warnings before the Save prompt for RTP above 100%
+explicitly marked `not exact`. Free-games designs are sampled through the feature; the line reports completed
+paid rounds and the accepted-spin budget (paid + free), so a feature-heavy design cannot masquerade as a
+5,000-paid-round sample. The same preview also prints warnings before the Save prompt for RTP above 100%
 or below 90%, hit frequency below 10%, a sampled 95% interval wider than ±10 percentage points, and free games
 that can retrigger without a `maxFreeGames` cap.
 
@@ -148,7 +150,7 @@ Preview:
  Paytable: 4 symbol(s) with payouts
  Bets: 1, 2, 5
  Mechanics: (none)
- Math:        sampled RTP estimate 56.04% (95% CI 52.27%–59.81%) over 5,000 accepted spin(s)
+ Math:        sampled RTP estimate 56.04% (95% CI 52.27%–59.81%) over 5,000 completed paid round(s) (5,000 accepted spins incl. free)
               hit 22.30% · volatility 1.3585 · not exact
               run "pokie sim ./sample-slot.blueprint.json --plays 10000" for a reproducible report
  Destination:./sample-slot.blueprint.json
@@ -314,19 +316,24 @@ RTP note: the default preset now generates paylines and a payout scale targeting
 `<name>`, when given, becomes the game's display name; its package id (and, via the default output path, the
 written filename) is lowercased and slugified into an npm-safe form, so "My Game" becomes id `my-game` while the
 title stays "My Game". Omitted, a generated name/id is used for both instead. The blueprint is validated before writing — a
-validation error exits non-zero with a printed explanation instead of writing anything — but nothing is ever built
-or smoke-simulated here: `pokie create --random` only ever writes the blueprint file. Feed the result into
+validation error exits non-zero with a printed explanation instead of writing anything — and no package is ever
+built here: `pokie create --random` only writes the blueprint file. For `--preset variant`, the CLI additionally
+runs an exact model calculation where the shape permits (lines, paylines, ways) or a deterministic two-pass
+1,000 + 5,000-spin preview (clusters), then scales the paytable linearly to target ~96% RTP before writing; that
+preview is calibration, not a release verification. Feed the result into
 [`pokie build <file> --target tsPackage --out <dir>`](#pokie-build-project) for a real, playable package.
 
 > **No target-RTP promise.** `RandomGameBlueprintGenerator`'s math is *structurally* valid — every blueprint it
 > produces is guaranteed to pass [`GameBlueprintValidator`](#validation) with zero errors and zero warnings, by
 > construction. The `default` preset generates extra paylines and a small payout scale to target a normal ~96%
-> RTP, but a specific seed is still not a release guarantee. The `variant` preset is explicitly a structural
-> demo: its line paytable can be combined with ways/clusters, so its RTP may be far from a normal slot range.
-> Run a real [`pokie sim`](#pokie-sim-packageroot) (thousands of rounds) on the built package before treating a
-> randomly generated game as anything more than a starting point. `pokie create --random` prints the same
-> reminder and a copy-ready `pokie sim` command after writing the file; the command line does not claim an RTP
-> estimate it has not measured.
+> RTP, but a specific seed is still not a release guarantee. The `variant` preset is a shape generator first: its
+> standalone strategy can produce ways/clusters with RTP far outside a normal slot range. `pokie create --preset
+> variant` therefore calibrates the written paytable with an exact calculation or a deterministic two-pass
+> 1,000 + 5,000-spin preview and reports the measured value and scale it applied; programmatic users of
+> `RandomGameBlueprintVariantStrategy` still get the raw structural shape. Run a real [`pokie sim`](#pokie-sim-packageroot) (thousands of rounds) on the built package
+> before treating a randomly generated game as anything more than a starting point. `pokie create --random`
+> prints the same reminder and a copy-ready `pokie sim` command after writing the file; the command line does not
+> claim an RTP estimate it has not measured.
 
 `--random` generates a complete `GameBlueprint` in memory using two public, standalone services also available
 programmatically:
@@ -1803,6 +1810,10 @@ coming from the target directory itself:
  A validation error or a failed build/load exits non-zero with the printed issues instead of silently leaving a
  broken package on disk.
 
+`--no-install` keeps an existing local dependency tree; it cannot create one. On a directory with no
+`node_modules`, `pokie init --no-install` now refuses before writing the scaffold and points at either
+`--no-prepare` (scaffold only) or a normal `pokie init` run (install, build and verify).
+
 While `@fromstan/pokie` has no published matching version, `pokie init` links the installation that ran it for
 that one install; `package.json` still keeps a portable version range afterward. A fresh manual `npm install`
 against the registry therefore fails until publication, and `--no-install`/`--no-prepare` cannot create a missing
@@ -1886,8 +1897,9 @@ Options:
 - `--format json` — print the JSON report to stdout instead of the default human-readable summary. Independent of
  `--out`: combine both to see the report and save it in the same run.
 - `--brief` — keep the default human-readable summary to headline metrics (RTP, interval, hit frequency,
- volatility, max win, warnings) and omit the per-line/symbol analytics and breakdown sections. Use
- `pokie report <report.json> --format markdown` when the full appendix is wanted.
+ volatility, max win, warnings) and omit the sampling methodology, per-line/symbol analytics and breakdown
+ sections. The headline is printed first either way; use `pokie report <report.json> --format markdown` when the
+ full appendix is wanted.
 - `--quiet` — suppress normal stdout and the destination notice. Requires `--out <file>`, so the report is still
  written; intended for scripted runs that consume the saved JSON and the exit code.
 - `--min-rounds <number>`, `--rtp-tolerance <number>`, `--check-interval <number>`, `--stable-checks <number>` —
@@ -4286,8 +4298,10 @@ project resolver recognizes: `.json` for a Blueprint, `.xlsx` for a PAR workbook
 WASM component. Directory-shaped candidates (`tsPackage`, `outcomeLibrary`, `stakeAdapter`) use a
 directory. Omit `--out` to review evidence and the diff;
 the temporary candidate is then discarded. Authored input stays separate from explicit
-save/apply. `--format json` is the structured result format; `--progress` writes progress
-records to stderr. Ctrl-C cancels and drains owned work.
+save/apply. `--format json` is the structured result format; human-readable progress (plan, evaluated
+candidates, current stage and a rough remaining-time estimate once the first candidate has been measured) is
+written to stderr by default. `--progress` switches stderr to machine-readable JSON progress records. Ctrl-C
+cancels and drains owned work.
 
 The policy file contains `{targets, policy}` as documented in
 [optimization.md](optimization.md), including units/tolerances, declared tunables,
@@ -4301,10 +4315,12 @@ request `3`, unsupported `4`, limit exhausted `5`, cancelled `6`. Only exhaustiv
 supported search can prove infeasibility; errors and exhaustion retain distinct verdicts.
 
 Optimization uses the shared engine: `pokie optimize SOURCE --policy request.json --format json`
-prints a review without changing source; `--progress` writes phase/count JSON to stderr. To save an
-independent same-type output use `--out NEW_OR_EMPTY_DESTINATION`. For explicit authored
-Blueprint/PAR/declared-package apply, capture the preview outside the source tree in `review.json`,
-inspect it, then run `pokie optimize SOURCE --apply review.json` (the reviewed output already carries `evidence.request`; add `--policy request.json` only for a bare `{review}` file).
+prints a review without changing source; `--progress` writes phase/count JSON to stderr, while the default
+stderr stream is human-readable. To save an independent same-type output use
+`--out NEW_OR_EMPTY_DESTINATION`. For explicit authored Blueprint/PAR/declared-package apply, capture the
+entire `pokie optimize` JSON output as `review.json` (not just its nested `review` field), inspect it, then run
+`pokie optimize SOURCE --apply review.json`; that full output already carries `evidence.request`, so `--policy`
+is optional. Pass `--policy request.json` as well only when `--apply` points at a bare `{review}` object.
 The latter reruns the request and checks reviewed source, request and candidate revisions before
 committing. Changed locks/source/policy require another review; `--apply` cannot combine with `--out`.
 Exit codes remain success/attained 0, operational failure 1, infeasible 2, invalid 3, unsupported 4,

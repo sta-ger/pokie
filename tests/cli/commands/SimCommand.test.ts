@@ -359,6 +359,25 @@ describe("SimCommand", () => {
         expect(printed).toContain('Simulated "Sample Slot"');
         expect(printed).toContain("rounds          50");
         expect(printed).toContain("seed            demo");
+        // Headline first: the sampling explanation belongs after the numbers, not before them.
+        expect(printed.indexOf('Simulated "Sample Slot"')).toBeLessThan(printed.indexOf("Sampling: requested"));
+        expect(printed).toContain("\nDiagnostics:");
+
+        logSpy.mockRestore();
+    });
+
+    it("--brief keeps the headline but omits the sampling appendix", async () => {
+        const command = new SimCommand(() => Promise.resolve(createFakeGame(manifest)));
+        const logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
+
+        await command.run(["./sample-slot", "--rounds", "50", "--seed", "demo", "--brief"]);
+
+        const printed = logSpy.mock.calls.map((call) => call[0]).join("\n");
+        expect(printed).toContain('Simulated "Sample Slot"');
+        expect(printed).toContain("rtp             ");
+        expect(printed).not.toContain("Sampling: requested");
+        expect(printed).not.toContain("Diagnostics:");
+        expect(printed).toContain("Brief summary:");
 
         logSpy.mockRestore();
     });
