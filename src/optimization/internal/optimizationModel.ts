@@ -9,7 +9,12 @@ export function pointerParts(pointer: string): string[] {
 export function at(value: unknown, pointer: string): unknown {
     let current = value;
     for (const key of pointerParts(pointer)) {
-        if (!current || typeof current !== "object" || !Reflect.apply(Object.prototype.hasOwnProperty, current, [key])) throw new Error(`Unknown policy path ${pointer}.`);
+        if (!current || typeof current !== "object" || !Reflect.apply(Object.prototype.hasOwnProperty, current, [key])) {
+            const hint = pointer === "/symbolWeights"
+                ? ' "symbolWeights" is an authoring shorthand, not an optimization path. Materialize the weights into explicit "reelStrips" or weighted "reelSequences" before optimizing reels.'
+                : "";
+            throw new Error(`Unknown policy path ${pointer}.${hint}`);
+        }
         current = (current as Record<string, unknown>)[key];
     }
     return current;

@@ -1,11 +1,11 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import {publishedFilePrefixes} from "@fromstan/pokie";
+import {publishedFilePrefixes, runtimeDependencyFilePrefixes} from "@fromstan/pokie";
 
-function packageWith(files: unknown): string {
+function packageWith(files: unknown, manifest: Record<string, unknown> = {}): string {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-published-files-"));
-    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({name: "fixture", files}));
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({name: "fixture", files, ...manifest}));
     return root;
 }
 
@@ -34,5 +34,38 @@ describe("publishedFilePrefixes", () => {
         const root = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-published-files-"));
         roots.push(root);
         expect(publishedFilePrefixes(root)).toBeUndefined();
+    });
+});
+
+describe("runtimeDependencyFilePrefixes", () => {
+    const roots: string[] = [];
+    afterEach(() => {
+        for (const root of roots.splice(0)) fs.rmSync(root, {recursive: true, force: true});
+    });
+
+    it("uses the host runtime's public export roots instead of its whole published tree", () => {
+        const root = packageWith(["dist/", "src/", "docs/"], {
+            name: "@fromstan/pokie",
+            exports: {
+                ".": {import: "./dist/esm/index.js"},
+                "./client/player": {import: "./dist/cli/client/player/index.js"},
+                "./browser": {import: "./dist/esm/browser.js"},
+            },
+        });
+        roots.push(root);
+
+        expect(runtimeDependencyFilePrefixes(root)).toEqual([
+            "package.json",
+            "dist/esm",
+            "dist/cli/client/player",
+        ]);
+    });
+
+    it("does not change the copy shape of any other package", () => {
+        const root = packageWith(["dist/", "src/"], {name: "some-other-game", exports: {".": "./dist/index.js"}});
+        roots.push(root);
+
+        expect(runtimeDependencyFilePrefixes(root)).toBeUndefined();
+        expect(publishedFilePrefixes(root)).toEqual(["package.json", "dist", "src"]);
     });
 });

@@ -71,6 +71,7 @@ export class InitCommand implements CliCommandHandling {
     private readonly runCommand: PackageCommandRunning;
     private readonly validator: PokieGamePackageValidating;
     private readonly directoryNeedsConfirmation: (resolvedDir: string) => boolean;
+    private readonly pokiePackageRoot: string | undefined;
 
     constructor(
         pokieVersion: string,
@@ -78,11 +79,13 @@ export class InitCommand implements CliCommandHandling {
         runCommand: PackageCommandRunning = runPackageCommand,
         validator: PokieGamePackageValidating = new PokieGamePackageValidator(),
         directoryNeedsConfirmation: (resolvedDir: string) => boolean = defaultDirectoryNeedsConfirmation,
+        pokiePackageRoot?: string,
     ) {
         this.merger = merger;
         this.runCommand = runCommand;
         this.validator = validator;
         this.directoryNeedsConfirmation = directoryNeedsConfirmation;
+        this.pokiePackageRoot = pokiePackageRoot === undefined ? undefined : path.resolve(pokiePackageRoot);
     }
 
     public getName(): string {
@@ -227,8 +230,17 @@ export class InitCommand implements CliCommandHandling {
         }
 
         if (!parsed.prepare) {
+            const quotedProjectRoot = quoteShellArgument(projectRoot);
             console.log(`\nGame package "${scaffold.info.name}" (id: "${scaffold.info.id}") scaffolded in "${projectRoot}".`);
-            console.log(`Next: run "npm install" then "npm run build" in "${projectRoot}" to finish preparing it.`);
+            console.log(`Next: run "pokie init ${quotedProjectRoot}" again without --no-prepare to install and verify it automatically.`);
+            if (this.pokiePackageRoot !== undefined) {
+                console.log(`Or, to prepare it manually against this POKIE installation:`);
+                console.log(`  npm install ${quoteShellArgument(this.pokiePackageRoot)}`);
+                console.log(`  npm run build`);
+                console.log(`Note: @fromstan/pokie is not published at a matching version yet; a bare "npm install" against the registry will fail until it is.`);
+            } else {
+                console.log(`Or run "npm install" then "npm run build" in "${projectRoot}" once its @fromstan/pokie dependency is resolvable.`);
+            }
             return 0;
         }
 
@@ -247,7 +259,20 @@ export class InitCommand implements CliCommandHandling {
             if (parsed.install) {
                 await this.runManagedCommand("dependencies", ["install"], projectRoot, controller.signal, extractNpmStderr);
             }
-            await this.runManagedCommand("build", ["run", "build"], projectRoot, controller.signal);
+            try {
+                await this.runManagedCommand("build", ["run", "build"], projectRoot, controller.signal);
+            } catch (error) {
+                if (!parsed.install && error instanceof GamePackagePreparationError && (/exited with 127\b/).test(error.message)) {
+                    throw new GamePackagePreparationError(
+                        "build",
+                        `"npm run build" failed in "${projectRoot}" because its development dependencies are not installed. ` +
+                            `--no-install keeps an existing dependency tree but cannot create one. Run "pokie init ${quoteShellArgument(projectRoot)}" ` +
+                            `without --no-install, or install dependencies first, then retry.`,
+                        error.details,
+                    );
+                }
+                throw error;
+            }
             await this.runVerifyPhase(projectRoot);
             controller.signal.throwIfAborted();
 

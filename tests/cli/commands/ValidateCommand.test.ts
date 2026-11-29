@@ -248,6 +248,17 @@ describe("ValidateCommand project artifacts and CI report schema", () => {
         expect(printed).not.toContain("Unexpected token");
     });
 
+    it("reports JSON syntax errors for an arbitrary .json file before calling it an unrecognized project", async () => {
+        const jsonPath = path.join(outDir, "broken.json");
+        fs.writeFileSync(jsonPath, "{ not JSON");
+        const command = new ValidateCommand();
+        expect(await command.run([jsonPath, "--format", "json"])).toBe(1);
+        const report = JSON.parse((console.log as jest.Mock).mock.calls[0][0]) as {errors: Array<{code: string; message: string}>};
+        expect(report.errors[0].code).toBe("json-file-malformed");
+        expect(report.errors[0].message).toContain("could not be parsed");
+        expect(report.errors[0].message).not.toContain("not a supported POKIE project");
+    });
+
     it("reports a structural Blueprint fault with its field location and remediation in the CLI JSON schema", async () => {
         const blueprintPath = path.join(outDir, "structurally-invalid.blueprint.json");
         fs.writeFileSync(blueprintPath, JSON.stringify({...createStarterGameBlueprint(), reels: 0}));
@@ -709,6 +720,7 @@ describe("ValidateCommand (integration, real PokieGamePackageValidator + fixture
         const command = new ValidateCommand(new PokieGamePackageValidator());
 
         expect(await command.run([path.join(gamepackageFixturesRoot, "valid-game"), "--strict"])).toBe(2);
+        expect((console.log as jest.Mock).mock.calls.map(call => call[0]).join("\n")).toContain("Strict check failed");
     });
 
     it("fails with a clear error for a missing/invalid pokie.entry and returns exit code 1", async () => {

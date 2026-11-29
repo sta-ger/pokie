@@ -93,7 +93,49 @@ async function createRuntimeSnapshot(packageRoot: string, entryPath: string): Pr
     }
 }
 
-type RuntimePackageCopying = (source: string, destination: string, files?: readonly string[]) => Promise<void>;
+type RuntimePackageCopying = (
+    source: string,
+    destination: string,
+    files?: readonly string[],
+    extensions?: readonly string[],
+) => Promise<void>;
+
+// The host runtime is the one dependency every game package copies on every load. Its npm
+// publication allow-list includes source, docs and the Studio CLI, none of which a loaded game
+// runtime can reach through the package's public exports. Restrict that one dependency to its
+// declared runtime export roots so package validation/serve does not copy thousands of build-only
+// files each time; every other dependency keeps the normal published-files behavior.
+export function runtimeDependencyFilePrefixes(packageRoot: string): string[] | undefined {
+    let manifest: {name?: unknown; exports?: unknown};
+    try {
+        manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf-8")) as typeof manifest;
+    } catch {
+        return undefined;
+    }
+    if (manifest.name !== "@fromstan/pokie") return undefined;
+    const targets: string[] = [];
+    const collect = (value: unknown): void => {
+        if (typeof value === "string") {
+            if (value.startsWith("./")) targets.push(value);
+        } else if (Array.isArray(value)) {
+            for (const nested of value) collect(nested);
+        } else if (value && typeof value === "object") {
+            for (const nested of Object.values(value)) collect(nested);
+        }
+    };
+    collect(manifest.exports);
+    if (targets.length === 0) return undefined;
+    const prefixes = new Set<string>(["package.json"]);
+    for (const target of targets) {
+        const wildcard = target.indexOf("*");
+        const selected = wildcard === -1 ? target : target.slice(0, wildcard);
+        const normalized = selected.replace(/^\.\//, "").replace(/\/+$/, "");
+        if (normalized.length === 0) continue;
+        const directory = wildcard === -1 ? path.posix.dirname(normalized) : path.posix.dirname(normalized.endsWith("/") ? normalized.slice(0, -1) : normalized);
+        prefixes.add(directory === "." ? normalized : directory);
+    }
+    return [...prefixes];
+}
 
 // Npm's "files" field is a publication allow-list. Honor its common prefix form for dependencies:
 // the local POKIE checkout lists dist/src/docs/README/LICENSE and excludes coverage/tests/cli/scripts,
@@ -126,12 +168,14 @@ function createRuntimePackageCopier(): {copy: RuntimePackageCopying; close(): Pr
     // their existing owners. One worker serves this invocation's entire graph, then is drained.
     const worker = new Worker(`
 const fs = require('node:fs'), path = require('node:path'), {parentPort} = require('node:worker_threads');
-parentPort.on('message', async ({source, destination, files}) => {
+parentPort.on('message', async ({source, destination, files, extensions}) => {
     const pending = new Set();
     let failure;
     const selected = Array.isArray(files) && files.length > 0 ? files : undefined;
+    const allowedExtensions = Array.isArray(extensions) && extensions.length > 0 ? new Set(extensions.map(extension => String(extension).toLowerCase())) : undefined;
     const includes = relative => selected === undefined || selected.some(prefix => relative === prefix || relative.startsWith(prefix + '/'));
     const mayContain = relative => selected === undefined || relative === '' || selected.some(prefix => relative === prefix || relative.startsWith(prefix + '/') || prefix.startsWith(relative + '/'));
+    const extensionAllowed = relative => allowedExtensions === undefined || allowedExtensions.has(path.extname(relative).toLowerCase());
     // Parallelize independent file I/O, but bound both libuv work and retained promises.
     // Observe failures immediately and drain every started write before replying: the
     // owner may remove the snapshot as soon as it receives a rejection.
@@ -156,6 +200,7 @@ parentPort.on('message', async ({source, destination, files}) => {
                 if (['node_modules', '.git', '.pokie-runtime-cache'].includes(entry.name)) continue;
                 const child = relative.length === 0 ? entry.name : relative + '/' + entry.name;
                 if (entry.isDirectory() && !mayContain(child)) continue;
+                if (entry.isFile() && !extensionAllowed(child)) continue;
                 if (!entry.isDirectory() && selected !== undefined && !includes(child)) continue;
                 const input = path.join(from, entry.name), output = path.join(to, entry.name);
                 if (entry.isDirectory()) {
@@ -208,13 +253,13 @@ parentPort.on('message', async ({source, destination, files}) => {
         pending = undefined;
     });
     return {
-        copy: (source, destination, files) => new Promise<void>((resolve, reject) => {
+        copy: (source, destination, files, extensions) => new Promise<void>((resolve, reject) => {
             if (failure !== undefined) {
                 reject(failure);
                 return;
             }
             pending = {resolve, reject};
-            worker.postMessage({source, destination, files});
+            worker.postMessage({source, destination, files, extensions});
         }),
         close: async () => {
             await worker.terminate();
@@ -235,7 +280,13 @@ async function snapshotPokieGameDependencies(snapshotRoot: string, packageRoot: 
         if (existing !== undefined) return existing;
         const destination = path.join(storage, String(copies.size));
         copies.set(source, destination);
-        await copyRuntimePackage(source, destination, publishedFilePrefixes(source));
+        const runtimePrefixes = runtimeDependencyFilePrefixes(source);
+        await copyRuntimePackage(
+            source,
+            destination,
+            runtimePrefixes ?? publishedFilePrefixes(source),
+            runtimePrefixes === undefined ? undefined : [".js", ".mjs", ".cjs", ".json", ".wasm", ".node"],
+        );
         await linkDependencies(destination, await resolvePokieGameDependencyRoots(source, false));
         return destination;
     };

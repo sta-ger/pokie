@@ -209,6 +209,7 @@ describe("CreateCommand", () => {
             expect(printed).toContain("sampled RTP estimate");
             expect(printed).toContain("not exact");
             expect(printed).toContain("95% CI");
+            expect(printed).toContain("warning      RTP is below 90%");
         });
 
         it("warns before saving when the preview RTP is above 100%", async () => {

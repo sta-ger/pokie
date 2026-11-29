@@ -59,6 +59,18 @@ describe("ProjectOptimizationService.support", () => {
         expect(support.writable).toContain("/paytable/B/2");
     });
 
+    it("explains that symbolWeights is authoring shorthand, not an optimization path", async () => {
+        const project = await blueprintProject();
+        const request = optimizationRequest();
+        request.policy.locks = ["/symbolWeights"];
+
+        const support = await service.support(project, request);
+
+        expect(support.supported).toBe(false);
+        expect(support.reason).toContain("authoring shorthand");
+        expect(support.reason).toContain("reelStrips");
+    });
+
     it("still reports writable fields for a supported request", async () => {
         const project = await blueprintProject();
         const support = await service.support(project, optimizationRequest());

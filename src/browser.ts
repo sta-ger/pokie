@@ -10,6 +10,7 @@ export * from "./session/videoslot/GridResizeHandling.js";
 export * from "./session/videoslot/VideoSlotConfig.js";
 export * from "./session/videoslot/VideoSlotConfigDescribing.js";
 export * from "./session/videoslot/VideoSlotSession.js";
+export * from "./session/videoslot/isVideoSlotSession.js";
 export * from "./session/videoslot/VideoSlotWithFreeGamesConfig.js";
 export * from "./session/videoslot/VideoSlotWithFreeGamesSession.js";
 export * from "./session/videoslot/VideoSlotWithResizableGridSession.js";
