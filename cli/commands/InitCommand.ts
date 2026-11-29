@@ -330,9 +330,9 @@ export class InitCommand implements CliCommandHandling {
         console.log(`Load it anywhere with: loadPokieGame(${JSON.stringify(projectRoot)}) from "@fromstan/pokie".`);
         console.log(`Studio opens this code-first package read-only; use a Game Blueprint when you want to edit math visually.`);
         console.log(`\nNext:`);
-        console.log(`  pokie validate ${quotedProjectRoot}`);
-        console.log(`  pokie sim ${quotedProjectRoot} --rounds 10000 --seed demo --out sim.json`);
-        console.log(`  pokie dev ${quotedProjectRoot}`);
+        console.log(`  npx --no-install pokie validate ${quotedProjectRoot}`);
+        console.log(`  npx --no-install pokie sim ${quotedProjectRoot} --rounds 10000 --seed demo --out sim.json`);
+        console.log(`  npx --no-install pokie dev ${quotedProjectRoot}`);
         console.log(`  npm start`);
         console.log(`\nNote: while @fromstan/pokie 2.0.0 is unpublished, a bare "npm install" or "npm ci" in a fresh copy needs a published 2.0.0, a local tarball, or another "pokie init" run; the package.json itself stays portable.`);
     }

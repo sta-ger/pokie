@@ -23,12 +23,12 @@ Otherwise re-run \`pokie init .\` instead.
 \`\`\`
 npm run build
 
-npx --package @fromstan/pokie pokie inspect .
-npx --package @fromstan/pokie pokie validate .
-npx --package @fromstan/pokie pokie sim . --rounds 10000 --seed demo --out sim.json
-npx --package @fromstan/pokie pokie report sim.json --format html --out report.html
-npx --package @fromstan/pokie pokie replay . --seed demo --round 1
-npx --package @fromstan/pokie pokie dev .
+npx --no-install pokie inspect .
+npx --no-install pokie validate .
+npx --no-install pokie sim . --rounds 10000 --seed demo --out sim.json
+npx --no-install pokie report sim.json --format html --out report.html
+npx --no-install pokie replay . --seed demo --round 1
+npx --no-install pokie dev .
 \`\`\`
 
 \`npm run build\` compiles \`src/index.ts\` to \`dist/index.js\` -- the same path \`package.json\`'s \`main\`,

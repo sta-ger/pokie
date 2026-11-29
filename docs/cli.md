@@ -1774,9 +1774,9 @@ Game package "sample-slot" (id: "sample-slot") prepared and verified in "/path/t
 Load it anywhere with: loadPokieGame("/path/to/sample-slot") from "@fromstan/pokie".
 
 Next:
- pokie validate /path/to/sample-slot
- pokie sim /path/to/sample-slot --rounds 10000 --seed demo --out sim.json
- pokie dev /path/to/sample-slot
+ npx --no-install pokie validate /path/to/sample-slot
+ npx --no-install pokie sim /path/to/sample-slot --rounds 10000 --seed demo --out sim.json
+ npx --no-install pokie dev /path/to/sample-slot
  npm start
 ```
 
