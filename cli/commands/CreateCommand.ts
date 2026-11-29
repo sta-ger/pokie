@@ -315,6 +315,8 @@ export class CreateCommand implements CliCommandHandling {
         console.log(`  Paytable:    ${Object.keys(blueprint.paytable).length} symbol(s) with payouts`);
         console.log(`  Bets:        ${blueprint.availableBets && blueprint.availableBets.length > 0 ? blueprint.availableBets.join(", ") : "(engine default)"}`);
         console.log(`  Mechanics:   ${blueprint.mechanics?.freeGames ? `free games via "${blueprint.mechanics.freeGames.scatterSymbol}"` : "(none)"}`);
+        console.log(`  Math:        not checked — structural validity is not RTP balance`);
+        console.log(`               run "pokie sim ${quoteShellArgument(filePath)} --plays 10000" before treating it as balanced`);
         console.log(`  Destination: ${filePath}`);
         console.log("");
     }

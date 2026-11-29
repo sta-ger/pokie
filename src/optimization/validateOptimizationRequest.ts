@@ -63,7 +63,7 @@ export function validateOptimizationRequest(input: unknown): OptimizationRequest
         const p = `targets/${i}`;
         const t = object(value, p, ["metric", "unit", "value", "tolerance", "event", "bucket"]);
         const units: Record<string, string[]> = {
-            rtp: ["ratio"],
+            rtp: ["ratio", "percent"],
             volatility: ["variance", "standardDeviation"],
             hitFrequency: ["ratio"],
             featureFrequency: ["ratio"],
@@ -80,6 +80,9 @@ export function validateOptimizationRequest(input: unknown): OptimizationRequest
             `${p}/value`,
             ["hitFrequency", "featureFrequency", "distribution"].includes(t.metric as string),
         );
+        if (t.unit === "percent" && typeof t.value === "number" && t.value > 100) {
+            bad(`${p}/value`, "Expected an RTP percentage in [0,100], or use unit \"ratio\".");
+        }
         if (t.tolerance !== undefined) {
             const tolerance = object(t.tolerance, `${p}/tolerance`, ["kind", "value"]);
             if (!["absolute", "relative"].includes(tolerance.kind as string)) bad(`${p}/tolerance/kind`, "Expected absolute or relative.");
@@ -216,6 +219,14 @@ export function validateOptimizationRequest(input: unknown): OptimizationRequest
     }
     if (errors.length) throw new OptimizationInputError(errors);
     const result = JSON.parse(JSON.stringify(input)) as OptimizationRequest;
+    // A slot author naturally writes "96%" / an absolute tolerance of "1 pp"; execution and evidence use
+    // the canonical ratio representation. Relative tolerances are already unitless and are not rescaled.
+    for (const target of result.targets) {
+        if (target.unit !== "percent") continue;
+        target.value /= 100;
+        if (target.tolerance?.kind === "absolute") target.tolerance.value /= 100;
+        target.unit = "ratio";
+    }
     result.policy.locks ??= [];
     return result;
 }

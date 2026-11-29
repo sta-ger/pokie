@@ -124,9 +124,7 @@ export class StakeAdapterOutputBuilder implements BuildOutputBuilder {
             const exportErrors = result.issues.filter((issue) => issue.severity === "error");
             if (exportErrors.length > 0 || result.info === undefined) {
                 throw new Error(
-                    `Could not republish Stake Engine export "${source.rootPath}" to "${destinationPath}": ${exportErrors
-                        .map((issue) => `${issue.code}: ${issue.message}`)
-                        .join("; ")}`,
+                    `Could not republish Stake Engine export "${source.rootPath}" to "${destinationPath}": ${summarizeExportErrors(exportErrors)}`,
                 );
             }
 
@@ -188,6 +186,15 @@ export class StakeAdapterOutputBuilder implements BuildOutputBuilder {
             }),
         );
     }
+}
+
+// A payout conversion can fail once per outcome; printing every repeated diagnostic as one 100 KB terminal
+// line hides the actionable first failure. Keep a bounded, deterministic excerpt and name the remaining count.
+const MAX_REPORTED_EXPORT_ERRORS = 5;
+function summarizeExportErrors(issues: readonly {readonly code: string; readonly message: string}[]): string {
+    const shown = issues.slice(0, MAX_REPORTED_EXPORT_ERRORS).map((issue) => `${issue.code}: ${issue.message}`);
+    const remaining = issues.length - shown.length;
+    return remaining > 0 ? `${shown.join("; ")}; ... and ${remaining} more error(s); see the export diagnostics before retrying.` : shown.join("; ");
 }
 
 function stakePreflight(modes: readonly StakeEngineExportModeInput[]): BuildCheck {

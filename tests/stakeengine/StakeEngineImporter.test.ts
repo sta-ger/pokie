@@ -267,8 +267,10 @@ describe("StakeEngineImporter", () => {
             expect(result.modes).toEqual([]);
         });
 
-        it("reports stakeengine-import-payout-multiplier-not-invertible when a finalWin value can't be reversed without hidden rounding", async () => {
-            // One unit at cost 3 is reversible; seven at cost 1 still fails every exact forward check.
+        it("reports stakeengine-import-total-win-mismatch when a tampered finalWin disagrees with its steps", async () => {
+            // Seven Stake units is a perfectly reversible 0.07x ratio at cost 1; the error is now the
+            // tampered finalWin not matching the (still zero-win) step sum. This exercises the same
+            // fail-closed tamper path without pretending a representable decimal is non-invertible.
             await exportSingleOutcome(1, 0);
             const booksPath = path.join(outDir, "books_base.jsonl.zst");
             const lines = readBooksLines(booksPath);
@@ -282,7 +284,7 @@ describe("StakeEngineImporter", () => {
 
             const result = await new StakeEngineImporter().importFromDirectory(outDir);
 
-            expect(result.issues.some((issue) => issue.code === "stakeengine-import-payout-multiplier-not-invertible")).toBe(true);
+            expect(result.issues.some((issue) => issue.code === "stakeengine-import-total-win-mismatch")).toBe(true);
             expect(result.modes).toEqual([]);
         });
 

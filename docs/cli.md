@@ -9,7 +9,7 @@ starting a server, use `npx --package @fromstan/pokie pokie --help`.
 
 ```
 npx --package @fromstan/pokie pokie # Studio Home
-npx --package @fromstan/pokie pokie. # Studio for the current project
+npx --package @fromstan/pokie pokie . # Studio for the current project
 npx --package @fromstan/pokie pokie ./my-game # Studio for a specified project
 npx --package @fromstan/pokie pokie --help # CLI help; no server
 npx --package @fromstan/pokie pokie --version # Installed version; no server
@@ -139,6 +139,8 @@ Preview:
  Paytable: 4 symbol(s) with payouts
  Bets: 1, 2, 5
  Mechanics: (none)
+ Math:        not checked — structural validity is not RTP balance
+              run "pokie sim ./sample-slot.blueprint.json --plays 10000" before treating it as balanced
  Destination:./sample-slot.blueprint.json
 
 Save this blueprint? [Y/n]: y
@@ -3344,7 +3346,7 @@ behavior is exactly what's documented below, unchanged from the sections that fo
 Several invocations launch it, resolved by `resolveCliInvocation` (`cli/resolveCliInvocation.ts`):
 
 - `pokie` — global Home, independent of the working directory.
-- `pokie.` — Project mode for the current directory.
+- `pokie .` — Project mode for the current directory.
 - `pokie <projectRoot>` — Project mode for the supplied project root, as long as that path isn't itself one of the command
  names below and actually exists (a typo'd command name is never silently treated as a path — see below).
 
@@ -3368,7 +3370,7 @@ is never sent to the server), so `#/` asks `GET /api/context` once at startup an
 replacing the entry, so Back doesn't return to it.
 
 ```
-pokie.
+pokie .
 ```
 
 ```
@@ -3461,7 +3463,7 @@ Options:
 
 ### Project Dashboard
 
-Opening or creating a project — or launching Studio directly with `pokie.`/`pokie [projectRoot]`
+Opening or creating a project — or launching Studio directly with `pokie .`/`pokie [projectRoot]`
 — switches Studio into the **Project** mode/route, identified by that project's `projectRoot`, and shows the
 **Project Dashboard**.
 
@@ -3509,7 +3511,7 @@ subprocess, and never duplicates their logic.
 The Dashboard itself has four states, all handled explicitly by the frontend:
 
 - **empty** — Studio is in Home mode; there's no project to show a dashboard for.
-- **loading** — only right after Studio starts directly into Project mode (`pokie.`/`pokie [projectRoot]`); the entry
+- **loading** — only right after Studio starts directly into Project mode (`pokie .`/`pokie [projectRoot]`); the entry
  module hasn't finished loading yet. Design Game's Build and Projects' Open both already have the game info in
  hand by the time they switch Studio into Project mode, so they go straight to **loaded**.
 - **loaded** — the game's info (id/name/version) loaded successfully.

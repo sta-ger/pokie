@@ -2,6 +2,8 @@ import {StakeEngineOutcomeSourceReader} from "../stakeengine/standalone/StakeEng
 import type {StakeEngineOutcomeSourceReading} from "../stakeengine/standalone/StakeEngineOutcomeSourceReading.js";
 import {StakeEngineStandaloneAnalyzer} from "../stakeengine/standalone/StakeEngineStandaloneAnalyzer.js";
 import {describeStakeEngineOutcomeSource} from "../stakeengine/standalone/describeStakeEngineOutcomeSource.js";
+import {readRecognizedStakeEngineManifest} from "../stakeengine/internal/readRecognizedStakeEngineInfo.js";
+import {isOutcomeLibraryGeneratorDiagnostics} from "../stakeengine/StakeEngineExportValidator.js";
 import {OutcomeLibraryFolderReader} from "../weightedoutcome/folder/OutcomeLibraryFolderReader.js";
 import type {OutcomeLibraryFolderReading} from "../weightedoutcome/folder/OutcomeLibraryFolderReading.js";
 import {OutcomeLibraryFolderValidator} from "../weightedoutcome/folder/OutcomeLibraryFolderValidator.js";
@@ -12,10 +14,21 @@ import type {OutcomeSourceProjectReport} from "./OutcomeSourceProjectReport.js";
 import type {PokieProject} from "./PokieProject.js";
 import {describeRtpSanityWarning} from "../reporting/describeRtpSanityWarning.js";
 
-function outcomeSourceWarnings(modes: readonly {readonly modeName: string; readonly analysis: {readonly rtp: number}}[]): string[] {
+function outcomeSourceWarnings(modes: readonly {
+    readonly modeName: string;
+    readonly analysis: {readonly rtp: number};
+    readonly generator?: {readonly sourceFeatures?: readonly string[]};
+}[]): string[] {
     return modes.flatMap((mode) => {
-        const warning = describeRtpSanityWarning(mode.analysis.rtp);
-        return warning === undefined ? [] : [`mode "${mode.modeName}": ${warning}`];
+        const sanity = describeRtpSanityWarning(mode.analysis.rtp);
+        const warnings = sanity === undefined ? [] : [`mode "${mode.modeName}": ${sanity}`];
+        if ((mode.generator?.sourceFeatures?.length ?? 0) > 0) {
+            warnings.push(
+                `mode "${mode.modeName}": the source declares later-settling feature(s) ${mode.generator!.sourceFeatures!.join(", ")}; ` +
+                    "these outcome weights cover one paid entry spin only. Whole-round RTP (including feature payouts) is not established by this source.",
+            );
+        }
+        return warnings;
     });
 }
 
@@ -99,7 +112,19 @@ export class OutcomeSourceProjectAnalyzer implements OutcomeSourceProjectAnalyzi
         }
 
         const analysis = this.stakeEngineAnalyzer.analyze(result);
-        const modes = analysis.modes.map((mode) => ({modeName: mode.modeName, analysis: mode}));
+        // A POKIE-produced Stake directory keeps exact/sampled coverage, source feature scope and library
+        // provenance in pokie-info.json. The standalone reader deliberately ignores that file for its
+        // external-format contract; the project report can still use it as additive provenance.
+        const manifest = readRecognizedStakeEngineManifest(stakeDir);
+        const generatorByMode = new Map(manifest?.modes.map((mode) => [mode.name, mode.generator]) ?? []);
+        const modes = analysis.modes.map((mode) => {
+            const generator = generatorByMode.get(mode.modeName);
+            return {
+                modeName: mode.modeName,
+                analysis: mode,
+                ...(generator !== undefined && isOutcomeLibraryGeneratorDiagnostics(generator) ? {generator} : {}),
+            };
+        });
         const warnings = outcomeSourceWarnings(modes);
         return {
             rootPath: stakeDir,

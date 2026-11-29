@@ -33,5 +33,11 @@ export type OutcomeLibraryGeneratorDiagnostics = {
     readonly maxExactOutcomeSpaceSize: number | string;
     /** Present when a named compatibility policy selected the request's strategy/defaults. */
     readonly compatibilityPolicyVersion?: string;
+    /**
+     * Authored mechanics known to settle outside this paid-spin outcome library (for example "freeGames").
+     * Their later-round payouts are not rows or weights here, so this source alone cannot establish the
+     * whole-round game RTP. Absent means the producer did not record source feature scope.
+     */
+    readonly sourceFeatures?: readonly string[];
     readonly generatedAt: string;
 };

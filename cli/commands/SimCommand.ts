@@ -45,6 +45,7 @@ type SimFormat = "summary" | "json";
 
 type SimOptions = {
     packageRoot: string;
+    brief?: boolean;
     reproducibilityPath?: string;
     rounds: number;
     seed?: string;
@@ -74,6 +75,7 @@ type SimCliOptions = {
     rtpTolerance?: number;
     checkInterval?: number;
     stableChecks?: number;
+    brief?: boolean;
 };
 
 // Deliberately the non-generic (T = string) instantiation of simulateOutcomeSourceProject's own signature --
@@ -95,7 +97,7 @@ const ALL_MODES = "all";
 
 const USAGE =
     "Usage: pokie sim <packageRoot> [--plays <number>|--rounds <number>] [--seed <string>] [--workers <number>] " +
-    `[--mode <betModeId>|${ALL_MODES}] [--out <file>] [--format json] ` +
+    `[--mode <betModeId>|${ALL_MODES}] [--out <file>] [--format json] [--brief] ` +
     "[--min-rounds <number> --rtp-tolerance <number> --check-interval <number> [--stable-checks <number>]]\n" +
     "   or: pokie sim <game.wasm> --rounds <number> --workers 1 --seed <string> [--format json]";
 
@@ -269,6 +271,7 @@ export class SimCommand implements CliCommandHandling {
                 },
                 "summary" as SimFormat,
             )
+            .option("--brief", "print headline metrics only; omit per-line/symbol analytics and breakdown sections")
             .option("--mode <betModeId>", `bet mode to simulate (default: the game's own default bet mode; or "${ALL_MODES}" for every declared mode)`)
             .option("--min-rounds <number>", "adaptive convergence: minimum rounds before checking for stability (requires --rtp-tolerance/--check-interval)", (value: string): number => {
                 const parsed = Number(value);
@@ -326,6 +329,7 @@ export class SimCommand implements CliCommandHandling {
                     workers: rawOptions.workers,
                     mode: rawOptions.mode,
                     convergence,
+                    brief: rawOptions.brief,
                 });
             });
     }
@@ -406,7 +410,7 @@ export class SimCommand implements CliCommandHandling {
             const report = options.mode === "all" ? {game: reports[0].game, requestedRounds: options.rounds, seed, workers: 1, modes: Object.fromEntries(results.map((result, index) => [result.mode!, reports[index]]))} : reports[0];
             if (options.out) this.writeReport(options.out, JSON.stringify(report, null, 4));
             if (options.format === "json") console.log(JSON.stringify(report, null, 4));
-            else for (const item of reports) this.printSummary(item);
+            else for (const item of reports) this.printSummary(item, options.brief === true);
             if (options.out) this.printReportDestination(options.out, options.format === "json");
         } finally {
             runtime.dispose();
@@ -443,7 +447,7 @@ export class SimCommand implements CliCommandHandling {
             console.log(JSON.stringify(report, null, 4));
         } else {
             console.log(`Simulated outcome library "${report.libraryId}" (hash "${report.libraryHash}"), mode "${report.modeName}"`);
-            this.printSummary(report);
+            this.printSummary(report, options.brief === true);
         }
         if (options.out) {
             this.printReportDestination(options.out, options.format === "json");
@@ -480,7 +484,7 @@ export class SimCommand implements CliCommandHandling {
         if (options.format === "json") {
             console.log(JSON.stringify(report, null, 4));
         } else {
-            this.printSummary(report);
+            this.printSummary(report, options.brief === true);
         }
         if (options.out) {
             this.printReportDestination(options.out, options.format === "json");
@@ -562,7 +566,7 @@ export class SimCommand implements CliCommandHandling {
         } else {
             Object.entries(modes).forEach(([modeId, report]) => {
                 console.log(`\n=== Mode: ${modeId} ===`);
-                this.printSummary(report);
+                this.printSummary(report, options.brief === true);
             });
         }
         if (options.out) {
@@ -621,9 +625,9 @@ export class SimCommand implements CliCommandHandling {
         };
     }
 
-    private printSummary(report: SimulationReport): void {
+    private printSummary(report: SimulationReport, brief = false): void {
         for (const line of describeSimulationDiagnostics(report)) console.log(`  ${line}`);
-        for (const line of describeFeatureAnalytics(report.analytics)) console.log(`  ${line}`);
+        if (!brief) for (const line of describeFeatureAnalytics(report.analytics)) console.log(`  ${line}`);
         console.log(`Simulated "${report.game.name}" (id: "${report.game.id}", v${report.game.version})`);
         const accepted = report.sampling?.acceptedSubrounds;
         let roundsSuffix = "";
@@ -685,7 +689,7 @@ export class SimCommand implements CliCommandHandling {
             console.log(`  pokie version   ${report.reproducibility.pokieVersion}`);
         }
 
-        if (report.breakdown) {
+        if (!brief && report.breakdown) {
             console.log("\nBreakdown:");
             Object.entries(report.breakdown.components).forEach(([category, component]) => {
                 const ownStakeRtp = component.totalBet === 0 ? "n/a" : `${(component.rtp * 100).toFixed(2)}%`;
@@ -703,7 +707,7 @@ export class SimCommand implements CliCommandHandling {
             }
         }
 
-        if (report.jackpot) {
+        if (!brief && report.jackpot) {
             console.log(
                 `\nJackpot: awards ${report.jackpot.awardCount}, total awarded ${report.jackpot.totalAwarded.toFixed(2)}, ` +
                     `total contributed ${report.jackpot.totalContributed.toFixed(2)}, contribution ${(report.jackpot.contribution * 100).toFixed(4)}pp`,
@@ -724,5 +728,6 @@ export class SimCommand implements CliCommandHandling {
             console.log("\nWarnings:");
             report.warnings.forEach((warning) => console.log(`  - ${warning}`));
         }
+        if (brief) console.log('\nBrief summary: rerun without --brief, or use "pokie report <report.json> --format markdown" for the full appendix.');
     }
 }

@@ -26,6 +26,7 @@ import {
 } from "@fromstan/pokie";
 import {Command} from "commander";
 import path from "path";
+import fs from "fs";
 import {OutcomeLibraryCommand} from "./OutcomeLibraryCommand.js";
 import {StakeEngineCommand} from "./StakeEngineCommand.js";
 import {ParCommand} from "./ParCommand.js";
@@ -39,7 +40,15 @@ import {quoteShellArgument} from "./internal/quoteShellArgument.js";
 const TARGET_TYPES: readonly OutputFormat[] = ADVERTISED_BUILD_TARGETS;
 
 const USAGE = "Usage: pokie build <project> --target <format> [--exact | --sample <n> --seed <string>] [--out <path>] [--dry-run] [--portable]";
-const TARGET_HINT = `--target must be one of: ${TARGET_TYPES.join(", ")}.`;
+const TARGET_LABELS: Record<OutputFormat, string> = {
+    blueprint: "game design JSON",
+    tsPackage: "TypeScript game package",
+    outcomeLibrary: "outcome table / Outcome Library",
+    stakeAdapter: "Stake Engine export",
+    parWorkbook: "PAR workbook",
+    wasm: "portable WASM build",
+};
+const TARGET_HINT = `--target must be one of: ${TARGET_TYPES.map(target => `${target} (${TARGET_LABELS[target]})`).join(", ")}.`;
 const PROJECT_HINT =
     "<project> is a POKIE game design, game package, outcome library, PAR workbook, Stake Engine export or WASM build. " +
     'Run "pokie build --help" for the supported conversions.';
@@ -48,6 +57,16 @@ const PROJECT_HINT =
 // file extension, every other target's default is just a bare directory name.
 const PAR_WORKBOOK_DEFAULT_EXTENSION = ".xlsx";
 const WASM_DEFAULT_EXTENSION = ".wasm";
+
+type PokieProjectForBuild = Pick<PokieProject, "type" | "rootPath">;
+type ScopeGeneratorSummary = {
+    readonly strategy: string;
+    readonly sampledRawCount: number | string;
+    readonly totalOutcomeSpaceSize: number | string;
+    readonly sourceFeatures?: readonly string[];
+};
+type ScopeModeSummary = {readonly modeName: string; readonly generator?: ScopeGeneratorSummary};
+type ScopeManifestSummary = {readonly modes: readonly ScopeModeSummary[]};
 
 type BuildOptions = {target?: OutputFormat; out?: string; dryRun?: boolean; exact?: boolean; sample?: bigint; seed?: string; portable?: boolean};
 
@@ -279,7 +298,7 @@ export class BuildCommand implements CliCommandHandling {
         }
         console.log(dryRun
             ? `Dry run -- would build "${target}" from "${source}" to "${destination}". No files written.`
-            : `Artifact "${target}" built in "${destination}".`);
+            : `Build output "${target}" built in "${destination}".`);
         return 0;
     }
 
@@ -461,6 +480,10 @@ export class BuildCommand implements CliCommandHandling {
         if (result.importedBlueprintPath !== undefined) console.log(`  imported Blueprint ${result.importedBlueprintPath}`);
         if (result.packageExtraction) this.printExtraction(result.packageExtraction);
         if (result.conversionEvidencePath !== undefined) console.log(`  conversion evidence ${result.conversionEvidencePath}`);
+        const manifest = target === "outcomeLibrary"
+            ? result.outcomeLibraryManifest ?? this.readOutcomeLibraryManifest(result.outputPath)
+            : undefined;
+        this.printOutcomeScope({...result, ...(manifest === undefined ? {} : {outcomeLibraryManifest: manifest})}, this.sourceFeatureNames(project));
 
         if (result.reusedCompatibleProject) {
             console.log(`  requested root   ${result.requestedDestinationPath}`);
@@ -469,11 +492,69 @@ export class BuildCommand implements CliCommandHandling {
 
         console.log(
             result.reusedCompatibleProject
-                ? `\nArtifact "${target}" reused compatible Outcome Project "${result.outputPath}" instead of writing "${result.requestedDestinationPath}".`
-                : `\nArtifact "${target}" built in "${result.outputPath}".`,
+                ? `\nBuild output "${target}" reused compatible Outcome Project "${result.outputPath}" instead of writing "${result.requestedDestinationPath}".`
+                : `\nBuild output "${target}" built in "${result.outputPath}".`,
         );
 
         return 0;
+    }
+
+    private sourceFeatureNames(project: PokieProjectForBuild): readonly string[] | undefined {
+        if (project.type !== "blueprint") return undefined;
+        try {
+            const blueprint = this.loadBlueprint(project.rootPath) as GameBlueprint;
+            const laterSettling = new Set(["freeGames"]);
+            const features = Object.keys(blueprint.mechanics ?? {})
+                .filter((key) => laterSettling.has(key) && Reflect.get(blueprint.mechanics as object, key) !== undefined)
+                .sort();
+            return features.length === 0 ? undefined : features;
+        } catch {
+            return undefined;
+        }
+    }
+
+    private readOutcomeLibraryManifest(outputPath: string): ScopeManifestSummary | undefined {
+        try {
+            const parsed = JSON.parse(fs.readFileSync(path.join(outputPath, "index.json"), "utf-8")) as {modes?: unknown};
+            if (!Array.isArray(parsed.modes)) return undefined;
+            return {modes: parsed.modes as readonly ScopeModeSummary[]};
+        } catch {
+            return undefined;
+        }
+    }
+
+    private printOutcomeScope(result: {
+        readonly outcomeLibraryManifest?: {readonly modes: readonly {readonly modeName: string; readonly generator?: ScopeGeneratorSummary}[]};
+        readonly stakeManifest?: {readonly modes: readonly {readonly name: string; readonly generator?: ScopeGeneratorSummary}[]};
+    }, fallbackFeatures?: readonly string[]): void {
+        const entries = result.stakeManifest?.modes.map((mode) => ({modeName: mode.name, generator: mode.generator}))
+            ?? result.outcomeLibraryManifest?.modes.map((mode) => ({modeName: mode.modeName, generator: mode.generator}))
+            ?? [];
+        if (entries.length === 0) return;
+        let sampled = false;
+        let featureScope = false;
+        for (const entry of entries) {
+            const generator = entry.generator;
+            const features = generator?.sourceFeatures ?? fallbackFeatures;
+            if (generator === undefined) {
+                console.log(`  coverage         ${entry.modeName}: coverage metadata unavailable`);
+            } else if (generator.strategy === "exact") {
+                console.log(`  coverage         ${entry.modeName}: exact enumeration (${generator.totalOutcomeSpaceSize} raw outcome(s))`);
+            } else {
+                sampled = true;
+                console.log(`  coverage         ${entry.modeName}: sampled (${generator.sampledRawCount} deterministic draws from ${generator.totalOutcomeSpaceSize}); not exact`);
+            }
+            if ((features?.length ?? 0) > 0) {
+                featureScope = true;
+                console.log(`  feature scope    ${entry.modeName}: paid-spin only; later-settling feature(s) ${features!.join(", ")} are not included in these weights`);
+            }
+        }
+        if (sampled) {
+            console.log("  warning          a sampled Outcome Library is an estimate, not exact game RTP; build an exact Outcome Library first when the full space fits.");
+        }
+        if (featureScope) {
+            console.log("  warning          whole-round RTP (including feature payouts) is not established by this source; use Simulation or exact feature derivation.");
+        }
     }
 
     // This is intentionally checked before resolving/loading a project: malformed sampled invocations are

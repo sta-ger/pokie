@@ -52,6 +52,8 @@ export type BuildOutputResult = {
     readonly conversionEvidencePath?: string;
     /** Durable imported Blueprint retained with a PAR-derived downstream output. */
     readonly importedBlueprintPath?: string;
+    /** Native Outcome Library index, present for a successful managed Outcome Library build. */
+    readonly outcomeLibraryManifest?: import("../weightedoutcome/folder/OutcomeLibraryFolderIndex.js").OutcomeLibraryFolderIndex;
     /** Stake publication evidence, present only for a successful Stake export. */
     readonly stakeManifest?: import("../stakeengine/StakeEngineInfo.js").StakeEngineInfo;
     readonly stakeFiles?: readonly string[];
