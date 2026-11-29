@@ -65,6 +65,16 @@ export type GameBlueprintMechanics = FeatureChains & {
     jackpot?: GameBlueprintJackpot;
 };
 
+/**
+ * Whole-paid-round payout cap, expressed in bet multiples. The generated session caps the total
+ * credited payout of one paid round (including free spins and other feature settlement) and the
+ * Studio math paths see the same capped result. This is a game rule, not a market-side post-process.
+ */
+export type GameBlueprintMaxWin = {
+    value: number;
+    unit: "betMultiple";
+};
+
 // The minimal vertical-slice authoring format for "pokie build": reels/rows, symbols, paylines,
 // paytable, and reel strips/weights for a standard line-pay video slot. Optional fields fall back
 // to VideoSlotConfig's own defaults (horizontal paylines, the built-in weighted reel generator).
@@ -104,6 +114,8 @@ export type GameBlueprint = {
     symbolWeights?: Record<string, number>;
     availableBets?: number[];
     winModel?: GameBlueprintWinModel;
+    /** Optional whole-paid-round payout cap; absent means no authored runtime cap. */
+    maxWin?: GameBlueprintMaxWin;
     mechanics?: GameBlueprintMechanics;
     // Selectable bet modes (e.g. base game, ante bet, buy-the-feature). Always exposed via the
     // optional PokieGame.getBetModes() as declarative data; additionally wired into a real,

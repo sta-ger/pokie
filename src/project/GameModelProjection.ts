@@ -12,7 +12,7 @@ import type {ReelStripSymbolWeightsConversionDiagnostic} from "../reels/ReelStri
 // projection already says.
 export type GameModelSection<T> = {status: "available"; data: T} | {status: "unavailable"; reason: string};
 
-export type GameModelBasics = {id?: string; name?: string; version?: string; description?: string; author?: string};
+export type GameModelBasics = {id?: string; name?: string; version?: string; description?: string; author?: string; maxWin?: number};
 
 export type GameModelWinModel = {type: "lines" | "ways" | "clusters"; minimumClusterSize?: number};
 

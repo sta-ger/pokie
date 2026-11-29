@@ -78,6 +78,67 @@ describe("ProjectOptimizationService.support", () => {
         expect(result.evidence?.contributions?.truncated).toBe(false);
     });
 
+    it("caps exact payouts at the authored max-win multiplier", async () => {
+        const source = path.join(directory, "capped.blueprint.json");
+        fs.writeFileSync(source, JSON.stringify({...optimizationBlueprint(), maxWin: {value: 1.5, unit: "betMultiple"}}));
+        const project = await new ProjectTargetResolver().resolve(source);
+        if (project === undefined) throw new Error("Failed to resolve the capped fixture project.");
+        const request = {
+            targets: [{metric: "maxWin" as const, unit: "betMultiple" as const, value: 1.5, tolerance: {kind: "absolute" as const, value: 0.001}}],
+            policy: {
+                strategy: "exact-finite-v1" as const,
+                seed: "max-win-cap",
+                budget: 1,
+                maxOutcomes: 100,
+                mode: "base",
+                stake: 1,
+                scope: "paid-entry" as const,
+                tunables: [{path: "/paytable/A/2", values: [2]}],
+                locks: [],
+            },
+        };
+
+        const result = await service.optimize(project, request);
+
+        expect(result.status).toBe("success");
+        expect(result.evidence?.measured?.[0]).toBeCloseTo(1.5, 12);
+    });
+
+    it("measures exactly capped volatility and feature frequency", async () => {
+        const source = path.join(directory, "free-games-targets.blueprint.json");
+        fs.writeFileSync(source, JSON.stringify(freeGamesOptimizationBlueprint()));
+        const project = await new ProjectTargetResolver().resolve(source);
+        if (project === undefined) throw new Error("Failed to resolve the free-games fixture project.");
+        const awardPath = "/mechanics/freeGames/awardsByCount/3";
+        const featureRequest = {
+            targets: [{metric: "featureFrequency" as const, unit: "ratio" as const, value: 0.1, tolerance: {kind: "absolute" as const, value: 1}, event: "freeGamesTriggered"}],
+            policy: {
+                strategy: "exact-finite-v1" as const,
+                seed: "feature-frequency",
+                budget: 1,
+                maxOutcomes: 1000,
+                mode: "base",
+                stake: 1,
+                scope: "paid-entry" as const,
+                tunables: [{path: awardPath, values: [8]}],
+                locks: [],
+            },
+        };
+        const featureSupport = await service.support(project, featureRequest);
+        expect(featureSupport.supported).toBe(true);
+        const featureResult = await service.optimize(project, featureRequest);
+        expect(featureResult.status).toBe("success");
+        expect(featureResult.evidence?.measured?.[0]).toBeGreaterThan(0);
+
+        const volatilityRequest = {
+            ...featureRequest,
+            targets: [{metric: "volatility" as const, unit: "standardDeviation" as const, value: 1, tolerance: {kind: "absolute" as const, value: 10}}],
+        };
+        const volatilityResult = await service.optimize(project, volatilityRequest);
+        expect(volatilityResult.status).toBe("success");
+        expect(volatilityResult.evidence?.measured?.[0]).toBeGreaterThanOrEqual(0);
+    });
+
     it("offers free-game awards as writable fields and tunes total RTP on a whole paid round", async () => {
         const source = path.join(directory, "free-games.blueprint.json");
         fs.writeFileSync(source, JSON.stringify(freeGamesOptimizationBlueprint()));

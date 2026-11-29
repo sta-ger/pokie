@@ -26,6 +26,7 @@ import {BetModesConfig} from "../session/videoslot/betmode/BetModesConfig.js";
 import {PerModeForcedFeatureEntryHandler} from "../session/videoslot/betmode/PerModeForcedFeatureEntryHandler.js";
 import {FreeGamesForcedFeatureEntryHandler} from "../session/videoslot/betmode/FreeGamesForcedFeatureEntryHandler.js";
 import {VideoSlotWithJackpotSession} from "../session/videoslot/jackpot/VideoSlotWithJackpotSession.js";
+import {VideoSlotWithMaxWinSession} from "../session/videoslot/maxwin/VideoSlotWithMaxWinSession.js";
 import {FixedJackpotPool} from "../session/videoslot/jackpot/FixedJackpotPool.js";
 import {AccumulatingJackpotPool} from "../session/videoslot/jackpot/AccumulatingJackpotPool.js";
 import {PercentageOfBetJackpotContributor} from "../session/videoslot/jackpot/PercentageOfBetJackpotContributor.js";
@@ -67,7 +68,10 @@ export function createAuthoredSession(
         ?? blueprint.reelStrips!.map(strip => new SymbolsSequence().fromArray(strip)));
     const free = blueprint.mechanics?.freeGames;
     const resolved = free ? new VideoSlotWithFreeGamesConfig(config, {}) : config;
-    if (free && resolved instanceof VideoSlotWithFreeGamesConfig) for (const [count, grant] of Object.entries(free.awardsByCount)) resolved.setFreeGamesForScatters(free.scatterSymbol, Number(count), grant);
+    if (free && resolved instanceof VideoSlotWithFreeGamesConfig) {
+        for (const [count, grant] of Object.entries(free.awardsByCount)) resolved.setFreeGamesForScatters(free.scatterSymbol, Number(count), grant);
+        if (free.maxFreeGames !== undefined) resolved.setMaxFreeGames(free.maxFreeGames);
+    }
     const generator = new SymbolsCombinationsGenerator(resolved, random);
     const calculator = new VideoSlotWinCalculator(resolved, undefined, undefined, undefined, undefined, undefined, {
         sharedMathModel: model,
@@ -88,5 +92,6 @@ export function createAuthoredSession(
     })), modes.defaultModeId), new PerModeForcedFeatureEntryHandler(new Map(modes.buyFeatureModes.map(mode => [mode.id, new FreeGamesForcedFeatureEntryHandler(mode.forcedFreeGames)]))));
     const jackpot = blueprint.mechanics?.jackpot;
     if (jackpot) session = new VideoSlotWithJackpotSession(session, [jackpot.pool.type === "fixed" ? new FixedJackpotPool(jackpot.pool.id, jackpot.pool.amount) : new AccumulatingJackpotPool(jackpot.pool.id, jackpot.pool.seedValue)], new PercentageOfBetJackpotContributor(jackpot.contribution.percentage), new SymbolCountJackpotTrigger(jackpot.trigger.symbolId, jackpot.trigger.minimumCount), new SingleTierJackpotAwarding());
+    if (blueprint.maxWin !== undefined) session = new VideoSlotWithMaxWinSession(session, blueprint.maxWin.value);
     return {session, generator, calculator, dispose: () => calculator.disposeSharedMath()};
 }

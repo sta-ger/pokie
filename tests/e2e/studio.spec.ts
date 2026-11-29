@@ -1566,6 +1566,10 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
         timeout: 30_000,
     });
     await expect(page.getByText(/reports exact total RTP/).first()).toBeVisible();
+    await page.getByRole("combobox", {name: "Metric"}).click();
+    await page.getByRole("option", {name: "Bonus trigger frequency"}).click();
+    await expect(page.getByRole("combobox", {name: "Feature event"})).toHaveValue("Free games triggered");
+    await expect(page.getByText(/Targeting Bonus trigger frequency/)).toBeVisible();
 
     await page.getByRole("button", {name: "Simulation", exact: true}).click();
     const change = page.getByRole("button", {name: "Change settings", exact: true});

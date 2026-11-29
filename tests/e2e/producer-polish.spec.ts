@@ -118,6 +118,24 @@ test("ordinary bets are distinguished from optional bet modes", async ({page}) =
     await expect(page.getByText(/No separate bet modes are configured/)).toBeVisible();
 });
 
+test("an authored max-win cap is saved and used by exact math", async ({page}) => {
+    test.setTimeout(180_000);
+    const id = `cap-model-${Date.now()}`;
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill(id);
+    await page.getByLabel("Game name").fill("Cap Model");
+    await page.getByLabel("Max win cap").fill("10");
+    await page.getByLabel("Max win cap").press("Tab");
+    await expect(page.getByLabel("Max win cap")).toHaveValue("10");
+    await page.getByRole("button", {name: "Create game design"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+    await page.getByRole("button", {name: "Compute exact outcome table"}).click();
+    await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 180_000});
+    await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("Max win (× bet)");
+    await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("10.0000");
+});
+
 test("unsaved changes are visible in the Design Game action bar", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();

@@ -1,4 +1,5 @@
 import {Button, Group, SimpleGrid, Text, TextInput} from "@mantine/core";
+import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {useEffect, useRef} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {fieldErrorMessage, fieldWarningMessage} from "../../domain/interpret/BlueprintSections";
@@ -8,6 +9,13 @@ import {PageSection} from "../common/PageSection";
 
 function toRecordCopy(value: unknown): Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value) ? {...(value as Record<string, unknown>)} : {};
+}
+
+function readMaxWin(blueprint: Record<string, unknown>): number | undefined {
+    const maxWin = blueprint.maxWin;
+    if (typeof maxWin !== "object" || maxWin === null || Array.isArray(maxWin)) return undefined;
+    const value = (maxWin as Record<string, unknown>).value;
+    return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
 type InfoField = "id" | "name" | "version" | "description" | "author";
@@ -49,6 +57,7 @@ export function MetadataFieldset({
         gameIdRef.current?.scrollIntoView({behavior: "smooth", block: "center"});
     }, [suggestedGameId]);
     const readInfo = (field: InfoField): string => (typeof info[field] === "string" ? (info[field] as string) : "");
+    const maxWin = readMaxWin(blueprint);
 
     const setInfoField = (field: InfoField, value: string): void => {
         if (readInfo(field) === value) return;
@@ -142,6 +151,35 @@ export function MetadataFieldset({
                     onChange={(event) => setInfoField("author", event.currentTarget.value)}
                 />
             </SimpleGrid>
+            <Group align="end" gap="xs" mt="sm" wrap="wrap">
+                <BufferedNumberInput
+                    aria-label="Max win cap"
+                    label="Max win cap (× bet, optional)"
+                    description="Caps the total payout of one paid round, including free games. Leave blank for no authored cap."
+                    value={maxWin ?? ""}
+                    min={0.01}
+                    step={1}
+                    onCommit={(value) => {
+                        if (!Number.isFinite(value) || value <= 0) return;
+                        mutate((b) => {
+                            b.maxWin = {value, unit: "betMultiple"};
+                        });
+                    }}
+                    error={fieldErrorMessage(issues, "maxWin.value")}
+                />
+                {maxWin !== undefined && (
+                    <Button
+                        variant="subtle"
+                        size="xs"
+                        onClick={() => mutate((b) => {
+                            Reflect.deleteProperty(b, "maxWin");
+                        })}
+                    >
+                        Remove cap
+                    </Button>
+                )}
+            </Group>
+            <FieldWarningText message={fieldWarningMessage(issues, "maxWin")} />
         </PageSection>
     );
 }

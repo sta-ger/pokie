@@ -35,6 +35,13 @@ function codesOf(issues: {code: string}[]): string[] {
 describe("GameBlueprintValidator", () => {
     const validator = new GameBlueprintValidator();
 
+    it("accepts a bet-multiple max-win cap and rejects malformed values", () => {
+        expect(validator.validate({...validBlueprint(), maxWin: {value: 500, unit: "betMultiple"}})).toEqual([]);
+        expect(codesOf(validator.validate({...validBlueprint(), maxWin: {value: 0, unit: "betMultiple"}}))).toContain("blueprint-maxwin-invalid");
+        expect(codesOf(validator.validate({...validBlueprint(), maxWin: {value: 500, unit: "currency"}}))).toContain("blueprint-maxwin-unit");
+        expect(codesOf(validator.validate({...validBlueprint(), maxWin: {value: 500, unit: "betMultiple", scope: "logical-round"}}))).toContain("blueprint-maxwin-invalid");
+    });
+
     it("warns when an unbounded free-games feature is expected to retrigger supercritically", () => {
         const blueprint = {
             ...validBlueprint(),

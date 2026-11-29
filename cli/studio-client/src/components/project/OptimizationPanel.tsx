@@ -31,6 +31,7 @@ import type {
 } from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {isOptimizationResultStale} from "../../domain/optimizationResultFreshness";
+import {describeFeatureEventLabel} from "../../domain/featureEventLabels";
 import {describeCandidatePaytableSanityWarning} from "../../domain/optimizationCandidateSanity";
 import {CANDIDATE_ROUNDING_OPTIONS, suggestTunableCandidates, type CandidateRounding} from "../../domain/optimizationCandidates";
 import {suggestNextTunableValue} from "../../domain/optimizationSuggestion";
@@ -609,6 +610,7 @@ export function OptimizationPanel({
     const exactPaidRtp = exactMathView?.analysis.rtp;
     const exactFreeGames = exactMathView?.freeGamesRtp?.status === "available" ? exactMathView.freeGamesRtp : undefined;
     const exactTotalRtp = exactFreeGames?.totalRtp;
+    const featureEvents = exactMathView?.featureEvents ?? [];
     const domainSize = request === undefined ? 0 : optimizationDomainSize(request.policy);
     const selectedPaths = request?.policy.tunables.map((tunable) => tunable.path) ?? [];
     const freeGamesConfigured = hasFreeGames(model);
@@ -1071,6 +1073,7 @@ export function OptimizationPanel({
                                     data={OPTIMIZATION_METRICS.map((option) => ({
                                         value: option.metric,
                                         label: option.label,
+                                        disabled: option.metric === "featureFrequency" && featureEvents.length === 0 && targetMetric?.metric !== "featureFrequency",
                                     }))}
                                     value={targetMetric.metric}
                                     allowDeselect={false}
@@ -1078,7 +1081,14 @@ export function OptimizationPanel({
                                         const option = OPTIMIZATION_METRICS.find((entry) => entry.metric === metric);
                                         if (option === undefined) return;
                                         updateRequest((next) => {
-                                            next.targets[0] = defaultTargetForMetric(option);
+                                            const target = defaultTargetForMetric(option);
+                                            if (target.metric === "featureFrequency") {
+                                                const event = exactMathView?.featureEvents?.[0]?.key;
+                                                if (event !== undefined) target.event = event;
+                                                // A trigger frequency describes the paid entry, not the whole round.
+                                                next.policy.scope = "paid-entry";
+                                            }
+                                            next.targets[0] = target;
                                         });
                                     }}
                                 />
@@ -1119,6 +1129,32 @@ export function OptimizationPanel({
                                     }}
                                 />
                             </Group>
+                        )}
+                        {targetMetric?.metric === "featureFrequency" && target !== undefined && (
+                            featureEvents.length > 0 ? (
+                                <Select
+                                    label="Feature event"
+                                    description="Bonus trigger frequency is measured per paid spin for this exact feature event."
+                                    data={featureEvents.map((event) => ({
+                                        value: event.key,
+                                        label: describeFeatureEventLabel(event.key),
+                                    }))}
+                                    value={target.event ?? null}
+                                    allowDeselect={false}
+                                    mt="sm"
+                                    onChange={(event) => {
+                                        if (event === null) return;
+                                        updateRequest((next) => {
+                                            next.targets[0].event = event;
+                                        });
+                                    }}
+                                />
+                            ) : (
+                                <Alert color="yellow" variant="light" mt="sm" title="No feature trigger in the exact table">
+                                    This saved design has no exact feature events yet. Add the bonus mechanic and compute
+                                    the exact outcome table before targeting its trigger frequency.
+                                </Alert>
+                            )
                         )}
                         {targetMetric !== undefined && target !== undefined && (
                             <Text size="xs" c="dimmed" mt={4}>

@@ -1017,6 +1017,7 @@ function BasicsSection({section}: {section: GameModelProjection["basics"]}) {
             <Text size="sm">Version: {section.data.version ?? "(none)"}</Text>
             <Text size="sm">Description: {section.data.description ?? "(none)"}</Text>
             <Text size="sm">Author: {section.data.author ?? "(none)"}</Text>
+            <Text size="sm">Max win cap: {section.data.maxWin === undefined ? "none" : `${section.data.maxWin}× bet`}</Text>
         </>
     );
 }
