@@ -122,10 +122,10 @@ session's codec does **not** automatically cover the decorator's hidden state:
   `LegacyWinComponent` makes the extra payout explainable to simulation, reports and replay.
 - **Rollback** — if you change decorator state during a round, override `createStepRollback()` (or restore it in
   your own `play()` failure path) so a rejected step cannot leave a half-counted meter behind.
-- **Durable recovery** — a decorator with persistent state must implement a complete session codec and schema,
-  declare `getSessionStateSchema()`, validate restored state in `validateLiveSessionState()` (or the custom
-  schema validator), and run through `SessionRuntime`/`SpinCommandHandler`. Do not inherit the base schema and
-  claim durability for state it cannot encode. A package that omits the schema deliberately stays live-only.
+- **Durable recovery** — the session must implement a complete codec, the package must declare
+  `getSessionStateSchema()`, restore validation must run in `validateLiveSessionState()` (or the custom schema
+  validator), and execution must go through `SessionRuntime`/`SpinCommandHandler`. Do not inherit the base schema
+  and claim durability for state it cannot encode. A package that omits the schema deliberately stays live-only.
 - **Simulation categories** — `getSimulationCategory()` is asked *before* the next `play()`. Return an empty
   string when the decorator has no opinion for that round, and let the base/free-games fallback decide.
 
