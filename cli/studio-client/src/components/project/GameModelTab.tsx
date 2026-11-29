@@ -573,6 +573,11 @@ export function GameModelTab({
                             : undefined)
                     }
                     onPreviewRetry={previewBlueprintError ? loadPreviewBlueprint : undefined}
+                    onOpenExactMathOverview={projectRoot === undefined ? undefined : () => {
+                        navigate(`/project/${encodeURIComponent(projectRoot)}/overview`, {
+                            state: {exactMathAfterOpen: true},
+                        });
+                    }}
                     edit={
                         editable
                             ? {

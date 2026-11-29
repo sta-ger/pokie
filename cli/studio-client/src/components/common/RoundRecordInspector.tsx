@@ -52,7 +52,7 @@ const COMPARISON_BANNER: Record<ReplayComparisonView["status"], {color: string; 
     partial: {
         color: "yellow",
         icon: <IconAlertTriangle size={16} />,
-        title: "Incomplete comparison -- every available dimension agrees, but some couldn't be checked",
+        title: "Partial comparison — every available dimension agrees; some optional evidence was not recorded",
     },
     unavailable: {color: "blue", icon: <IconInfoCircle size={16} />, title: "Exact comparison unavailable"},
 };
@@ -120,7 +120,7 @@ export function RoundRecordInspector({
         comparisonBanner = {
             color: "teal",
             icon: <IconCircleCheck size={16} />,
-            title: "Audit verified — complete operation; only an optional side snapshot could not be compared",
+            title: "Audit verified — the recorded operation reproduced; optional evidence was not compared",
         };
     }
 

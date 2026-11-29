@@ -338,10 +338,21 @@ export function describeReplayComparison(expected: ComparableReplayResult, repro
         // public before/after session snapshots. If either side lacks them, the comparison is incomplete
         // rather than a blanket "Match" -- the same honesty the completeness row already shows.
         const state = compareStatePair(expected.stateBefore, expected.stateAfter, reproduced.stateBefore, reproduced.stateAfter);
+        // The shared audit verifier confirms the recorded operation, not an optional RNG/reel-stop
+        // trace. Saying "match" when neither side recorded that trace reads as a stronger claim than
+        // the evidence supports; report it as not applicable unless both traces actually exist.
+        const expectedTrace = extractDeterministicReelStops(expected.artifact?.debug);
+        const reproducedTrace = extractDeterministicReelStops(reproduced.artifact?.debug);
+        const rngReelStops: ComparisonDimensionResult = expectedTrace === undefined || reproducedTrace === undefined
+            ? {
+                status: "notApplicable",
+                reason: "The audit verifier confirms the recorded operation. An optional RNG/reel-stop trace was not recorded on both sides, so it is not compared.",
+            }
+            : compareRngReelStopsDimension(expected.artifact?.debug, reproduced.artifact?.debug);
         const dimensions: ReplayComparisonDimensions = {
             screen: {status: "match"}, wins: {status: "match"}, totalPayout: {status: "match"},
             steps: {status: "match"}, featureEvents: {status: "match"}, state,
-            rngReelStops: {status: "match"},
+            rngReelStops,
         };
         let status: ReplayComparisonView["status"] = "match";
         if (state.status === "mismatch") status = "mismatch";
@@ -866,7 +877,7 @@ function describeComparableCapability(
     }
     if (comparison.status === "partial") {
         return {status: "bestEffort", reason: comparison.auditVerified === true
-            ? "Audit verified -- the complete operation reproduced; only an optional side snapshot could not be compared."
+            ? "Audit verified -- the recorded operation reproduced; optional evidence may be missing. The comparison lists what was actually checked."
             : "Partially verified -- at least one dimension was unavailable to compare."};
     }
     if (comparison.status === "mismatch") {

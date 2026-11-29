@@ -1,4 +1,4 @@
-import {Alert, Button, Progress, SimpleGrid, Text, Title} from "@mantine/core";
+import {Alert, Button, Group, Progress, SimpleGrid, Text, Title} from "@mantine/core";
 import {useEffect, useRef, useState} from "react";
 import {formatAnalysisNumber} from "../../../../../src/internal/formatAnalysisNumber";
 import {describeRtpSanityWarning} from "../../../../../src/reporting/describeRtpSanityWarning";
@@ -33,6 +33,7 @@ export function BlueprintMathPreviewPanel({
     disabledReason,
     onRetryDisabled,
     onStatusChange,
+    onOpenOverview,
 }: {
     blueprint: unknown;
     /** "saved" keeps the same preview mounted after a Game Model save; "draft" is Design Game. */
@@ -45,6 +46,12 @@ export function BlueprintMathPreviewPanel({
     /** Offered only for a failed saved-design load, never while the first read is still in flight. */
     onRetryDisabled?: () => void;
     onStatusChange?: (status: BlueprintMathPreviewStatus) => void;
+    /**
+     * Optional "keep this result" handoff for an already-saved design. The preview deliberately never
+     * writes the project's outcome table; this opens the Overview with the exact-table action armed.
+     * Omitted for an unsaved draft (Save already continues the preview in its new workspace).
+     */
+    onOpenOverview?: () => void;
 }) {
     const fetchImpl = useStudioApi();
     const [state, setState] = useState<PreviewState>({status: "idle"});
@@ -275,9 +282,16 @@ export function BlueprintMathPreviewPanel({
                     </SimpleGrid>
                     <Text size="xs" c="dimmed" mt="xs">
                         {mode === "saved"
-                            ? "Preview only — these figures are not the project's stored outcome table. Use Compute exact outcome table on Overview to write it."
+                            ? "Preview only — this does not write the project's saved exact table. Use “Compute exact outcome table” on Overview; it also saves the table for Simulation, Replay and PAR."
                             : "Draft only — nothing was saved. Exact for the values currently applied to this draft."}
                     </Text>
+                    {mode === "saved" && onOpenOverview !== undefined && (
+                        <Group mt="sm">
+                            <Button size="xs" variant="default" onClick={onOpenOverview}>
+                                Open Overview to save the exact table
+                            </Button>
+                        </Group>
+                    )}
                     <Text size="xs" c="dimmed" mt={4}>
                         Volatility is the standard deviation of payout per round, in bet units. Max win can exceed the
                         largest paytable entry when several lines win in the same round. With a cap, the whole-round

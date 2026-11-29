@@ -146,11 +146,17 @@ function existingManagedBlueprintIsOpenable(
 // currently-unused managed destination, so accepting it cannot itself collide; the caller still has to
 // change the design's own info.id (we never rewrite a deliberate id behind the author's back).
 function suggestAvailableManagedGameId(pathResolver: PokiePathResolver, baseName: string): string | undefined {
-    for (let suffix = 2; suffix <= 1000; suffix++) {
+    // A busy POKIE Projects folder can easily contain a long run of prior `starter-slot-N` trials
+    // (the producer's own test runs). Do not give up after the first thousand and leave the author
+    // with "choose an id" when a free sibling is still one number away.
+    for (let suffix = 2; suffix <= 10_000; suffix++) {
         const candidate = `${baseName}-${suffix}`;
         const resolved = pathResolver.resolveIndependentProjectDirectory(candidate);
         if (resolved.status !== "valid") continue;
-        if (!fs.existsSync(path.join(resolved.directory, "blueprint.json"))) return candidate;
+        // A directory that already exists is not a safe one-click suggestion, even if it has no
+        // blueprint.json yet (an older/other project shape, a PAR workbook, or a half-created folder).
+        // Suggesting it made the previous collision retry fail again with the very same id.
+        if (!fs.existsSync(resolved.directory)) return candidate;
     }
     return undefined;
 }

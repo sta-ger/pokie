@@ -47,7 +47,7 @@ export function usePlaySession(onRoundRecorded?: () => void) {
     const {begin: beginSpin, end: endSpin} = useDoubleSubmitGuard();
 
     const newSession = useCallback(
-        (seed?: string, modeName?: string, checkpoint?: unknown) => {
+        (seed?: string, modeName?: string, checkpoint?: unknown, startingCredits?: number) => {
             if (!beginNewSession()) {
                 return;
             }
@@ -56,7 +56,7 @@ export function usePlaySession(onRoundRecorded?: () => void) {
             const subject = checkpoint === undefined ? "This session" : "Checkpoint restore";
             setScenarioSummary(undefined);
             setSession({status: "loading", ...(previousSession === undefined ? {} : {previousSession})});
-            createPlaySession(fetchImpl, seed, modeName, checkpoint)
+            createPlaySession(fetchImpl, seed, modeName, checkpoint, startingCredits)
                 .then((result) => {
                     if (requestId !== requestIdRef.current) {
                         return;

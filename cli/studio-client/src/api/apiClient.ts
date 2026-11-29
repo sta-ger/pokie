@@ -1091,13 +1091,16 @@ export type PlaySpinResult =
 // Studio's own API, never PokieDevServer's own HTTP contract (see StudioPlayService's own doc comment).
 // Every outcome is a typed result, never thrown -- "no-active-project" is the one precondition this
 // route actually has (a project being open at all).
-export async function createPlaySession(fetchImpl: FetchLike, seed?: string | number, modeName?: string, checkpoint?: unknown): Promise<PlaySessionResult> {
+export async function createPlaySession(fetchImpl: FetchLike, seed?: string | number, modeName?: string, checkpoint?: unknown, startingCredits?: number): Promise<PlaySessionResult> {
     const requestBody: Record<string, unknown> = {};
     if (seed !== undefined) {
         requestBody.seed = seed;
     }
     if (modeName !== undefined) {
         requestBody.modeName = modeName;
+    }
+    if (startingCredits !== undefined) {
+        requestBody.startingCredits = startingCredits;
     }
     const response = await fetchImpl(checkpoint === undefined ? "/api/project/play/session" : "/api/project/play/session/restore", {
         method: "POST",

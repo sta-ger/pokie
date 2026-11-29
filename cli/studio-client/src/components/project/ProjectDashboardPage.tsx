@@ -1670,9 +1670,9 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                     sessionId={play.sessionId}
                                     scenarioSummary={play.scenarioSummary}
                                     sessionNotice={playResetNotice}
-                                    onNewSession={(seed, modeName) => {
+                                    onNewSession={(seed, modeName, startingCredits) => {
                                         setPlayResetNotice(undefined);
-                                        play.newSession(seed, modeName);
+                                        play.newSession(seed, modeName, undefined, startingCredits);
                                     }}
                                     onRestore={header.status === "loaded" && header.type === "wasm" && header.capabilities.includes("wasm.runtime.serialize") ? play.restore : undefined}
                                     onSpin={play.spin}
@@ -1680,6 +1680,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                     onFindSymbolWin={play.findSymbolWin}
                                     onFindFreeGames={play.findFreeGames}
                                     availableModes={outcomeLibraryModes}
+                                    canSetStartingCredits={header.status === "loaded" && header.type !== "wasm"}
                                 />
                             )}
                             {activeTab === "simulation" && (

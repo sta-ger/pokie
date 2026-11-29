@@ -45,17 +45,18 @@ export function MetadataFieldset({
     mutate: BlueprintMutate;
     legend?: string;
     issues?: ValidationIssue[];
-    gameIdConflict?: {suggestedGameId: string; onUseSuggested: () => void};
+    gameIdConflict?: {suggestedGameId?: string; onUseSuggested?: () => void};
     onGameIdChanged?: () => void;
 }) {
     const info = toRecordCopy(blueprint.info);
     const gameIdRef = useRef<HTMLInputElement>(null);
     const suggestedGameId = gameIdConflict?.suggestedGameId;
+    const hasGameIdConflict = gameIdConflict !== undefined;
     useEffect(() => {
-        if (suggestedGameId === undefined) return;
+        if (!hasGameIdConflict) return;
         gameIdRef.current?.focus();
         gameIdRef.current?.scrollIntoView({behavior: "smooth", block: "center"});
-    }, [suggestedGameId]);
+    }, [hasGameIdConflict, suggestedGameId]);
     const readInfo = (field: InfoField): string => (typeof info[field] === "string" ? (info[field] as string) : "");
     const maxWin = readMaxWin(blueprint);
 
@@ -107,12 +108,18 @@ export function MetadataFieldset({
                         error={fieldErrorMessage(issues, "info.id") ?? (gameIdConflict === undefined ? undefined : "That Game id is already taken.")}
                     />
                     {gameIdConflict !== undefined && (
-                        <Group gap={4} mt={2}>
-                            <Text size="xs" c="dimmed">Try</Text>
-                            <Button size="compact-xs" variant="subtle" onClick={gameIdConflict.onUseSuggested}>
-                                {gameIdConflict.suggestedGameId}
-                            </Button>
-                        </Group>
+                        gameIdConflict.suggestedGameId !== undefined && gameIdConflict.onUseSuggested !== undefined ? (
+                            <Group gap={4} mt={2}>
+                                <Text size="xs" c="dimmed">Try</Text>
+                                <Button size="compact-xs" variant="subtle" onClick={gameIdConflict.onUseSuggested}>
+                                    {gameIdConflict.suggestedGameId}
+                                </Button>
+                            </Group>
+                        ) : (
+                            <Text size="xs" c="dimmed" mt={2}>
+                                Choose a different id. The server could not name a free sibling id to try.
+                            </Text>
+                        )
                     )}
                     <FieldWarningText message={fieldWarningMessage(issues, "info.id")} />
                 </div>

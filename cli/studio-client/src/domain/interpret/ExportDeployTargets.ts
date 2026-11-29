@@ -102,8 +102,8 @@ const ARTIFACT_TARGET_CARD_INFO: Readonly<
     },
     parWorkbook: {
         label: "PAR sheet (.xlsx)",
-        purpose: "Export an Excel workbook with the paytable, reels, exact RTP and win contributions for math review.",
-        destination: "Choose where to save the PAR workbook, or use the default destination.",
+        purpose: "Export POKIE's PAR workbook (.xlsx) with the paytable, reels, exact RTP and win contributions for math review. It is POKIE's own exchange format, not a third-party PAR template.",
+        destination: "Choose where to save the POKIE PAR workbook, or use the default destination.",
         technicalDestination: "A new .xlsx file (default: \"parWorkbook.xlsx\" next to this project).",
         unavailableReason: "This project cannot export or republish a PAR workbook. Open an editable game design or PAR sheet workbook project to continue.",
     },

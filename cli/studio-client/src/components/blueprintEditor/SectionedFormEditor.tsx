@@ -58,7 +58,7 @@ export function SectionedFormEditor({
     modeDrafts: ReelGenerationModeDraftsRef;
     revision: number;
     validationView: BlueprintValidationView;
-    gameIdConflict?: {suggestedGameId: string; onUseSuggested: () => void};
+    gameIdConflict?: {suggestedGameId?: string; onUseSuggested?: () => void};
     onGameIdChanged?: () => void;
     onSequenceDirtyChange?: (dirty: boolean) => void;
 }) {

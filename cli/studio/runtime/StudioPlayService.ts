@@ -54,7 +54,7 @@ import {captureCoordinatePublicPayload} from "../../../src/server/session/intern
 import {deriveDeterministicSeed} from "../../../src/pregenerated/internal/deriveDeterministicSeed.js";
 import crypto from "crypto";
 import {passthroughRuntimePackageResolver, RuntimePackageResolving} from "../../runtime/prepareRuntimePackage.js";
-import {StudioRoundRecorder, type StudioRoundOperation} from "./StudioRoundRecorder.js";
+import {StudioRoundRecorder, type StudioRoundOperation, type StudioRoundProvenance} from "./StudioRoundRecorder.js";
 import {describeRuntimePackageLoadError} from "../../commands/internal/describeLocalRuntimeError.js";
 import type {StudioRuntimeSessionView} from "./StudioRuntimeSessionView.js";
 
@@ -67,6 +67,13 @@ export type StudioPlaySessionOptions = {
     readonly bet?: number;
     /** Play tab's current bet-mode choice for a scenario search's real spins. */
     readonly mode?: string;
+    /**
+     * Preview-only starting balance for a new Play session. This is a testing affordance (rare
+     * free-game/bonus searches can otherwise run out of the game's default credits), never a real
+     * wallet or a replacement for the game's own initial credits. Omitted, the game's own starting
+     * balance is used.
+     */
+    readonly startingCredits?: number;
 };
 export type StudioWasmRuntimeLoading = typeof loadPokieWasmFileRuntime;
 
@@ -272,7 +279,7 @@ export class StudioPlayService {
         }
 
         if (project !== undefined && (project.type === "outcomeLibrary" || project.type === "stakeAdapter")) {
-            return this.newOutcomeSourceSession(project, seed, modeName, assertCurrent);
+            return this.newOutcomeSourceSession(project, seed, modeName, assertCurrent, options.startingCredits);
         }
         if (project?.type === "wasm") {
             return this.newWasmSession(project, seed, assertCurrent);
@@ -333,6 +340,9 @@ export class StudioPlayService {
         try {
             session = game.createSession(context);
             await wallet.setBalance(sessionId, session.getCreditsAmount());
+            if (options.startingCredits !== undefined) {
+                await wallet.setBalance(sessionId, options.startingCredits);
+            }
             state = captureInitialPokieSessionState(context, session, resolveGameSessionSerializer(game), true, game);
             await sessionRepository.save(sessionId, state);
             spinHandler.primeSession(sessionId, session, (await sessionRepository.loadVersioned(sessionId))?.version);
@@ -482,13 +492,13 @@ export class StudioPlayService {
         const recordedSession = "session" in result ? result.session : undefined;
         if (active.kind === "wasm" && recordedSession && intent.requestId) recordedSession.studioRequestId = active.lastRound?.logicalRound?.entry.roundId ?? intent.requestId;
         if (recordedSession) {
-            this.roundRecorder.record(recordedSession, {
+            this.recordSettledSession(recordedSession, {
                 source: active.kind === "outcomeSource" ? "play-outcome-source" : "play",
                 operation: actualOperation,
                 projectRoot: active.projectRoot,
                 seed: active.seed,
                 modeName: active.kind === "outcomeSource" ? active.modeName : undefined,
-            });
+            }, intent.continuation === undefined);
         }
         if (!this.isActiveSession(active, sessionId)) return {status: "not-found"};
         if (active.kind === "wasm" && intent.requestId && result.status === "ok") active.lastResponse = {requestId: intent.requestId, binding: requestBinding, view: JSON.parse(JSON.stringify(result.session)) as StudioRuntimeSessionView};
@@ -823,7 +833,7 @@ export class StudioPlayService {
     // OutcomeLibraryFolderOutcomeSource -- the exact same selector class
     // PreGeneratedSpinCommandHandler/sampleOutcomeSourceProject already use in production -- never
     // loadPokieGame, never a regenerated game-model draw.
-    private async newOutcomeSourceSession(project: PokieProject, seed?: string | number, modeName?: string, assertCurrent: () => void = () => undefined): Promise<StudioPlaySessionResult> {
+    private async newOutcomeSourceSession(project: PokieProject, seed?: string | number, modeName?: string, assertCurrent: () => void = () => undefined, startingCredits?: number): Promise<StudioPlaySessionResult> {
         const diagnostic = describeUnsupportedProjectOperation(project, OUTCOME_SOURCE_SAMPLE_OPERATION);
         if (diagnostic !== undefined) {
             return {status: "failed", error: diagnostic.message};
@@ -858,7 +868,7 @@ export class StudioPlayService {
             info: bundleGame,
             outcomeSource: new OutcomeLibraryFolderOutcomeSource(project.rootPath, resolvedModeName),
             roundsPlayed: 0,
-            credits: 0,
+            credits: startingCredits ?? 0,
             projectRoot: project.rootPath,
             seed,
             modeName: resolvedModeName,
@@ -999,6 +1009,83 @@ export class StudioPlayService {
         };
 
         return view;
+    }
+
+    // A single Play request can settle a complete multi-screen paid round (the composite/one-click
+    // delivery). The Replay tab expects every screen of that round to be separately inspectable -- the
+    // recorder's own contract says so -- but the settled session only carries the final screen. Split it
+    // back into one recorded entry per subround, preserving the final session's full audit/debug payload
+    // for the last screen and recording earlier screens from their own real subround data.
+    //
+    // Stepwise delivery already records each screen as it settles. In that path the earlier screens are
+    // already in the recorder, so we deliberately do not replace them with the reconstructed view (which
+    // has no state-before/state-after of its own). `hasScreen` is the cheap identity check for that.
+    private recordSettledSession(
+        session: StudioRuntimeSessionView,
+        provenance: StudioRoundProvenance,
+        startedRound: boolean,
+    ): void {
+        const round = session.logicalRound;
+        if (round === undefined || round.subrounds.length <= 1) {
+            this.roundRecorder.record(session, provenance);
+            return;
+        }
+        const lastIndex = round.subrounds.length - 1;
+        for (let index = 0; index <= lastIndex; index++) {
+            const cursor = index + 1;
+            if (index < lastIndex && this.roundRecorder.hasScreen(session.sessionId, round.roundId, cursor)) {
+                continue;
+            }
+            if (index === lastIndex) {
+                this.roundRecorder.record(session, provenance);
+                continue;
+            }
+            this.roundRecorder.record(this.buildRecordedScreenView(session, index, startedRound && index === 0), provenance);
+        }
+    }
+
+    private buildRecordedScreenView(
+        session: StudioRuntimeSessionView,
+        index: number,
+        carriesRoundStartState: boolean,
+    ): StudioRuntimeSessionView {
+        const round = session.logicalRound!;
+        const subround = round.subrounds[index]!;
+        const partialSubrounds = round.subrounds.slice(0, index + 1);
+        const totalStake = partialSubrounds.reduce((sum, item) => sum + item.stake, 0);
+        const totalWin = partialSubrounds.reduce((sum, item) => sum + item.win, 0);
+        const totalPayout = partialSubrounds.reduce((sum, item) => sum + item.payout, 0);
+        const isLast = index === round.subrounds.length - 1;
+        const recording = session.debug?.recording;
+        return {
+            ...session,
+            ...(subround.screen === undefined ? {} : {screen: subround.screen.map(reel => [...reel])}),
+            win: subround.win,
+            credits: subround.credits,
+            logicalRound: {
+                roundId: round.roundId,
+                cursor: index + 1,
+                mathematicalCursor: index + 1,
+                mathematicalStatus: isLast ? round.mathematicalStatus : "pending",
+                stageCursor: 0,
+                status: isLast ? round.status : "pending",
+                entry: round.entry,
+                totalStake,
+                totalWin,
+                totalPayout,
+                subrounds: partialSubrounds,
+            },
+            debug: {
+                ...(recording === undefined ? {} : {recording}),
+                // The round-start snapshot is the one earlier screen whose before-state we actually
+                // hold on a one-click completion. A continuation's trigger was already recorded
+                // stepwise with its own richer state, so this is false there.
+                ...(carriesRoundStartState && session.debug?.stateBefore !== undefined ? {stateBefore: session.debug.stateBefore} : {}),
+                ...(carriesRoundStartState && session.debug?.stateAfter !== undefined ? {stateAfter: session.debug.stateAfter} : {}),
+                artifactUnavailableReason:
+                    "This screen is part of a completed paid round. The full round record is attached to the final screen; the grid, stake and win on this screen are recorded values.",
+            },
+        };
     }
 
     // Feature-detected the same way captureScreen.ts's own getSymbolsCombination() check is -- not every

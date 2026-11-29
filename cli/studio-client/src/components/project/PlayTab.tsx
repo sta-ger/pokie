@@ -171,12 +171,13 @@ export function PlayTab({
     onFindFreeGames,
     availableModes,
     onRestore,
+    canSetStartingCredits = true,
 }: {
     session: PlaySessionView;
     sessionId: string | undefined;
     scenarioSummary?: PlayScenarioSummary;
     sessionNotice?: string;
-    onNewSession: (seed?: string, modeName?: string) => void;
+    onNewSession: (seed?: string, modeName?: string, startingCredits?: number) => void;
     onSpin: (bet?: number, mode?: string, delivery?: "stepwise" | "composite") => void;
     onFindAnyWin: (bet?: number, mode?: string) => void;
     onFindSymbolWin: (symbolId: string, bet?: number, mode?: string) => void;
@@ -191,12 +192,19 @@ export function PlayTab({
     // of these real modes is selected below, never the manifest's own first mode by default silently.
     availableModes?: string[];
     onRestore?: (state: unknown) => void;
+    /**
+     * Preview-only starting balance control. Native game sessions can start a fresh Play session with
+     * a larger balance so a producer can search for a rare feature without running out of the game's
+     * default credits. A portable WASM component keeps its own balance, so its caller sets this false.
+     */
+    canSetStartingCredits?: boolean;
 }) {
     const confirm = useConfirm();
     const [checkpoint, setCheckpoint] = useState("");
     const [pendingAction, setPendingAction] = useState<"newSession" | "spin" | "findAnyWin" | "findSymbolWin" | "findFreeGames">("newSession");
     const [checkpointError, setCheckpointError] = useState<string>();
     const [seed, setSeed] = useState("");
+    const [startingCredits, setStartingCredits] = useState("");
     const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
     const [selectedMode, setSelectedMode] = useState<string | null>(null);
     const [selectedBet, setSelectedBet] = useState<string | null>(null);
@@ -333,6 +341,24 @@ export function PlayTab({
             style={{maxWidth: 320}}
         />
     );
+    const parsedStartingCredits = startingCredits.trim().length === 0 ? undefined : Number(startingCredits);
+    const startingCreditsError = startingCredits.trim().length > 0
+        && (parsedStartingCredits === undefined || !Number.isFinite(parsedStartingCredits) || parsedStartingCredits < 0 || parsedStartingCredits > 1_000_000_000)
+        ? "Enter a number between 0 and 1,000,000,000, or leave blank for the game's default."
+        : undefined;
+    const startingCreditsField = canSetStartingCredits ? (
+        <TextInput
+            label="Starting credits (optional)"
+            description="Preview only: a new or reset Play session starts with this balance. Leave blank for the game's default. Useful when searching for a rare feature."
+            value={startingCredits}
+            onChange={(event) => setStartingCredits(event.currentTarget.value)}
+            error={startingCreditsError}
+            inputMode="numeric"
+            mb="sm"
+            style={{maxWidth: 320}}
+            data-pokie-starting-credits="true"
+        />
+    ) : undefined;
     const mathPreviewBadge = (
         <Badge
             color="gray"
@@ -396,6 +422,7 @@ export function PlayTab({
                     {modeField}
                     {deliveryField}
                     <AdvancedDisclosure detail="seed">{seedField}</AdvancedDisclosure>
+                    {startingCreditsField}
                     <Text size="xs" c="dimmed" mb="sm">
                         A seed is optional. Recorded spins without one can still be audit-replayed; set a seed if you
                         want a seeded forward replay later.
@@ -403,9 +430,10 @@ export function PlayTab({
                     <QuickActions>
                         <Button
                             loading={loading}
+                            disabled={startingCreditsError !== undefined}
                             onClick={() => {
                                 setPendingAction("newSession");
-                                onNewSession(seed.trim() || undefined, selectedMode ?? undefined);
+                                onNewSession(seed.trim() || undefined, selectedMode ?? undefined, parsedStartingCredits);
                             }}
                         >
                             Start playing
@@ -573,14 +601,16 @@ export function PlayTab({
             <PageSection legend="Session">
                 {modeField}
                 <AdvancedDisclosure detail="seed">{seedField}</AdvancedDisclosure>
+                {startingCreditsField}
                 <QuickActions>
                     <Button
                         variant="default"
                         loading={loading}
+                        disabled={startingCreditsError !== undefined}
                         onClick={() => {
                             const reset = (): void => {
                                 setPendingAction("newSession");
-                                onNewSession(seed.trim() || undefined, selectedMode ?? undefined);
+                                onNewSession(seed.trim() || undefined, selectedMode ?? undefined, parsedStartingCredits);
                             };
                             if (pendingRound) {
                                 confirm(

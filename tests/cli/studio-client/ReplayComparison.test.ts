@@ -30,6 +30,9 @@ describe("describeReplayComparison audit-backed records", () => {
         expect(comparison.status).toBe("partial");
         expect(comparison.auditVerified).toBe(true);
         expect(comparison.dimensions.state.status).toBe("unavailable");
+        // The audit verifier checks the recorded operation, not an optional RNG/reel-stop trace. A
+        // missing trace must read as not-applicable, never as a green "match".
+        expect(comparison.dimensions.rngReelStops.status).toBe("notApplicable");
     });
 
     it("reports a full match when the audit and both session states agree", () => {

@@ -1001,27 +1001,31 @@ export function ExactMathPanel({
                             </Text>
                         )}
                         {error === undefined && !(/above the exact limit|outcome space is too large/i).test(view.message) && (
-                            <Group>
-                                <Button onClick={start} loading={starting || active}>
-                                    {stale ? "Rebuild exact outcome table" : "Compute exact outcome table"}
-                                </Button>
-                            </Group>
+                            <>
+                                <Group>
+                                    <Button onClick={start} loading={starting || active}>
+                                        {stale ? "Rebuild exact outcome table" : "Compute exact outcome table"}
+                                    </Button>
+                                </Group>
+                                <Text size="xs" c="dimmed">
+                                    Computing also saves the table, so Simulation, Replay and PAR can use it.
+                                </Text>
+                            </>
                         )}
                         <Text size="xs" c="dimmed">
-                            This writes the outcome table into the project&apos;s outcome-table folder
-                            (<code>outcomelibrary</code>, or a per-game sibling when another design in the same folder already
-                            owns that name). It can take a while for a large game; progress is shown below. The Game design
-                            Math preview is capped at 25,000 outcomes for responsiveness; this saved-table action uses the
-                            managed exact/sampled path and labels the resulting coverage.
+                            Saving the table makes these figures available to Simulation, Replay and PAR. It can take a
+                            while for a large game; progress is shown below. The Game design preview is capped at 25,000
+                            outcomes for responsiveness; this saved action reports the coverage it actually achieved.
                         </Text>
+                        <AdvancedDisclosure label="where this is saved">
+                            <Text size="xs" c="dimmed">
+                                This writes into the project&apos;s outcome-table folder (<code>outcomelibrary</code>, or a
+                                per-game sibling when another design in the same folder already owns that name). The
+                                project folder and API call this an Outcome Library; the UI calls it an outcome table.
+                            </Text>
+                        </AdvancedDisclosure>
                     </>
                 )}
-                <AdvancedDisclosure label="technical file name">
-                    <Text size="xs" c="dimmed">
-                        The project folder and API call this an Outcome Library; the UI calls it an outcome table. It is
-                        an outcome table, not a code library.
-                    </Text>
-                </AdvancedDisclosure>
             </Stack>
         );
     } else if (view?.status === "error") {

@@ -1130,6 +1130,7 @@ export function GameModelSections({
     previewBlueprint,
     previewDisabledReason,
     onPreviewRetry,
+    onOpenExactMathOverview,
     reelsSampleControls,
 }: {
     projection: GameModelProjection;
@@ -1142,6 +1143,8 @@ export function GameModelSections({
     previewBlueprint?: unknown;
     previewDisabledReason?: string;
     onPreviewRetry?: () => void;
+    /** Open Overview with the exact-table action armed; see BlueprintMathPreviewPanel's own doc. */
+    onOpenExactMathOverview?: () => void;
     reelsSampleControls?: GameModelReelsSampleControls;
 }) {
     const editingBasics = edit?.ready === true && edit.activeSection === "basics";
@@ -1251,6 +1254,7 @@ export function GameModelSections({
                             mode={previewUsesDraft ? "draft" : "saved"}
                             disabledReason={previewUsesDraft ? undefined : previewDisabledReason}
                             onRetryDisabled={previewUsesDraft ? undefined : onPreviewRetry}
+                            onOpenOverview={previewUsesDraft ? undefined : onOpenExactMathOverview}
                         />
                     );
                 })()}

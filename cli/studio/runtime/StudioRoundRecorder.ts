@@ -115,6 +115,14 @@ export class StudioRoundRecorder {
         return [...this.records];
     }
 
+    // Used by StudioPlayService when a single request settles a whole multi-screen paid round (the
+    // Play tab's "Finish whole round"/composite delivery): the caller records every screen it can see,
+    // but must not replace an already-recorded stepwise screen that carries its own richer before/after
+    // state with a later, reconstructed view of the same screen.
+    public hasScreen(sessionId: string, roundId: string, cursor: number): boolean {
+        return this.identities.has(`${sessionId}:${roundId}:${cursor}`);
+    }
+
     // Discards every recorded round regardless of source at Studio shutdown. Project switches retain
     // accepted history; the Project-scoped HTTP reader selects records by their recorded provenance.
     public clearAll(): void {

@@ -89,7 +89,7 @@ const GROUP_LABELS: Record<ExportDeployTargetKind, {legend: string; blurb: strin
     },
     buildArtifact: {
         legend: "Build output",
-        blurb: "PAR sheet is the math-review output; TypeScript and WASM are developer outputs.",
+        blurb: "PAR sheet is POKIE's own math-review workbook; TypeScript and WASM are developer outputs.",
     },
     remoteDeployment: {
         legend: "Remote deployment",

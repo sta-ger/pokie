@@ -75,7 +75,7 @@ function mathItems(status: BlueprintMathPreviewStatus, savedDesign: boolean): Ch
     } else if (status === "error") {
         exactMath = {id: "exact-math", label: "Exact math", tone: "error", detail: "The preview failed; review Math preview and retry."};
     } else {
-        exactMath = {id: "exact-math", label: "Exact math", tone: "optional", detail: "Not calculated yet. Use Calculate exact math below if you want to check this draft before saving."};
+        exactMath = {id: "exact-math", label: "Exact math", tone: "optional", detail: "Not calculated yet. Use Calculate exact math below to preview this draft; a saved design can keep the preview as its project table on Overview."};
     }
     return [
         exactMath,

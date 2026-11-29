@@ -41,6 +41,9 @@ describe("StudioRoundRecorder paid-round screens", () => {
         expect(entries[1]?.logicalRound?.cursor).toBe(1);
         expect(entries[0]?.debug?.artifact?.stake).toBe(0);
         expect(entries[1]?.debug?.artifact?.stake).toBe(1);
+        expect(recorder.hasScreen("session-1", "round-1", 1)).toBe(true);
+        expect(recorder.hasScreen("session-1", "round-1", 2)).toBe(true);
+        expect(recorder.hasScreen("session-1", "round-1", 3)).toBe(false);
     });
 
     it("deduplicates only a retry of the same screen, not the next screen of the round", () => {

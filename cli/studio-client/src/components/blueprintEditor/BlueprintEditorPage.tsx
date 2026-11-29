@@ -116,7 +116,6 @@ const SOURCE_CHECK_POLL_MS = 500;
 // fine, just isn't what was last confirmed) or "unavailable" (deleted, moved, or no longer valid JSON).
 type SourceDrift = {kind: "changed"} | {kind: "unavailable"; message: string};
 
-import {nextAvailableLookingGameId} from "../../domain/gameIdSuggestion";
 import {applyStandardBlueprintTemplate} from "../../domain/standardBlueprintTemplates";
 // `guided`/`initialPath`/`initialParSheetPath` are purely additive -- omitted (the removed "Advanced
 // Tools" raw editor's own usage), this component renders exactly as it always has. `guided` adds a step
@@ -1248,19 +1247,17 @@ export function BlueprintEditorPage({
         setExistingProjectOpenError(undefined);
     };
     const suggestedGameId = managedSaveView.status === "failed" ? managedSaveView.suggestedGameId : undefined;
-    // Older/damaged collisions may not carry a server suggestion. Offer a concrete next id anyway so
-    // the author has a one-click recovery instead of an error that only says "choose a different id".
-    const submittedGameId = (() => {
-        const info = editor.state.blueprint.info;
-        return typeof info === "object" && info !== null && !Array.isArray(info) && typeof (info as Record<string, unknown>).id === "string"
-            ? String((info as Record<string, unknown>).id)
-            : "";
-    })();
-    const collisionNeedsFallback = managedSaveView.status === "failed"
+    // Older/damaged collisions may not carry a server suggestion. Never invent a clickable id in that
+    // case: the client cannot know which sibling ids are free, and a "try starter-slot-2" that is
+    // itself taken reads as a broken product. Keep the field error, let the author choose, and only
+    // offer a one-click candidate when the server has actually checked one.
+    const collisionNeedsFieldError = managedSaveView.status === "failed"
         && (/Game id|already exists|belongs to a game design/i).test(managedSaveView.message);
-    const conflictGameId = suggestedGameId ?? (collisionNeedsFallback ? nextAvailableLookingGameId(submittedGameId) : undefined);
-    const gameIdConflict = guided && conflictGameId !== undefined
-        ? {suggestedGameId: conflictGameId, onUseSuggested: () => applySuggestedGameId(conflictGameId)}
+    const gameIdConflict = guided && (suggestedGameId !== undefined || collisionNeedsFieldError)
+        ? {
+            ...(suggestedGameId === undefined ? {} : {suggestedGameId}),
+            ...(suggestedGameId === undefined ? {} : {onUseSuggested: () => applySuggestedGameId(suggestedGameId)}),
+        }
         : undefined;
     // The collision message describes the id that was submitted. Once the author changes that id,
     // keeping the old red error (and its suggestion) visible would be misleading.
@@ -1481,26 +1478,26 @@ export function BlueprintEditorPage({
                                 )}
                             </div>
                         )}
-                        {managedSaveView.status === "failed" && (conflictGameId !== undefined || managedSaveView.existingProjectPath !== undefined) ? (
+                        {managedSaveView.status === "failed" && (suggestedGameId !== undefined || managedSaveView.existingProjectPath !== undefined) ? (
                             <div>
                                 <RecoveryNotice
                                     title="Game id already in use"
-                                    message={conflictGameId !== undefined
-                                        ? `A POKIE project with this Game id already exists. Use ${conflictGameId} instead, or open the existing project if you need it.`
+                                    message={suggestedGameId !== undefined
+                                        ? `A POKIE project with this Game id already exists. Use ${suggestedGameId} instead, or open the existing project if you need it.`
                                         : "A POKIE project with this Game id already exists. Open it, or change the Game id and create a new design."}
-                                    actionLabel={conflictGameId !== undefined ? `Use ${conflictGameId}` : "Open existing project"}
+                                    actionLabel={suggestedGameId !== undefined ? `Use ${suggestedGameId}` : "Open existing project"}
                                     onAction={() => {
                                         setExistingProjectOpenError(undefined);
-                                        if (conflictGameId !== undefined) {
-                                            applySuggestedGameId(conflictGameId);
+                                        if (suggestedGameId !== undefined) {
+                                            applySuggestedGameId(suggestedGameId);
                                             return;
                                         }
                                         openProject(managedSaveView.existingProjectPath as string).catch((error: unknown) => {
                                             setExistingProjectOpenError(describeExistingProjectOpenError(error));
                                         });
                                     }}
-                                    secondaryActionLabel={conflictGameId !== undefined && managedSaveView.existingProjectPath !== undefined ? "Open existing project" : undefined}
-                                    onSecondaryAction={conflictGameId !== undefined && managedSaveView.existingProjectPath !== undefined
+                                    secondaryActionLabel={suggestedGameId !== undefined && managedSaveView.existingProjectPath !== undefined ? "Open existing project" : undefined}
+                                    onSecondaryAction={suggestedGameId !== undefined && managedSaveView.existingProjectPath !== undefined
                                         ? () => {
                                             setExistingProjectOpenError(undefined);
                                             openProject(managedSaveView.existingProjectPath as string).catch((error: unknown) => {
@@ -1760,6 +1757,14 @@ export function BlueprintEditorPage({
                 key={`mathpreview-${editor.formGeneration}`}
                 blueprint={blueprint}
                 onStatusChange={setMathPreviewStatus}
+                onOpenOverview={savingBackToSource ? () => {
+                    const root = blueprintPath?.replace(/[\\/][^\\/]*$/, "");
+                    if (root !== undefined && root.length > 0) {
+                        navigate(`/project/${encodeURIComponent(root)}/overview`, {
+                            state: {exactMathAfterOpen: true},
+                        });
+                    }
+                } : undefined}
             />
             <Collapse expanded={!guided || advancedOpened}>
                 {guided && <Text size="sm" c="dimmed" mb="sm">

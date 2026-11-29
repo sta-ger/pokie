@@ -603,7 +603,7 @@ export function ReplayTab({
     // compare, so their honest status is "not verified", never a guessed match/mismatch.
     let runReproducibilityLabel = "Not verified -- a fresh forward replay with no prior recorded result to compare against.";
     if (result?.auditStatus === "verified") runReproducibilityLabel = result.auditCompletion === "completed"
-        ? "Audit verified -- complete recorded operation."
+        ? "Audit verified -- the recorded operation reproduced. Optional evidence such as a session snapshot or RNG/reel-stop trace may be missing; the comparison lists what was actually checked."
         : `Executable prefix verified -- logical operation remains ${result.auditCompletion ?? "incomplete"}.`;
     else if (result?.auditStatus === "seed-forward" || result?.auditStatus === "legacy-best-effort") {
         runReproducibilityLabel = "Seed-forward replay -- the draw sequence is reproduced, but complete executable audit evidence is unavailable.";
@@ -1317,7 +1317,14 @@ export function ReplayTab({
                             ) : (
                                 <div>
                                     {selectedSpin.debug?.artifactUnavailableReason && (
-                                        <Alert color="yellow" variant="light" title="Spin record unavailable" mb="sm">
+                                        <Alert
+                                            color="yellow"
+                                            variant="light"
+                                            title={selectedSpin.debug.artifactUnavailableReason.startsWith("This screen is part of a completed paid round")
+                                                ? "Round record is on the final screen"
+                                                : "Spin record unavailable"}
+                                            mb="sm"
+                                        >
                                             <Text size="sm">{selectedSpin.debug.artifactUnavailableReason}</Text>
                                         </Alert>
                                     )}

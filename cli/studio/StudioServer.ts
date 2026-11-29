@@ -4513,7 +4513,10 @@ export class StudioServer implements StudioServerHandling {
         if (this.rejectPlayDuringTransition(res)) return;
         const preparation = this.beginRuntimePreparation();
         const projectRoot = this.currentContext.projectRoot;
-        const execution = this.playService.newSession(projectRoot, validated.seed, validated.modeName, {signal: preparation.controller.signal});
+        const execution = this.playService.newSession(projectRoot, validated.seed, validated.modeName, {
+            signal: preparation.controller.signal,
+            ...(validated.startingCredits === undefined ? {} : {startingCredits: validated.startingCredits}),
+        });
         this.playPreparations.add(execution);
         let result;
         try {

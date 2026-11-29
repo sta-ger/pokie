@@ -161,3 +161,146 @@ test("adding a managed project folder uses its authored game name", async ({page
         fs.rmSync(folder, {recursive: true, force: true});
     }
 });
+
+test("a taken Game id offers a free sibling that actually saves", async ({page}) => {
+    test.setTimeout(180_000);
+    const baseId = `collision-e2e-${Date.now()}`;
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill(baseId);
+    await page.getByLabel("Game name").fill("Collision E2E");
+    await page.getByRole("button", {name: "Create game design"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+    // Start a second design with the same id. The server, not a client-side guess, must name a free
+    // sibling; accepting it must save successfully instead of colliding again.
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill(baseId);
+    await page.getByRole("button", {name: "Create game design"}).click();
+    const suggestion = page.getByRole("button", {name: new RegExp(`^Use ${baseId}-\\d+$`)}).first();
+    await expect(suggestion).toBeVisible({timeout: 30_000});
+    await suggestion.click();
+    await page.getByRole("button", {name: "Create game design"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+});
+
+test("a Play session can start with preview credits", async ({page}) => {
+    test.setTimeout(180_000);
+    const id = `credits-e2e-${Date.now()}`;
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill(id);
+    await page.getByLabel("Game name").fill("Credits E2E");
+    await page.getByRole("button", {name: "Create game design"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+    await page.getByRole("button", {name: "Play", exact: true}).click();
+    const startingCredits = page.getByRole("textbox", {name: "Starting credits (optional)"});
+    await startingCredits.fill("5000");
+    await page.getByRole("button", {name: "Start playing"}).click();
+    await expect(page.getByText("5000", {exact: true})).toBeVisible({timeout: 30_000});
+
+    await startingCredits.fill("8000");
+    await page.getByRole("button", {name: "Reset Play session"}).click();
+    await expect(page.getByText("8000", {exact: true})).toBeVisible({timeout: 30_000});
+});
+
+test("symbol artwork can be selected by typing a path", async ({page}) => {
+    test.setTimeout(120_000);
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-artwork-picker-e2e-"));
+    const artworkPath = path.join(folder, "symbol.png");
+    // 16×16 solid PNG, enough for the real symbol-artwork importer.
+    fs.writeFileSync(artworkPath, Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQAQMAAAAlPW0iAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAGUExURTNmmf////ENxh0AAAABYktHRAH/Ai3eAAAAB3RJTUUH6gsdDBo5SJqnoAAAACV0RVh0ZGF0ZTpjcmVhdGUAMjAyNi0xMS0yOVQxMjoyNjo1NyswMDowMODJtCQAAAAldEVYdGRhdGU6bW9kaWZ5ADIwMjYtMTEtMjlUMTI6MjY6NTcrMDA6MDCRlAyYAAAAKHRFWHRkYXRlOnRpbWVzdGFtcAAyMDI2LTExLTI5VDEyOjI2OjU3KzAwOjAwxoEtRwAAAAxJREFUCNdjYCANAAAAMAABx6qFjgAAAABJRU5ErkJggg==",
+        "base64",
+    ));
+    try {
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: "Use the starter"}).click();
+        await page.getByRole("tab", {name: /Symbols/}).click();
+        await page.getByRole("button", {name: "Select PNG", exact: true}).first().click();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog.getByRole("textbox", {name: "Path", exact: true})).toBeVisible();
+        await dialog.getByRole("textbox", {name: "Path", exact: true}).fill(artworkPath);
+        await dialog.getByRole("button", {name: "Use this path", exact: true}).click();
+        await expect(page.getByRole("button", {name: "Change", exact: true}).first()).toBeVisible({timeout: 30_000});
+    } finally {
+        fs.rmSync(folder, {recursive: true, force: true});
+    }
+});
+
+test("Finish whole round records every screen and inspects the paid trigger", async ({page}) => {
+    test.setTimeout(360_000);
+    const source = path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json");
+    const projectPath = path.join(
+        fs.mkdtempSync(path.join(os.tmpdir(), "pokie-oneclick-replay-e2e-")),
+        "free-games-scope.json",
+    );
+    fs.copyFileSync(source, projectPath);
+    const fixture = JSON.parse(fs.readFileSync(projectPath, "utf8")) as {
+        info: {id: string; name: string};
+        mechanics: {freeGames: {maxFreeGames?: number}};
+    };
+    fixture.info.id = `oneclick-replay-${Date.now()}`;
+    fixture.info.name = "One-click Replay E2E";
+    fixture.mechanics.freeGames.maxFreeGames = 15;
+    fs.writeFileSync(projectPath, JSON.stringify(fixture, null, 4));
+
+    try {
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: /advanced options/}).click();
+        await page.locator("input:visible").first().fill(projectPath);
+        await page.getByRole("button", {name: "Load", exact: true}).first().click();
+        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        await expect(save).toBeEnabled({timeout: 60_000});
+        await save.click();
+        const overview = page.getByRole("button", {name: "Overview", exact: true});
+        const openGuardConfirm = page.getByRole("button", {name: "Confirm", exact: true});
+        await expect
+            .poll(
+                async () => {
+                    if (await overview.isVisible().catch(() => false)) return "overview";
+                    if (await openGuardConfirm.isVisible().catch(() => false)) {
+                        await openGuardConfirm.click();
+                        return "confirming";
+                    }
+                    return "waiting";
+                },
+                {timeout: 90_000, intervals: [500]},
+            )
+            .not.toBe("waiting");
+        await expect(overview).toBeVisible({timeout: 90_000});
+
+        await page.getByRole("button", {name: "Play", exact: true}).click();
+        await page.getByRole("button", {name: "Start playing"}).click();
+        await page.getByRole("button", {name: "Find free games"}).click();
+        const finish = page.getByRole("button", {name: "Finish whole round", exact: true});
+        await expect(finish).toBeVisible({timeout: 60_000});
+        await finish.click();
+        await expect(page.getByText(/This paid round is complete:/).first()).toBeVisible({timeout: 60_000});
+
+        await page.getByRole("button", {name: "Replay", exact: true}).click();
+        await page.getByText("Played rounds", {exact: true}).click();
+        const multiSpinHeader = page.locator('[data-pokie-paid-round-spins]:not([data-pokie-paid-round-spins="1"])').first();
+        await expect(multiSpinHeader).toBeVisible({timeout: 30_000});
+        const roundId = await multiSpinHeader.getAttribute("data-pokie-paid-round-id");
+        const recordedSpins = Number(await multiSpinHeader.getAttribute("data-pokie-paid-round-spins"));
+        expect(roundId).toBeTruthy();
+        expect(recordedSpins).toBeGreaterThan(1);
+
+        // The default view hides free-game steps, but the paid trigger must still be the one visible
+        // row (and Inspect paid trigger must select it, not the final free spin).
+        await expect(page.locator(`[data-pokie-recorded-spin-round-id="${roundId}"]`)).toHaveCount(1);
+        await expect(page.locator(`[data-pokie-recorded-spin-round-id="${roundId}"][data-pokie-recorded-spin-stake="1"]`)).toHaveCount(1);
+        await multiSpinHeader.getByRole("button", {name: "Inspect paid trigger"}).click();
+        await expect(page.locator('[aria-current="true"]')).toHaveAttribute("data-pokie-recorded-spin-stake", "1");
+
+        // Showing feature steps must reveal every recorded screen, not just the final one.
+        await page.getByRole("checkbox", {name: "Show free-game steps"}).check();
+        await expect(page.locator(`[data-pokie-recorded-spin-round-id="${roundId}"]`)).toHaveCount(recordedSpins);
+        await expect(page.locator(`[data-pokie-recorded-spin-round-id="${roundId}"][data-pokie-recorded-spin-stake="0"]`)).toHaveCount(recordedSpins - 1);
+    } finally {
+        fs.rmSync(path.dirname(projectPath), {recursive: true, force: true});
+    }
+});

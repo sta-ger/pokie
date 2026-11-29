@@ -5,6 +5,8 @@ import {importSymbolArtwork, pickNativePath} from "../../api/apiClient";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {asStringList} from "../../domain/asStringList";
 import {addSymbol, duplicateSymbolAt, getSymbolDeletionBlockers, moveSymbolAt, payingScatterSymbols, placeWildOnEveryReel, removeSymbolAt, renameSymbol, toggleScatterSymbol, toggleWildSymbol} from "../../domain/blueprintFormOps";
+import {setRememberedBrowseLocation} from "../../domain/rememberedBrowseLocation";
+import {resolveBrowseStartLocation} from "../../domain/resolveBrowseStartLocation";
 import {useConfirm} from "../../hooks/useConfirm";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedTextInput} from "../common/BufferedTextInput";
@@ -25,7 +27,15 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
     const [diagnostic, setDiagnostic] = useState<string>();
     const [renameRevision, setRenameRevision] = useState(0);
     const [artworkBrowserSymbolId, setArtworkBrowserSymbolId] = useState<string>();
+    const [artworkBrowserStartPath, setArtworkBrowserStartPath] = useState("");
     const artwork = symbolArtworkFromBlueprint(blueprint);
+
+    const rememberArtworkDirectory = (sourcePath: string): void => {
+        const directory = sourcePath.replace(/[\\/][^\\/]*$/, "");
+        if (directory.length > 0 && directory !== sourcePath) {
+            setRememberedBrowseLocation("symbol-artwork", directory);
+        }
+    };
 
     const importArtwork = async (symbolId: string, sourcePath: string): Promise<void> => {
         setDiagnostic(undefined);
@@ -35,6 +45,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                 setDiagnostic(imported.error);
                 return;
             }
+            rememberArtworkDirectory(sourcePath);
             mutate((draft) => {
                 const current = typeof draft.symbolArtwork === "object" && draft.symbolArtwork !== null && !Array.isArray(draft.symbolArtwork)
                     ? draft.symbolArtwork as Record<string, unknown>
@@ -49,7 +60,22 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
     const selectArtwork = async (symbolId: string): Promise<void> => {
         setDiagnostic(undefined);
         try {
-            const picked = await pickNativePath(fetchImpl, {kind: "file", fileFilters: [{name: "PNG image", extensions: ["png"]}]});
+            // Start where a producer's images actually live (the remembered artwork folder, then
+            // Documents/Home) instead of Studio's own dist directory. This is a plain OS picker when
+            // Studio can show one; the fallback browser below gets the same start location and its own
+            // typed-path field.
+            const startLocation = await resolveBrowseStartLocation({
+                fetchImpl,
+                currentValue: "",
+                browseId: "symbol-artwork",
+                kind: "file",
+            });
+            setArtworkBrowserStartPath(startLocation ?? "");
+            const picked = await pickNativePath(fetchImpl, {
+                kind: "file",
+                ...(startLocation === undefined ? {} : {startPath: startLocation}),
+                fileFilters: [{name: "PNG image", extensions: ["png"]}],
+            });
             if (picked.status === "selected") {
                 await importArtwork(symbolId, picked.path);
                 return;
@@ -62,6 +88,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
             }
         } catch (error) {
             setDiagnostic(error instanceof Error ? error.message : String(error));
+            setArtworkBrowserStartPath("");
             setArtworkBrowserSymbolId(symbolId);
         }
     };
@@ -229,7 +256,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                     }
                 }}
                 kind="file"
-                initialPath=""
+                initialPath={artworkBrowserStartPath}
                 title="Select PNG artwork"
             />
             <QuickActions>

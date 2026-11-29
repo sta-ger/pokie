@@ -672,12 +672,12 @@ export function ProjectsPanel({
                             </QuickActions>
                         )}
                         {missingEntries.length > 0 && statusFilter === "ok" && (
-                            <Alert color="yellow" variant="light" title="Some earlier entries are missing" mb="sm">
+                            <Alert color="yellow" variant="light" title="Some projects can't be found" mb="sm">
                                 <Text size="sm">
-                                    Some earlier entries point to files that are no longer on disk and are hidden from
-                                    the available list. Temporary/test entries are removed immediately; managed projects
+                                    These entries point to files that are no longer on disk, so they are hidden from the
+                                    available list. Temporary/test entries are removed immediately; managed projects
                                     missing for more than 30 days and external projects missing for more than 90 days
-                                    are cleaned up automatically. Review the rest if you moved a project.
+                                    are cleaned up automatically. If you moved a project, open it again to update the entry.
                                 </Text>
                                 <Button
                                     variant="default"
@@ -685,7 +685,7 @@ export function ProjectsPanel({
                                     mt="xs"
                                     onClick={() => setFilters("", "all", "missing")}
                                 >
-                                    Review missing ({missingEntries.length.toLocaleString()})
+                                    Review unavailable projects ({missingEntries.length.toLocaleString()})
                                 </Button>
                             </Alert>
                         )}
