@@ -1,6 +1,7 @@
 import {PokieGameInfo} from "../../src/gamepackage/PokieGameInfo.js";
 import {SimulationReportBuilder} from "../../src/reporting/SimulationReportBuilder.js";
 import {SimulationAccumulator} from "../../src/simulation/SimulationAccumulator.js";
+import {analyticsEnvelope, emptyFeatureAnalytics, featureAnalyticsStatistics} from "../../src/simulation/FeatureAnalytics.js";
 
 describe("SimulationReportBuilder", () => {
     const gameInfo: PokieGameInfo = {id: "sample-slot", name: "Sample Slot", version: "0.1.0"};
@@ -614,29 +615,52 @@ describe("SimulationReportBuilder", () => {
         });
 
         describe("no non-base category ever appeared", () => {
-            test("warns when this happens over a large sample (rounds >= LOW_ROUNDS_WARNING_THRESHOLD)", () => {
+            test("warns when this happens over a large sample and the game actually declares a feature", () => {
                 const builder = new SimulationReportBuilder();
+                const statistics = statisticsWithRounds(SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD);
+                statistics.analytics = featureAnalyticsStatistics(emptyFeatureAnalytics(analyticsEnvelope(null, true, false, ["freeGames"])));
 
                 const report = builder.build({
                     gameInfo,
                     requestedRounds: SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD,
                     seed: "demo",
-                    statistics: statisticsWithRounds(SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD),
+                    statistics,
                     durationMs: 1000,
                     breakdown: {base: {rounds: SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD, totalBet: 10000, totalWin: 0, rtp: 0, hitFrequency: 0, maxWin: 0}},
                 });
 
-                expect(report.warnings!.some((warning) => warning.includes('no non-base category (e.g. "freeGames") ever appeared'))).toBe(true);
+                expect(report.warnings!.some((warning) => warning.includes("no non-base category ever appeared"))).toBe(true);
+                expect(report.warnings!.some((warning) => warning.includes("this game supports freeGames"))).toBe(true);
+            });
+
+            test("does NOT warn for a featureless game whose breakdown contains only base", () => {
+                const builder = new SimulationReportBuilder();
+                const statistics = statisticsWithRounds(SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD);
+                statistics.analytics = featureAnalyticsStatistics(emptyFeatureAnalytics(analyticsEnvelope(null, true, false, [])));
+
+                const report = builder.build({
+                    gameInfo,
+                    requestedRounds: SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD,
+                    seed: "demo",
+                    statistics,
+                    durationMs: 1000,
+                    breakdown: {base: {rounds: SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD, totalBet: 10000, totalWin: 0, rtp: 0, hitFrequency: 0, maxWin: 0}},
+                });
+
+                expect(report.warnings!.some((warning) => warning.includes("ever appeared"))).toBe(false);
+                expect(report.warnings!.some((warning) => warning.includes("feature may not be triggering"))).toBe(false);
             });
 
             test("does NOT warn over a small sample — avoids a false positive for a rare feature that just hasn't triggered yet", () => {
                 const builder = new SimulationReportBuilder();
+                const statistics = statisticsWithRounds(100);
+                statistics.analytics = featureAnalyticsStatistics(emptyFeatureAnalytics(analyticsEnvelope(null, true, false, ["freeGames"])));
 
                 const report = builder.build({
                     gameInfo,
                     requestedRounds: 100,
                     seed: "demo",
-                    statistics: statisticsWithRounds(100),
+                    statistics,
                     durationMs: 10,
                     breakdown: {base: {rounds: 100, totalBet: 100, totalWin: 0, rtp: 0, hitFrequency: 0, maxWin: 0}},
                 });

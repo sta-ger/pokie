@@ -1470,19 +1470,19 @@ test.describe.serial("managed project labels", () => {
             await page.getByRole("button", {name: "Overview", exact: true}).click();
         }
         await expect(summary).toHaveAttribute("data-pokie-producer-summary-state", "ready", {timeout: 60_000});
-        await expect(summary.getByText("Whole round (incl. free games)", {exact: true})).toBeVisible();
-        // Exact whole-round math leads; the sampled whole-round figures stay visible underneath so a
-        // producer sees both the sign-off reference and the behavioural estimate without a hidden click.
-        await expect(summary.getByText(/Hit frequency \(whole round\)/)).toBeVisible();
-        await expect(summary.getByText(/Volatility \(whole round\)/)).toBeVisible();
-        await expect(summary.getByText(/Largest observed whole-round win/)).toBeVisible();
+        await expect(summary.getByText("RTP summary", {exact: true})).toBeVisible();
+        // The featureless starter has no free games, so its paid round *is* the whole round. The
+        // summary must not imply a free-games feature it does not have.
+        await expect(summary.getByText(/Hit frequency/).first()).toBeVisible();
+        await expect(summary.getByText(/Volatility/).first()).toBeVisible();
+        await expect(summary.getByText(/Largest observed win/).first()).toBeVisible();
         await expect(summary.getByRole("link", {name: "Glossary: Hit frequency"})).toBeVisible();
         await expect(summary.getByRole("button", {name: "Open Simulation"})).toBeVisible();
         const compute = page.getByRole("button", {name: /^(Save|Rebuild) (exact outcome table|saved exact table)$/}).first();
         if (await compute.isVisible().catch(() => false)) await compute.click();
         const exactHeadline = page.locator('[data-pokie-exact-headline="true"]');
         await expect(exactHeadline).toBeVisible({timeout: 180_000});
-        await expect(exactHeadline).toContainText("Whole-round exact RTP");
+        await expect(exactHeadline).toContainText("Exact RTP (all configured payouts)");
         await expect(summary.locator('[data-pokie-producer-sample="visible"]')).toContainText("Latest whole-round sample");
     });
 });
@@ -1892,7 +1892,7 @@ test("PAR import never presents an invalid definition comparison as a clean matc
     fs.rmSync(workDir, {recursive: true, force: true});
 });
 
-test("a featureless design reports whole-round exact math without uncapped free games", async ({page, browser, request}) => {
+test("a featureless design reports exact RTP without uncapped free games", async ({page, browser, request}) => {
     test.setTimeout(240_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
@@ -1907,8 +1907,9 @@ test("a featureless design reports whole-round exact math without uncapped free 
     await expect(compute).toBeVisible({timeout: 60_000});
     await compute.click();
     await expect(page.locator('[data-pokie-exact-scope="whole-round"]')).toBeVisible({timeout: 120_000});
-    await expect(page.getByText("Whole-round exact", {exact: true})).toBeVisible();
-    await expect(page.locator('[data-pokie-exact-scope-note="whole-round"]')).toContainText(/whole-round reference/i);
+    await expect(page.getByText("Exact RTP — all payouts", {exact: true})).toBeVisible();
+    await expect(page.getByText("RTP summary", {exact: true})).toBeVisible();
+    await expect(page.locator('[data-pokie-exact-scope-note="whole-round"]')).toContainText(/includes every configured payout/i);
     await expect(page.getByText("Uncapped free games", {exact: true})).toHaveCount(0);
     await expect(page.locator("[data-pokie-producer-uncapped-note]")).toHaveCount(0);
 

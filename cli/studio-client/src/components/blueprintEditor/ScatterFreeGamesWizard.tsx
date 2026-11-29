@@ -246,295 +246,309 @@ export function ScatterFreeGamesWizard({
             ? `${reelStripLengths[0]} stops on each of ${reelStripLengths.length} reels`
             : `${reelStripLengths.join(" / ")} stops across the reels`;
     return (
-        <Modal opened={opened} onClose={onClose} title="Set up scatter + free games" size="md">
-            <Stack gap="sm">
-                <Text size="sm" c="dimmed">
+        <Modal
+            opened={opened}
+            onClose={onClose}
+            title="Set up scatter + free games"
+            size="xl"
+            styles={{body: {display: "flex", flexDirection: "column", maxHeight: "82vh", overflow: "hidden"}}}
+            data-pokie-free-games-dialog="true"
+        >
+            <div style={{flex: 1, overflowY: "auto", minHeight: 0, paddingRight: "var(--mantine-spacing-xs)"}} data-pokie-free-games-scroll="true">
+                <Stack gap="sm">
+                    <Text size="sm" c="dimmed">
                     Add a new scatter symbol, place it on the reels, and enable free games in one step.
                     These are <strong>safe demo values</strong>: 7 free games for three scatters, a 50-free-game cap
                     and the 10-stop demo reels option enabled. The exact preview below shows the actual total for the
                     current reels; tune the awards, paytable or reel weights after adding the feature. One existing
                     stop on each selected reel is replaced, so the base-game RTP changes too.
-                </Text>
-                <Text size="xs" c="dimmed">
+                    </Text>
+                    <Text size="xs" c="dimmed">
                     This starter has only {reelLengthDescription}. That is useful for a quick demo, but a scatter
                     placed on one stop is visible very often; a production game needs a much rarer scatter. Use the
                     10-stop demo reels option below for a closer demo, or import a PAR sheet for a production-like
                     scatter frequency. The cap keeps retriggers finite; you can clear it explicitly for an unbounded
                     experiment.
-                </Text>
-                <Alert color="gray" variant="light" title="What this means for a producer">
-                    <Text size="sm">
+                    </Text>
+                    <Alert color="gray" variant="light" title="What this means for a producer">
+                        <Text size="sm">
                         About {(preview.triggerProbability * 100).toFixed(2)} in every 100 paid spins trigger the feature
                         in this demo, awarding {preview.expectedAward.toFixed(2)} free games per trigger on average.
-                        {parsedMaxFreeGames === undefined
-                            ? " No cap is set, so retriggers can run indefinitely."
-                            : ` One feature is capped at ${parsedMaxFreeGames} free games.`}
-                        {exactFreeGames === undefined
-                            ? " Use Calculate exact RTP below to see the whole-round return before adding it."
-                            : ` The exact whole-round return is ${formatAnalysisNumber(exactFreeGames.totalRtp * 100, 4)}%.`}
-                    </Text>
-                </Alert>
-                <div>
-                    <Text size="sm" fw={600} mb={4}>Starting values</Text>
-                    <SegmentedControl
-                        fullWidth
-                        value={awardPreset}
-                        onChange={applyAwardPreset}
-                        data={[
-                            {label: "Safe demo", value: "safe"},
-                            {label: "Conservative", value: "conservative"},
-                            {label: "Generous", value: "generous"},
-                            {label: "Custom", value: "custom"},
-                        ]}
-                    />
-                    <Text size="xs" c="dimmed" mt={4}>
+                            {parsedMaxFreeGames === undefined
+                                ? " No cap is set, so retriggers can run indefinitely."
+                                : ` One feature is capped at ${parsedMaxFreeGames} free games.`}
+                            {exactFreeGames === undefined
+                                ? " Use Calculate exact RTP below to see the whole-round return before adding it."
+                                : ` The exact whole-round return is ${formatAnalysisNumber(exactFreeGames.totalRtp * 100, 4)}%.`}
+                        </Text>
+                    </Alert>
+                    <div>
+                        <Text size="sm" fw={600} mb={4}>Starting values</Text>
+                        <SegmentedControl
+                            fullWidth
+                            value={awardPreset}
+                            onChange={applyAwardPreset}
+                            data={[
+                                {label: "Safe demo", value: "safe"},
+                                {label: "Conservative", value: "conservative"},
+                                {label: "Generous", value: "generous"},
+                                {label: "Custom", value: "custom"},
+                            ]}
+                        />
+                        <Text size="xs" c="dimmed" mt={4}>
                         Safe demo: 7/10/13 free games, 50 cap. Conservative: 3/5/8, 25 cap. Generous: 10/15/25,
                         100 cap. Custom keeps the values you enter below. The exact preview remains the authority.
-                    </Text>
-                </div>
-                <TextInput
-                    label="New scatter symbol id"
-                    value={symbolId}
-                    onChange={(event) => setSymbolId(event.currentTarget.value)}
-                    autoFocus
-                />
-                <Checkbox.Group
-                    label="Reels carrying the scatter"
-                    value={selectedReels.map(String)}
-                    onChange={(values) => setSelectedReels(values.map(Number))}
-                >
-                    <Group mt={6} gap="md">
-                        {reelStripLengths.map((_, index) => (
-                            <Checkbox key={index} value={String(index)} label={`Reel ${index + 1}`} />
-                        ))}
-                    </Group>
-                </Checkbox.Group>
-                <Checkbox
-                    label="Use 10-stop demo reels on the scatter reels"
-                    description="Repeats each selected reel to at least 10 stops. On the 5-stop starter with three scatter reels this stays at the 25,000-outcome exact-preview cap and lowers the demo trigger frequency without changing unselected reels."
-                    checked={useLongerDemoReels}
-                    disabled={!canUseLongerDemoReels}
-                    onChange={(event) => setLongerDemoReels(event.currentTarget.checked)}
-                />
-                {selectedReels.length > 3 && (
-                    <Text size="xs" c="dimmed">
+                        </Text>
+                    </div>
+                    <TextInput
+                        label="New scatter symbol id"
+                        value={symbolId}
+                        onChange={(event) => setSymbolId(event.currentTarget.value)}
+                        autoFocus
+                    />
+                    <Checkbox.Group
+                        label="Reels carrying the scatter"
+                        value={selectedReels.map(String)}
+                        onChange={(values) => setSelectedReels(values.map(Number))}
+                    >
+                        <Group mt={6} gap="md">
+                            {reelStripLengths.map((_, index) => (
+                                <Checkbox key={index} value={String(index)} label={`Reel ${index + 1}`} />
+                            ))}
+                        </Group>
+                    </Checkbox.Group>
+                    <Checkbox
+                        label="Use 10-stop demo reels on the scatter reels"
+                        description="Repeats each selected reel to at least 10 stops. On the 5-stop starter with three scatter reels this stays at the 25,000-outcome exact-preview cap and lowers the demo trigger frequency without changing unselected reels."
+                        checked={useLongerDemoReels}
+                        disabled={!canUseLongerDemoReels}
+                        onChange={(event) => setLongerDemoReels(event.currentTarget.checked)}
+                    />
+                    {selectedReels.length > 3 && (
+                        <Text size="xs" c="dimmed">
                         The 10-stop option is limited to three scatter reels. With more selected reels, the exact
                         preview may exceed its 25,000-outcome cap; turn it off or import a PAR sheet for a
                         production-like scatter frequency.
-                    </Text>
-                )}
-                {useLongerDemoReels && effectiveOutcomeSpace > 25_000 && (
-                    <Alert color="yellow" variant="light" title="Exact preview may be unavailable">
+                        </Text>
+                    )}
+                    {useLongerDemoReels && effectiveOutcomeSpace > 25_000 && (
+                        <Alert color="yellow" variant="light" title="Exact preview may be unavailable">
                         The longer demo reels create {effectiveOutcomeSpace.toLocaleString("en-US")} reel-stop
                         combinations, above the 25,000-outcome exact-preview cap. Turn the option off, or use
                         Simulation / a sampled outcome table for a larger design.
-                    </Alert>
-                )}
-                <Group align="flex-end" gap="sm">
-                    <NumberInput
-                        label="3 scatters free games awarded"
-                        aria-label="3 scatters free games awarded"
-                        min={0}
-                        value={awards[3]}
-                        onChange={(value) => {
-                            setAwardPreset("custom");
-                            setAwards((current) => ({...current, 3: value}));
-                        }}
-                    />
-                    <NumberInput
-                        label="4 scatters free games awarded"
-                        aria-label="4 scatters free games awarded"
-                        min={0}
-                        value={awards[4]}
-                        onChange={(value) => {
-                            setAwardPreset("custom");
-                            setAwards((current) => ({...current, 4: value}));
-                        }}
-                    />
-                    <NumberInput
-                        label="5 scatters free games awarded"
-                        aria-label="5 scatters free games awarded"
-                        min={0}
-                        value={awards[5]}
-                        onChange={(value) => {
-                            setAwardPreset("custom");
-                            setAwards((current) => ({...current, 5: value}));
-                        }}
-                    />
-                </Group>
-                <NumberInput
-                    label="Maximum free games per feature (optional)"
-                    aria-label="Maximum free games per feature"
-                    description="Caps the trigger award and every retrigger. New setups start with a 50-free-game demo cap; clear it only for an unbounded experiment. Required when the retrigger factor is 1 or higher."
-                    min={1}
-                    value={maxFreeGames}
-                    onChange={(value) => {
-                        setAwardPreset("custom");
-                        setMaxFreeGames(value);
-                    }}
-                />
-                {preview.retriggerFactor >= 1 && parsedMaxFreeGames === undefined && (
-                    <Group>
-                        <Button size="xs" variant="default" onClick={() => {
-                            setAwardPreset("custom");
-                            setMaxFreeGames(50);
-                        }}>
-                            Use a 50-free-game cap
-                        </Button>
+                        </Alert>
+                    )}
+                    <Group align="flex-end" gap="sm">
+                        <NumberInput
+                            label="3 scatters free games awarded"
+                            aria-label="3 scatters free games awarded"
+                            min={0}
+                            value={awards[3]}
+                            onChange={(value) => {
+                                setAwardPreset("custom");
+                                setAwards((current) => ({...current, 3: value}));
+                            }}
+                        />
+                        <NumberInput
+                            label="4 scatters free games awarded"
+                            aria-label="4 scatters free games awarded"
+                            min={0}
+                            value={awards[4]}
+                            onChange={(value) => {
+                                setAwardPreset("custom");
+                                setAwards((current) => ({...current, 4: value}));
+                            }}
+                        />
+                        <NumberInput
+                            label="5 scatters free games awarded"
+                            aria-label="5 scatters free games awarded"
+                            min={0}
+                            value={awards[5]}
+                            onChange={(value) => {
+                                setAwardPreset("custom");
+                                setAwards((current) => ({...current, 5: value}));
+                            }}
+                        />
                     </Group>
-                )}
-                {selectedReels.length < 5 && (
-                    <Text size="xs" c="dimmed">
+                    <NumberInput
+                        label="Maximum free games per feature (optional)"
+                        aria-label="Maximum free games per feature"
+                        description="Caps the trigger award and every retrigger. New setups start with a 50-free-game demo cap; clear it only for an unbounded experiment. Required when the retrigger factor is 1 or higher."
+                        min={1}
+                        value={maxFreeGames}
+                        onChange={(value) => {
+                            setAwardPreset("custom");
+                            setMaxFreeGames(value);
+                        }}
+                    />
+                    {preview.retriggerFactor >= 1 && parsedMaxFreeGames === undefined && (
+                        <Group>
+                            <Button size="xs" variant="default" onClick={() => {
+                                setAwardPreset("custom");
+                                setMaxFreeGames(50);
+                            }}>
+                            Use a 50-free-game cap
+                            </Button>
+                        </Group>
+                    )}
+                    {selectedReels.length < 5 && (
+                        <Text size="xs" c="dimmed">
                         With {selectedReels.length} scatter reels, {selectedReels.length < 4 ? "4- and 5-scatter awards are" : "the 5-scatter award is"} unreachable.
                         The engine treats an unreachable count as zero; add the scatter to more reels later if you want that tier.
-                    </Text>
-                )}
-                {highScatterFrequency && (
-                    <Alert color="yellow" variant="light" title="Scatter frequency is high for a real slot">
-                        <Text size="sm">
+                        </Text>
+                    )}
+                    {highScatterFrequency && (
+                        <Alert color="yellow" variant="light" title="Scatter frequency is high for a real slot">
+                            <Text size="sm">
                             A trigger probability of {(preview.triggerProbability * 100).toFixed(4)}% is still high
                             for a production slot. The safe demo award ladder brings total RTP into a normal range,
                             but a real game still needs a rarer scatter and reels tuned for its market. Import a PAR
                             sheet or lengthen the reels for a production-like frequency; the cap guarantees the
                             feature ends, not that the demo is market-ready.
-                        </Text>
-                        <Anchor
-                            href="#/docs/reel-strip-generation"
-                            target="_blank"
-                            rel="noreferrer"
-                            size="sm"
-                            mt={4}
-                            display="block"
-                        >
+                            </Text>
+                            <Anchor
+                                href="#/docs/reel-strip-generation"
+                                target="_blank"
+                                rel="noreferrer"
+                                size="sm"
+                                mt={4}
+                                display="block"
+                            >
                             Read about reel-strip generation (opens a new tab)
-                        </Anchor>
-                    </Alert>
-                )}
-                <Alert color={preview.retriggerFactor >= 1 && parsedMaxFreeGames === undefined ? "red" : "blue"} variant="light" title="Starter math preview — demo values, not a balanced game">
-                    <Text size="sm">
+                            </Anchor>
+                        </Alert>
+                    )}
+                    <Alert color={preview.retriggerFactor >= 1 && parsedMaxFreeGames === undefined ? "red" : "blue"} variant="light" title="Starter math preview — demo values, not a balanced game">
+                        <Text size="sm">
                         Trigger probability: {(preview.triggerProbability * 100).toFixed(4)}%;
                         average award: {preview.expectedAward.toFixed(4)} free games;
                         retrigger factor: {preview.retriggerFactor.toFixed(4)}.
-                    </Text>
-                    <Text size="xs" c="dimmed">
+                        </Text>
+                        <Text size="xs" c="dimmed">
                         Retrigger factor = trigger probability × average award: the expected number of retrigger
                         awards per free spin.
-                    </Text>
-                    <Text size="sm">{starterMathNote}</Text>
-                </Alert>
-                <Group>
-                    <Button
-                        variant="default"
-                        size="xs"
-                        onClick={calculateExactRtp}
-                        loading={exactPreview.status === "loading"}
-                        disabled={error !== undefined}
-                    >
+                        </Text>
+                        <Text size="sm">{starterMathNote}</Text>
+                    </Alert>
+                    <Group>
+                        <Button
+                            variant="default"
+                            size="xs"
+                            onClick={calculateExactRtp}
+                            loading={exactPreview.status === "loading"}
+                            disabled={error !== undefined}
+                        >
                         Calculate exact RTP for this setup
-                    </Button>
-                </Group>
-                {exactPreview.status === "loading" && (
-                    <>
-                        <LoadingState
-                            label={`Enumerating this setup… ${exactElapsedSeconds}s${
-                                exactEtaSeconds === undefined ? "" : ` · rough ETA ~${exactEtaSeconds}s`
-                            }`}
-                        />
-                        {exactProgress !== undefined && exactProgress.total > 0n && (
-                            <div>
-                                <Progress
-                                    value={Number((exactProgress.processed * 10_000n) / exactProgress.total) / 100}
-                                    aria-label="Exact RTP progress"
-                                />
-                                <Text size="xs" c="dimmed" mt={4}>
-                                    {exactProgress.processed === exactProgress.total
-                                        ? "All raw combinations enumerated; finalizing the exact analysis…"
-                                        : `${exactProgress.processed.toLocaleString("en-US")} / ${exactProgress.total.toLocaleString("en-US")} raw combinations`}
-                                </Text>
-                            </div>
-                        )}
-                        {exactProgress === undefined && (
-                            <Text size="xs" c="dimmed">Preparing the exact enumeration…</Text>
-                        )}
-                        <Text size="xs" c="dimmed" role="status" aria-live="polite">
+                        </Button>
+                    </Group>
+                    {exactPreview.status === "loading" && (
+                        <>
+                            <LoadingState
+                                label={`Enumerating this setup… ${exactElapsedSeconds}s${
+                                    exactEtaSeconds === undefined ? "" : ` · rough ETA ~${exactEtaSeconds}s`
+                                }`}
+                            />
+                            {exactProgress !== undefined && exactProgress.total > 0n && (
+                                <div>
+                                    <Progress
+                                        value={Number((exactProgress.processed * 10_000n) / exactProgress.total) / 100}
+                                        aria-label="Exact RTP progress"
+                                    />
+                                    <Text size="xs" c="dimmed" mt={4}>
+                                        {exactProgress.processed === exactProgress.total
+                                            ? "All raw combinations enumerated; finalizing the exact analysis…"
+                                            : `${exactProgress.processed.toLocaleString("en-US")} / ${exactProgress.total.toLocaleString("en-US")} raw combinations`}
+                                    </Text>
+                                </div>
+                            )}
+                            {exactProgress === undefined && (
+                                <Text size="xs" c="dimmed">Preparing the exact enumeration…</Text>
+                            )}
+                            <Text size="xs" c="dimmed" role="status" aria-live="polite">
                             Add is disabled until this exact check finishes, so you can review the RTP first. It can take
                             a while for a 25,000-outcome setup; cancel the check if you want to add the demo values
                             without it.
-                        </Text>
-                        <Group>
-                            <Button
-                                size="xs"
-                                variant="default"
-                                onClick={() => {
-                                    exactLifecycle.current.generation++;
-                                    exactLifecycle.current.active?.abort();
-                                    exactLifecycle.current.active = undefined;
-                                    setExactPreview({status: "idle"});
-                                    setExactProgress(undefined);
-                                }}
-                            >
+                            </Text>
+                            <Group>
+                                <Button
+                                    size="xs"
+                                    variant="default"
+                                    onClick={() => {
+                                        exactLifecycle.current.generation++;
+                                        exactLifecycle.current.active?.abort();
+                                        exactLifecycle.current.active = undefined;
+                                        setExactPreview({status: "idle"});
+                                        setExactProgress(undefined);
+                                    }}
+                                >
                                 Cancel calculation
-                            </Button>
-                        </Group>
-                    </>
-                )}
-                {exactPreview.status === "unavailable" && (
-                    <Alert color="yellow" variant="light" title="Exact RTP is unavailable for this setup">
-                        {exactPreview.message}
-                    </Alert>
-                )}
-                {exactPreview.status === "error" && (
-                    <ErrorState message="Could not calculate exact RTP for this setup." detail={exactPreview.message} />
-                )}
-                {exactPreview.status === "ok" && (
-                    <Alert color={exactWarning === undefined ? "blue" : "yellow"} variant="light" title="Exact RTP for this setup">
-                        {exactFreeGames !== undefined ? (
-                            <Text size="sm">
+                                </Button>
+                            </Group>
+                        </>
+                    )}
+                    {exactPreview.status === "unavailable" && (
+                        <Alert color="yellow" variant="light" title="Exact RTP is unavailable for this setup">
+                            {exactPreview.message}
+                        </Alert>
+                    )}
+                    {exactPreview.status === "error" && (
+                        <ErrorState message="Could not calculate exact RTP for this setup." detail={exactPreview.message} />
+                    )}
+                    {exactPreview.status === "ok" && (
+                        <Alert color={exactWarning === undefined ? "blue" : "yellow"} variant="light" title="Exact RTP for this setup">
+                            {exactFreeGames !== undefined ? (
+                                <Text size="sm">
                                 Total RTP {formatAnalysisNumber(exactFreeGames.totalRtp * 100, 4)}% ={" "}
-                                {formatAnalysisNumber(exactFreeGames.baseRtp * 100, 4)}% paid-spin +{" "}
-                                {formatAnalysisNumber(exactFreeGames.featureRtp * 100, 4)}% free games.
-                            </Text>
-                        ) : (
-                            <Text size="sm">
+                                    {formatAnalysisNumber(exactFreeGames.baseRtp * 100, 4)}% paid-spin +{" "}
+                                    {formatAnalysisNumber(exactFreeGames.featureRtp * 100, 4)}% free games.
+                                </Text>
+                            ) : (
+                                <Text size="sm">
                                 Paid-spin RTP {formatAnalysisNumber(exactPreview.view.analysis.rtp * 100, 4)}%.
-                                {exactPreview.view.freeGamesRtp.status === "available" ? "" : ` ${exactPreview.view.freeGamesRtp.reason}`}
-                            </Text>
-                        )}
-                        {exactFreeGames !== undefined && (
-                            <Text size="sm" mt={4}>
+                                    {exactPreview.view.freeGamesRtp.status === "available" ? "" : ` ${exactPreview.view.freeGamesRtp.reason}`}
+                                </Text>
+                            )}
+                            {exactFreeGames !== undefined && (
+                                <Text size="sm" mt={4}>
                                 Max whole-round win:{" "}
-                                {exactFreeGames.maxFreeGames === undefined
-                                    ? "unbounded without a cap"
-                                    : `${formatAnalysisNumber(exactWholeRoundMaxUpperBound ?? 0, 4)}× bet (upper bound with cap)`}.
-                            </Text>
-                        )}
-                        {exactWarning !== undefined && <Text size="sm" mt={4}>{exactWarning}</Text>}
-                        <Text size="xs" c="dimmed" mt={4}>
+                                    {exactFreeGames.maxFreeGames === undefined
+                                        ? "unbounded without a cap"
+                                        : `${formatAnalysisNumber(exactWholeRoundMaxUpperBound ?? 0, 4)}× bet (upper bound with cap)`}.
+                                </Text>
+                            )}
+                            {exactWarning !== undefined && <Text size="sm" mt={4}>{exactWarning}</Text>}
+                            <Text size="xs" c="dimmed" mt={4}>
                             Draft only — nothing was saved. This is the exact result for the scatter placement and awards above.
-                        </Text>
-                    </Alert>
-                )}
-                {error !== undefined && <Text size="sm" c="red" role="alert">{error}</Text>}
-                <Checkbox
-                    label="I understand this is a demo starting point, not a balanced production game. I will retune the paytable or reels before production."
-                    checked={demoAcknowledged}
-                    onChange={(event) => setDemoAcknowledged(event.currentTarget.checked)}
-                    data-pokie-demo-acknowledgement="scatter-free-games"
-                />
-                <Group justify="flex-end">
-                    <Button variant="default" onClick={onClose}>Cancel</Button>
-                    <Button
-                        disabled={error !== undefined || exactPreview.status === "loading" || !demoAcknowledged}
-                        title={addDemoTitle}
-                        onClick={() => {
-                            mutate((draft) => applyToDraft(draft));
-                            onClose();
-                        }}
-                    >
-                        Add scatter and free games
-                    </Button>
-                </Group>
-            </Stack>
+                            </Text>
+                        </Alert>
+                    )}
+                    {error !== undefined && <Text size="sm" c="red" role="alert">{error}</Text>}
+                    <Checkbox
+                        label="I understand this is a demo starting point, not a balanced production game. I will retune the paytable or reels before production."
+                        checked={demoAcknowledged}
+                        onChange={(event) => setDemoAcknowledged(event.currentTarget.checked)}
+                        data-pokie-demo-acknowledgement="scatter-free-games"
+                    />
+                </Stack>
+            </div>
+            <Group
+                justify="flex-end"
+                pt="sm"
+                style={{borderTop: "1px solid var(--mantine-color-default-border)"}}
+                data-pokie-free-games-actions="true"
+            >
+                <Button variant="default" onClick={onClose}>Cancel</Button>
+                <Button
+                    disabled={error !== undefined || exactPreview.status === "loading" || !demoAcknowledged}
+                    title={addDemoTitle}
+                    onClick={() => {
+                        mutate((draft) => applyToDraft(draft));
+                        onClose();
+                    }}
+                >
+                    Add scatter and free games
+                </Button>
+            </Group>
         </Modal>
     );
 }

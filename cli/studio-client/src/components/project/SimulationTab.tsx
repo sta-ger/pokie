@@ -932,7 +932,7 @@ export function SimulationTab({
                             {(outcome.kind !== "completed" || (!fullReportOpened && !comparisonVisible)) && <SimulationSummaryCard outcome={outcome} />}
                             {outcome.kind === "completed" && !historicalResult && (exactMathView?.status === "missing" || exactMathView?.status === "stale") && (
                                 <Text size="xs" c="dimmed" mt="sm">
-                                    {exactMathView.status === "stale" ? "The exact library is stale for this saved design." : "No exact library exists for this saved design yet."}{" "}
+                                    {exactMathView.status === "stale" ? "The exact outcome table is stale for this saved design." : "No exact outcome table exists for this saved design yet."}{" "}
                                     Save exact outcome table on Overview to compare it with this sample.
                                 </Text>
                             )}

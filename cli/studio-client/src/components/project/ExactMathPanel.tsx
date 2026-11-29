@@ -1157,9 +1157,11 @@ function KeyNumbersCard({
         "This table is too large to inspect feature payouts here. If this design has later-settling features, these exact figures cover paid entry spins only.";
     if (exactScope === "whole-round") {
         scopeBadgeColor = "teal";
-        scopeBadgeLabel = "Whole-round exact";
+        scopeBadgeLabel = totalRtp === undefined ? "Exact RTP — all payouts" : "Whole-round exact";
         scopeNote =
-            "Use this exact RTP as the whole-round reference. Any sampled summary above is an estimate, not a second exact result.";
+            totalRtp === undefined
+                ? "This exact table includes every configured payout. There are no later-settling free-game payouts to add."
+                : "Use this exact RTP as the whole-round reference. Any sampled summary above is an estimate, not a second exact result.";
     } else if (exactScope === "base-spins") {
         scopeBadgeColor = "yellow";
         scopeBadgeLabel = "Paid-spin exact";

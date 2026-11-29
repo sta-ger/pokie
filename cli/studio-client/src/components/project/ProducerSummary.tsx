@@ -66,6 +66,23 @@ function chooseSingleReport(
     return mode === undefined ? undefined : {report: mode, modeName};
 }
 
+
+function exactRtpLabel(wholeRound: boolean, hasFreeGames: boolean): string {
+    if (!wholeRound) return "Paid-spin exact RTP (not whole-round)";
+    if (!hasFreeGames) return "Exact RTP (all configured payouts)";
+    return "Whole-round exact RTP";
+}
+
+function exactReferenceText(wholeRound: boolean, hasFreeGames: boolean, outcomes: number | undefined): string {
+    if (!wholeRound) {
+        return "The exact table covers paid spins only. Use the sampled whole-round estimate below for player experience, and the exact card for the paid-spin reference.";
+    }
+    if (!hasFreeGames) {
+        return `Exact reference from ${(outcomes ?? 0).toLocaleString("en-US")} distinct payout outcomes. No later-settling feature payouts are configured, so paid-spin and whole-round RTP coincide.`;
+    }
+    return `Exact reference for the saved design from ${(outcomes ?? 0).toLocaleString("en-US")} distinct payout outcomes. Run Simulation for a behavioural estimate; it is not a second exact number.`;
+}
+
 /**
  * The producer-facing default summary: whole paid rounds, including features. Exact math in the next
  * card is deliberately paid-spin only for hit frequency/volatility/max, so that card cannot answer the
@@ -135,6 +152,11 @@ export function ProducerSummary({
 
     const exactWholeRound = exact?.wholeRound === true;
     const sampleFreeGames = state.status === "ready" ? state.report.analytics?.lifecycle.freeGames : undefined;
+    const sampleSupportedFeatures = state.status === "ready" ? state.report.analytics?.envelope.supportedFeatures ?? [] : [];
+    const sampleHasFeatures = sampleSupportedFeatures.length > 0;
+    const sampleScopeLabel = sampleHasFeatures
+        ? "RTP — sampled whole-round estimate (incl. features)"
+        : "RTP — sampled paid-round estimate";
     const sampleFreeGamesSupported = state.status === "ready" && simulationSupportsFreeGames(state.report);
     const sampleTrigger = sampleFreeGames?.entryPerPaidRound.value;
     const sampleAverageWin = sampleFreeGames?.averageWin.value;
@@ -146,7 +168,7 @@ export function ProducerSummary({
         : undefined;
     const sampleBody = (
         <>
-            {state.status === "loading" && <LoadingState label="Reading the latest whole-round simulation…" />}
+            {state.status === "loading" && <LoadingState label="Reading the latest simulation…" />}
 
             {state.status === "ready" && (
                 <>
@@ -155,7 +177,7 @@ export function ProducerSummary({
                             {formatSimulationRtp(state.report)}
                         </Text>
                         <Text size="sm" c="dimmed">
-                            RTP — sampled whole-round estimate (incl. free games)
+                            {sampleScopeLabel}
                             <MathTermHelp term="RTP">The long-run share of wagers returned to players. This sampled estimate is not a sign-off number.</MathTermHelp>
                         </Text>
                         <Badge color="blue" variant="light" tt="none">
@@ -192,16 +214,16 @@ export function ProducerSummary({
                     </Text>
                     <SimpleGrid cols={{base: 1, sm: 3}} spacing="md" mt="sm">
                         <ProducerMetric
-                            label={<>Hit frequency (whole round)<MathTermHelp term="Hit frequency">The share of completed paid rounds that return any win, including wins settled in free games.</MathTermHelp></>}
+                            label={<>{sampleHasFeatures ? "Hit frequency (whole round)" : "Hit frequency"}<MathTermHelp term="Hit frequency">The share of completed paid rounds that return any win, including wins settled in free games.</MathTermHelp></>}
                             value={`${(state.report.hitFrequency * 100).toFixed(2)}%`}
                         />
                         <ProducerMetric
-                            label={<>Volatility (whole round)<MathTermHelp term="Volatility">The standard deviation of payout per completed paid round, in bet units. Higher means a bumpier ride; it is not an industry low/medium/high class.</MathTermHelp></>}
+                            label={<>{sampleHasFeatures ? "Volatility (whole round)" : "Volatility"}<MathTermHelp term="Volatility">The standard deviation of payout per completed paid round, in bet units. Higher means a bumpier ride; it is not an industry low/medium/high class.</MathTermHelp></>}
                             value={state.report.volatility === undefined ? "—" : state.report.volatility.toFixed(2)}
                             accessory={state.report.volatility === undefined ? undefined : <VolatilityBandBadge value={state.report.volatility} size="xs" basis="whole-round volatility" />}
                         />
                         <ProducerMetric
-                            label={<>Largest observed whole-round win<MathTermHelp term="Max win">The largest payout seen in this sample, not the theoretical maximum the game can produce.</MathTermHelp></>}
+                            label={<>{sampleHasFeatures ? "Largest observed whole-round win" : "Largest observed win"}<MathTermHelp term="Max win">The largest payout seen in this sample, not the theoretical maximum the game can produce.</MathTermHelp></>}
                             value={`${state.report.maxWin.toFixed(2)}× bet`}
                         />
                     </SimpleGrid>
@@ -230,10 +252,10 @@ export function ProducerSummary({
             )}
 
             {state.status === "empty" && (
-                <Alert color="blue" variant="light" title="No whole-round simulation sample for this design yet" mt="sm">
+                <Alert color="blue" variant="light" title="No simulation sample for this design yet" mt="sm">
                     <Text size="sm">
-                        Run Simulation to estimate whole-round hit frequency, volatility and the largest observed
-                        win including free games. The exact card below states whether its RTP is a whole-round or a
+                        Run Simulation to estimate hit frequency, volatility and the largest observed win, including
+                        any configured features. The exact card below states whether its RTP is a whole-round or a
                         paid-spin reference.
                         {state.earlierRuns === 0
                             ? ""
@@ -264,7 +286,9 @@ export function ProducerSummary({
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
                         Producer summary
                     </Text>
-                    <Title order={3}>Whole round (incl. free games)</Title>
+                    <Title order={3}>
+                        {exact?.freeGames === undefined ? "RTP summary" : "Whole round (incl. free games)"}
+                    </Title>
                 </div>
                 <Button size="sm" variant="default" onClick={onOpenSimulation}>
                     Open Simulation
@@ -281,16 +305,14 @@ export function ProducerSummary({
                             Exact
                         </Badge>
                         <Text size="sm" c="dimmed">
-                            {exactWholeRound ? "Whole-round exact RTP" : "Paid-spin exact RTP (not whole-round)"}
+                            {exactRtpLabel(exactWholeRound, exact.freeGames !== undefined)}
                             <MathTermHelp term="Exact math">
                                 A complete enumeration of every possible paid-spin outcome and its weight; exact for the model it covers, not a sample or a certification.
                             </MathTermHelp>
                         </Text>
                     </Group>
                     <Text size="xs" c="dimmed" mt={2}>
-                        {exactWholeRound
-                            ? `Exact reference for the saved design from ${exact.outcomes.toLocaleString("en-US")} distinct payout outcomes. Run Simulation for a behavioural estimate; it is not a second exact number.`
-                            : "The exact table covers paid spins only. Use the sampled whole-round estimate below for player experience, and the exact card for the paid-spin reference."}
+                        {exactReferenceText(exactWholeRound, exact.freeGames !== undefined, exact.outcomes)}
                     </Text>
                     {exact.freeGames !== undefined && (
                         <Group gap="lg" mt="xs" wrap="wrap" data-pokie-producer-bonus-metrics="true">

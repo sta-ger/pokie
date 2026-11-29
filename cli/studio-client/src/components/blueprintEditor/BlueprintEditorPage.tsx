@@ -196,6 +196,13 @@ export function BlueprintEditorPage({
     const workspaceOpenRequestIdRef = useRef(0);
     const [showManagedConflictComparison, setShowManagedConflictComparison] = useState(false);
     const [validationView, setValidationView] = useState<BlueprintValidationView>({status: "idle"});
+    // A click on the guided primary action must survive the field blur that starts its own
+    // validation. Keep the intent while the check runs, then save the validated revision instead
+    // of silently dropping the click (the button used to become disabled between mousedown and
+    // click, so the click never reached the handler).
+    const [guidedSavePending, setGuidedSavePending] = useState(false);
+    const guidedSaveStartedRef = useRef(false);
+    const beginValidatedGuidedSaveRef = useRef<() => void>(() => undefined);
     const [mathPreviewStatus, setMathPreviewStatus] = useState<BlueprintMathPreviewStatus>("idle");
     // Read this tab's recovery slot once on mount. An explicit source route owns its initial
     // document. Restore remains an explicit replacement through the same dirty guards as Load;
@@ -394,8 +401,7 @@ export function BlueprintEditorPage({
         });
         editor.mutate(mutate);
     };
-    const handleBalanceStandardShape = async (): Promise<void> => {
-        if (starterModeNotice !== "lines20" && starterModeNotice !== "ways") return;
+    const handleBalancePaytable = async (): Promise<void> => {
         const sourceJson = JSON.stringify(editor.state.blueprint);
         const source = JSON.parse(sourceJson) as Record<string, unknown>;
         shapeBalanceAbortRef.current?.abort();
@@ -778,6 +784,9 @@ export function BlueprintEditorPage({
         setDraftIdentity(draftIdentityRef.current);
         workspaceOpenRequestIdRef.current += 1;
         cancelDeferredGuidedSave();
+        setGuidedSavePending(false);
+        guidedSaveStartedRef.current = false;
+        endSave();
         sourceVersionRef.current = undefined;
         sourceCheckPausedRef.current = false;
         setSourceDrift(undefined);
@@ -798,7 +807,7 @@ export function BlueprintEditorPage({
         importedParBlueprintRevisionRef.current = undefined;
         setBuildOutDir(undefined);
         setRecoveredDestination(undefined);
-    }, [cancelDeferredGuidedSave]);
+    }, [cancelDeferredGuidedSave, endSave]);
 
     // New -> Blank: the New flow's minimal option (see NewBlueprintDialog's own doc comment) -- same
     // wholesale-replace bookkeeping New always did, now reached through the dialog's dirty-confirm gate
@@ -1270,7 +1279,10 @@ export function BlueprintEditorPage({
             .catch((error: unknown) => {
                 if (draftIdentity === draftIdentityRef.current) setManagedSaveView({status: "error", message: errorMessage(error)});
             })
-            .finally(() => saveGuard.end());
+            .finally(() => {
+                guidedSaveStartedRef.current = false;
+                saveGuard.end();
+            });
     };
 
     const getValidatedGuidedSaveState = (): ReturnType<typeof editor.getCurrentState> | undefined => {
@@ -1281,28 +1293,77 @@ export function BlueprintEditorPage({
             && completedValidation.blueprint === currentState.blueprint ? currentState : undefined;
     };
 
-    const handleGuidedSave = (): void => {
-        // Reject a blur-committed edit synchronously, even when this event still sees the preceding
-        // rendered ok state. Such an activation must neither acquire the save guard nor queue work.
-        if (validationView.status !== "ok" || workspaceOpenPending || !getValidatedGuidedSaveState() || !saveGuard.begin()) {
-            return;
-        }
-        // Publish the accepted activation before yielding to the blur/React
-        // barrier. The native control stays busy until saving and opening end.
+    const beginValidatedGuidedSave = (): void => {
+        if (guidedSaveStartedRef.current) return;
+        guidedSaveStartedRef.current = true;
+        setGuidedSavePending(false);
         setManagedSaveView({status: "loading"});
-        // Let React commit the preceding field blur, then recheck the same validated boundary.
-        // An edit cancels this activation; its automatic validation must not queue a later save.
+        // Let React commit any preceding field blur, then recheck the same validated boundary.
         guidedSaveTimerRef.current = setTimeout(() => {
             guidedSaveTimerRef.current = undefined;
-            const savedState = getValidatedGuidedSaveState();
-            if (!savedState) {
+            const current = getValidatedGuidedSaveState();
+            if (!current) {
+                guidedSaveStartedRef.current = false;
                 setManagedSaveView({status: "idle"});
                 saveGuard.end();
                 return;
             }
-            saveGuidedProject(savedState.revision, savedState.blueprint);
+            saveGuidedProject(current.revision, current.blueprint);
         }, 0);
     };
+    useEffect(() => {
+        beginValidatedGuidedSaveRef.current = beginValidatedGuidedSave;
+    });
+
+    const handleGuidedSave = (): void => {
+        if (workspaceOpenPending || guidedSavePending || managedSaveView.status === "loading" || sequenceDraftDirty) {
+            return;
+        }
+        if (!saveGuard.begin()) {
+            return;
+        }
+        setGuidedSavePending(true);
+        // A focus transfer to the button can commit a blur edit after this click. Give React one
+        // task to publish that revision, then either use the already-validated snapshot or ask the
+        // normal freshness-aware validator to check the edited revision. The click is no longer
+        // lost when the button briefly changes to "Checking design…".
+        window.setTimeout(() => {
+            const savedState = getValidatedGuidedSaveState();
+            if (savedState !== undefined) {
+                beginValidatedGuidedSaveRef.current();
+                return;
+            }
+            if (validationView.status === "invalid" || validationView.status === "error" ||
+                validationView.status === "inconclusive") {
+                setGuidedSavePending(false);
+                guidedSaveStartedRef.current = false;
+                saveGuard.end();
+                return;
+            }
+            handleValidateRef.current();
+        }, 0);
+    };
+
+    // Complete a queued Create/Save as soon as the current revision's validation succeeds. An
+    // invalid or unavailable result releases the same guard so the button can report the problem.
+    useEffect(() => {
+        if (!guidedSavePending) return;
+        if (validationView.status === "ok") {
+            const savedState = getValidatedGuidedSaveState();
+            if (savedState !== undefined) {
+                beginValidatedGuidedSaveRef.current();
+            }
+            return;
+        }
+        if (validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive") {
+            setGuidedSavePending(false);
+            guidedSaveStartedRef.current = false;
+            saveGuard.end();
+        }
+        // getValidatedGuidedSaveState reads the same current editor/refs this effect is keyed on;
+        // adding its changing function identity would re-arm the queued-save check on every render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editor.state.revision, guidedSavePending, saveGuard, validationView]);
 
     // A collision is recoverable without asking the author to invent an id: the server offers the first
     // free managed sibling (for example starter-slot-2), and this applies it to the draft so the next
@@ -1376,18 +1437,22 @@ export function BlueprintEditorPage({
     // The saved design is not yet an opened workspace. Retain the same busy
     // primary action through Open so a valid model cannot authorize another
     // Create/Save while the first pointer's Overview transition is pending.
-    const guidedActionPending = managedSaveView.status === "loading" || validationView.status === "loading" || workspaceOpenPending;
+    const guidedActionPending = managedSaveView.status === "loading" || validationView.status === "loading" || workspaceOpenPending || guidedSavePending;
+    // A validation in flight does not disable the primary action: click-to-save is queued and
+    // completes against the validated revision. Only a definitively blocking result disables it.
+    const guidedActionDisabled = sequenceDraftDirty || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending ||
+        validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
     // Mantine hides a Button's label while `loading` is true. During validation that left the primary
-    // action as an unlabeled spinner, so keep the validation phase disabled-but-labelled and reserve
-    // the loading treatment for the actual save/open writes.
+    // action as an unlabeled spinner, so keep the validation phase labelled and reserve the loading
+    // treatment for the actual save/open writes.
     const savingBackToSource = blueprintPath !== undefined && overwriteConfirmedForPath === blueprintPath;
     let guidedActionLabel: string;
-    if (validationView.status === "loading") {
-        guidedActionLabel = "Checking design…";
-    } else if (managedSaveView.status === "loading") {
+    if (managedSaveView.status === "loading") {
         guidedActionLabel = "Saving…";
     } else if (workspaceOpenPending) {
         guidedActionLabel = "Opening…";
+    } else if (guidedSavePending || validationView.status === "loading") {
+        guidedActionLabel = "Checking design…";
     } else {
         guidedActionLabel = savingBackToSource ? "Save to source file" : "Create game design";
     }
@@ -1399,9 +1464,11 @@ export function BlueprintEditorPage({
         guidedActionDescriptionId = "blueprint-create-game-saving";
     } else if (sequenceDraftDirty) {
         guidedActionDescriptionId = "blueprint-create-game-sequences";
+    } else if (guidedSavePending) {
+        guidedActionDescriptionId = "blueprint-create-game-queued";
     }
     const saveActionLabel = savingBackToSource ? "Save to source file" : "Create game design";
-    let validationGuidance = `Studio is checking this game design automatically — usually a few seconds. You can keep editing; ${saveActionLabel} becomes available when the check succeeds.`;
+    let validationGuidance = `Studio is checking this game design automatically — usually a few seconds. You can keep editing; ${saveActionLabel} will wait for the check and then continue.`;
     if (validationView.status === "inconclusive") {
         validationGuidance = `Analysis is inconclusive. Review its limits and retry validation before ${savingBackToSource ? "saving" : "creating"} the game.`;
     } else if (validationView.status === "invalid") {
@@ -1432,6 +1499,17 @@ export function BlueprintEditorPage({
         !advancedOpened &&
         initialParSheetPath === undefined &&
         recoveryRequest === undefined;
+    // A uniform paytable scale is only a true RTP normalizer for the featureless base game. Feature
+    // mechanics may add fixed or capped awards that do not scale linearly, so those still use the
+    // explicit optimization search instead of a one-click "scale everything" action.
+    const hasConfiguredMechanics = Object.keys(editor.state.blueprint.mechanics ?? {}).length > 0;
+    const canBalanceSavedPaytable = guided && blueprintPath !== undefined && !hasConfiguredMechanics;
+    let balancePaytableNotice: {status: "ok"; rtp: number} | {status: "error"; message: string} | undefined;
+    if (shapeBalanceNotice.status === "ok") {
+        balancePaytableNotice = {status: "ok", rtp: shapeBalanceNotice.rtp};
+    } else if (shapeBalanceNotice.status === "error") {
+        balancePaytableNotice = {status: "error", message: shapeBalanceNotice.message};
+    }
 
     return (
         <div ref={designRegion} className="studio-design-editor">
@@ -1455,10 +1533,11 @@ export function BlueprintEditorPage({
                                 id="blueprint-create-game"
                                 data-pokie-validation-state={validationView.status}
                                 onClick={handleGuidedSave}
-                                disabled={sequenceDraftDirty || guidedActionPending || validationView.status !== "ok"}
+                                disabled={guidedActionDisabled}
                                 aria-describedby={guidedActionDescriptionId}
                                 loading={managedSaveView.status === "loading" || workspaceOpenPending}
                                 aria-busy={guidedActionPending || undefined}
+                                title={guidedSavePending ? "Studio is checking the latest edit, then it will save and open the workspace." : undefined}
                             >
                                 {guidedActionLabel}
                             </Button>
@@ -1505,6 +1584,11 @@ export function BlueprintEditorPage({
                         {validationView.status !== "ok" && (
                             <Text id="blueprint-create-game-validation" c="dimmed" size="sm" mb="sm">
                                 {validationGuidance}
+                            </Text>
+                        )}
+                        {guidedSavePending && validationView.status === "ok" && (
+                            <Text id="blueprint-create-game-queued" role="status" c="dimmed" size="sm" mb="sm">
+                                Checking the latest edit before saving…
                             </Text>
                         )}
                         {sequenceDraftDirty && (
@@ -1678,19 +1762,19 @@ export function BlueprintEditorPage({
                             {(starterModeNotice === "lines20" || starterModeNotice === "ways") && (
                                 <Group gap="xs" mt="xs" align="center" wrap="wrap">
                                     <Button
-                                        size="xs"
-                                        variant="light"
+                                        size="sm"
+                                        variant="filled"
                                         loading={shapeBalanceNotice.status === "loading"}
                                         onClick={() => {
-                                            handleBalanceStandardShape().catch(() => undefined);
+                                            handleBalancePaytable().catch(() => undefined);
                                         }}
                                         data-pokie-balance-standard-shape="true"
                                     >
                                         Use balanced demo (~96% RTP)
                                     </Button>
                                     <Text size="xs" c="dimmed">
-                                        Scales every paytable payout from exact RTP. Hit frequency, volatility and max
-                                        win can still be demo-level.
+                                        Recommended for a producer demo: scales every paytable payout from exact RTP.
+                                        Hit frequency, volatility and max win can still be demo-level.
                                     </Text>
                                 </Group>
                             )}
@@ -1699,7 +1783,7 @@ export function BlueprintEditorPage({
                             </Text>
                         </Alert>
                     )}
-                    {shapeBalanceNotice.status === "ok" && (
+                    {blueprintPath === undefined && shapeBalanceNotice.status === "ok" && (
                         <Alert color="teal" variant="light" title="Balanced demo ready" mb="md" data-pokie-balanced-shape-result="true">
                             <Text size="sm">
                                 Exact RTP after paytable scaling: <strong>{(shapeBalanceNotice.rtp * 100).toFixed(4)}%</strong>.
@@ -1711,7 +1795,7 @@ export function BlueprintEditorPage({
                             </Text>
                         </Alert>
                     )}
-                    {shapeBalanceNotice.status === "error" && (
+                    {blueprintPath === undefined && shapeBalanceNotice.status === "error" && (
                         <Alert color="yellow" variant="light" title="Could not balance this shape" mb="md" data-pokie-balanced-shape-error="true">
                             {shapeBalanceNotice.message}
                         </Alert>
@@ -1872,6 +1956,11 @@ export function BlueprintEditorPage({
                 key={`mathpreview-${editor.formGeneration}`}
                 blueprint={blueprint}
                 onStatusChange={setMathPreviewStatus}
+                onBalancePaytable={canBalanceSavedPaytable ? () => {
+                    handleBalancePaytable().catch(() => undefined);
+                } : undefined}
+                balancePaytablePending={shapeBalanceNotice.status === "loading"}
+                balancePaytableNotice={canBalanceSavedPaytable ? balancePaytableNotice : undefined}
                 onOpenOverview={savingBackToSource ? () => {
                     const root = blueprintPath?.replace(/[\\/][^\\/]*$/, "");
                     if (root !== undefined && root.length > 0) {

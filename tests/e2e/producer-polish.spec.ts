@@ -181,7 +181,7 @@ test("ordinary bets are distinguished from optional bet modes", async ({page}) =
     await expect(page.getByText(/No separate bet modes are configured/)).toBeVisible();
 });
 
-test("an authored max-win cap is saved and used by exact math", async ({page}) => {
+test("an authored max-win cap is saved and works in exact math and Play", async ({page}) => {
     test.setTimeout(180_000);
     const id = `cap-model-${Date.now()}`;
     await page.goto("/#/home/design");
@@ -197,12 +197,68 @@ test("an authored max-win cap is saved and used by exact math", async ({page}) =
     await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 180_000});
     await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("Max win (× bet)");
     await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("10.0000");
+    // A game without free games must not label its exact figure as a whole-round-with-free-games
+    // number. Paid-spin and whole-round RTP coincide here, and the labels should say so directly.
+    await expect(page.getByText("RTP summary", {exact: true})).toBeVisible();
+    await expect(page.getByText("Exact RTP (all configured payouts)", {exact: true})).toBeVisible();
+    await expect(page.getByText("Whole round (incl. free games)", {exact: true})).toHaveCount(0);
+    await expect(page.getByText("Exact RTP — all payouts", {exact: true})).toBeVisible();
 
     // The generated runtime must load the max-win decorator, not just cap exact math. Before that
     // export/outcome inspection failed with "VideoSlotWithMaxWinSession is not a constructor".
     await page.getByRole("button", {name: "Build/Export", exact: true}).click();
     await expect(page.getByText("Outcome table", {exact: true}).first()).toBeVisible({timeout: 60_000});
     await expect(page.getByText("Unavailable for this project", {exact: true})).toHaveCount(0);
+
+    // The generated runtime must also accept a first persisted Play session. The game-level
+    // schema and the composed max-win session schema have to agree; otherwise Play stores a
+    // session it immediately rejects as "corrupt-state".
+    await page.getByRole("button", {name: "Play", exact: true}).click();
+    await page.getByRole("button", {name: "Start playing", exact: true}).click();
+    await page.getByRole("button", {name: "Spin", exact: true}).click();
+    await expect(page.getByText(/couldn't be completed/i)).toHaveCount(0);
+    await expect(page.getByText(/Paid round complete/i).first()).toBeVisible({timeout: 30_000});
+});
+
+test("Create game design keeps the first click that blurs an edited field", async ({page}) => {
+    test.setTimeout(180_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill(`blur-create-${Date.now()}`);
+    await page.getByLabel("Game name").fill("Blur Create");
+    // Deliberately do not press Tab or wait for the debounce: the click itself commits the blur
+    // and used to be swallowed when the primary action re-rendered as disabled before mouseup.
+    await page.getByRole("button", {name: "Create game design"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+});
+
+test("a saved structural 20-line design can be scaled to about 96% from the full editor", async ({page}) => {
+    test.setTimeout(240_000);
+    const id = `saved-scale-${Date.now()}`;
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: /5×3 · 20 lines/}).click();
+    await page.getByLabel("Game id").fill(id);
+    await page.getByLabel("Game name").fill("Saved Scale");
+    await page.getByRole("button", {name: "Create game design"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
+    await page.getByRole("button", {name: "Game design", exact: true}).click();
+    await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+    await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
+    const result = page.locator('[data-pokie-balance-paytable-result="true"]');
+    await expect(result).toBeVisible({timeout: 120_000});
+    await expect(result).toContainText(/9[5-6]\.\d{4}%/);
+});
+
+test("the scatter/free-games wizard keeps its primary actions visible", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("tab", {name: /Mechanics/}).click();
+    await page.getByRole("button", {name: "Set up scatter + free games"}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const box = await dialog.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThan(600);
+    await expect(page.locator('[data-pokie-free-games-actions="true"]')).toBeInViewport();
+    await expect(page.getByRole("button", {name: "Add scatter and free games"})).toBeInViewport();
 });
 
 test("unsaved changes are visible in the Design Game action bar", async ({page}) => {
@@ -321,6 +377,11 @@ test("Find winning free games returns a settled feature with a payout", async ({
         await page.getByRole("button", {name: /advanced options/}).click();
         await page.locator("input:visible").first().fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
+        // Loading a path can ask to replace the current draft before the editor changes. That
+        // confirmation is unrelated to the later workspace-open guard below; consume it first.
+        await page.waitForTimeout(300);
+        const loadConfirm = page.getByRole("button", {name: "Confirm", exact: true});
+        if (await loadConfirm.isVisible().catch(() => false)) await loadConfirm.click();
         const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();
@@ -374,6 +435,11 @@ test("Finish whole round records every screen and inspects the paid trigger", as
         await page.getByRole("button", {name: /advanced options/}).click();
         await page.locator("input:visible").first().fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
+        // Loading a path can ask to replace the current draft before the editor changes. That
+        // confirmation is unrelated to the later workspace-open guard below; consume it first.
+        await page.waitForTimeout(300);
+        const loadConfirm = page.getByRole("button", {name: "Confirm", exact: true});
+        if (await loadConfirm.isVisible().catch(() => false)) await loadConfirm.click();
         const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();

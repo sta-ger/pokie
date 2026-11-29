@@ -82,7 +82,12 @@ export class SimulationReportBuilder implements SimulationReportBuilding {
         const breakdown = this.buildBreakdown(input.breakdown, core.totalBet);
         const jackpot = this.buildJackpot(input.jackpot, core.totalBet);
         const diagnostics = this.buildDiagnostics(core, input);
-        const warnings = this.buildWarnings(core, breakdown, statistics.logicalRoundMetrics ? statistics.rounds : undefined);
+        const warnings = this.buildWarnings(
+            core,
+            breakdown,
+            statistics.logicalRoundMetrics ? statistics.rounds : undefined,
+            statistics.analytics?.envelope.supportedFeatures,
+        );
         if (diagnostics.precision === "insufficientPrecision") {
             const tolerance = core.convergence?.rtpTolerance;
             const nearMiss =
@@ -191,7 +196,12 @@ export class SimulationReportBuilder implements SimulationReportBuilding {
         };
     }
 
-    private buildWarnings(core: CoreMetrics, breakdown: SimulationReportBreakdown | undefined, acceptedSubrounds?: number): string[] {
+    private buildWarnings(
+        core: CoreMetrics,
+        breakdown: SimulationReportBreakdown | undefined,
+        acceptedSubrounds?: number,
+        supportedFeatures?: readonly string[],
+    ): string[] {
         const warnings: string[] = [];
 
         if (!this.hasSeed(core)) {
@@ -243,7 +253,7 @@ export class SimulationReportBuilder implements SimulationReportBuilding {
         }
 
         if (breakdown) {
-            warnings.push(...this.buildBreakdownWarnings(core, breakdown));
+            warnings.push(...this.buildBreakdownWarnings(core, breakdown, supportedFeatures));
         }
 
         return warnings;
@@ -253,15 +263,22 @@ export class SimulationReportBuilder implements SimulationReportBuilding {
     // simply don't have a free-games feature, and that's not a problem worth flagging on every single
     // report forever (see docs/cli.md). Only a breakdown that IS present but looks off gets flagged,
     // and only when the sample size makes that a safe call (see MIN_FEATURE_ROUNDS_FOR_ZERO_WIN_WARNING).
-    private buildBreakdownWarnings(core: CoreMetrics, breakdown: SimulationReportBreakdown): string[] {
+    private buildBreakdownWarnings(
+        core: CoreMetrics,
+        breakdown: SimulationReportBreakdown,
+        supportedFeatures?: readonly string[],
+    ): string[] {
         const warnings: string[] = [];
         const featureCategories = Object.keys(breakdown.components).filter((category) => category !== BASE_SIMULATION_CATEGORY);
 
         if (featureCategories.length === 0) {
-            if (core.rounds >= SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD) {
+            // A base-only breakdown is the normal shape of a game that simply has no feature. Only
+            // warn when the analytics envelope proves this game *declares* at least one feature, so
+            // a featureless game never gets a misleading "the feature may not be triggering" alert.
+            if ((supportedFeatures?.length ?? 0) > 0 && core.rounds >= SimulationReportBuilder.LOW_ROUNDS_WARNING_THRESHOLD) {
                 warnings.push(
-                    `Feature-level breakdown is available, but no non-base category (e.g. "freeGames") ever appeared ` +
-                        `in ${core.rounds} rounds — the feature may not be triggering.`,
+                    `Feature-level breakdown is available, and this game supports ${supportedFeatures!.join(", ")}, but no non-base category ` +
+                        `ever appeared in ${core.rounds} rounds — the feature may not be triggering.`,
                 );
             }
             return warnings;
