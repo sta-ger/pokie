@@ -1410,7 +1410,8 @@ export function BlueprintEditorPage({
                         {savingBackToSource && (
                             <Text size="xs" c="dimmed" mb="sm">
                             This design is open from <strong style={{overflowWrap: "anywhere"}}>{blueprintPath}</strong>.
-                            Saving writes back to that file. Use Save a copy under Advanced options if you want to keep the original unchanged.
+                            Saving writes back to that file and keeps the previous version as <code>.bak</code> beside it.
+                            Use Save a copy under Advanced options if you want to keep the original unchanged.
                             </Text>
                         )}
                         {mathPreviewStatus === "ok" && !savingBackToSource && (
@@ -1769,7 +1770,7 @@ export function BlueprintEditorPage({
             <Collapse expanded={!guided || advancedOpened}>
                 {guided && <Text size="sm" c="dimmed" mb="sm">
                     {savingBackToSource
-                        ? <>This design is open from <strong style={{overflowWrap: "anywhere"}}>{blueprintPath}</strong>. Save writes back to that file; use Save to path below to keep a separate copy. Build Package exports the current validated draft without saving it.</>
+                        ? <>This design is open from <strong style={{overflowWrap: "anywhere"}}>{blueprintPath}</strong>. Save writes back to that file and keeps the previous version as <code>.bak</code> beside it; use Save to path below to keep a separate copy. Build Package exports the current validated draft without saving it.</>
                         : <>Create game design saves this design and opens its workspace. Build Package exports the current validated draft to a new or empty directory without saving it. Export PAR sheets from the workspace’s Build/Export section after saving. Saving does not mean a build output was created.</>}
                 </Text>}
                 <BlueprintBuildPanel

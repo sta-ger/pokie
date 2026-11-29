@@ -47,7 +47,8 @@ source changes, the undo expires after 15 minutes, or Studio restarts.
   branch a variant without rebuilding the starter by hand.
 - **PAR import:** PAR import remains a draft workflow in **Start a game**. A saved design's Game design
   page offers **Open in Start a game**; the full editor loads that exact saved design, including the PAR
-  Sheet Import panel. Saving writes back to the same project, so review the draft before saving.
+  Sheet Import panel. Saving writes back to the same project and keeps the immediately previous authored
+  file as `<file>.bak`, so review the draft before saving and use the backup if you need a one-step undo.
 - **Exact scope:** the Overview exact card labels its headline as **Whole-round exact** when the table
   covers every payoff (no later-settling features, or a supported free-games total). It says
   **Paid-spin exact** when later-settling feature wins are outside the table. A **Scope not inspected**

@@ -503,8 +503,20 @@ export class StudioBlueprintService {
 
         try {
             fs.mkdirSync(path.dirname(resolved), {recursive: true});
+            // A source overwrite is the one destructive action on the producer's authored file. Keep
+            // the immediately previous version next to it as `<file>.bak`; this is deliberately a
+            // single, discoverable one-level undo, not a hidden revision database. A backup failure
+            // must never turn a committed Save into a reported failure.
+            const previousContents = fs.existsSync(resolved) ? fs.readFileSync(resolved) : undefined;
             this.materializeSymbolArtwork(resolved, blueprint);
             writeBlueprintAtomically(resolved, blueprint);
+            if (previousContents !== undefined) {
+                try {
+                    fs.writeFileSync(`${resolved}.bak`, previousContents);
+                } catch {
+                    // Best-effort backup; the authored save itself already succeeded.
+                }
+            }
             // A model hash and an optimizer authored-byte revision are different identities.
             // Unsupported optimizer paths (for example aliases) must not turn a committed Save
             // into an error; the client then invalidates retained results conservatively.
