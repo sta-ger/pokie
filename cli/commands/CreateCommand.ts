@@ -552,6 +552,9 @@ export class CreateCommand implements CliCommandHandling {
         for (const issue of issues.filter((issue) => issue.severity !== "error")) {
             console.log(`  warning  ${issue.code}: ${issue.message}`);
         }
+        if (preset === "variant" && calibration !== undefined && issues.some((issue) => issue.code === "blueprint-paytable-generous-entry-payout")) {
+            console.log("  note     generous entry-tier warnings are expected after RTP calibration; review the paytable before release.");
+        }
         if (errors.length > 0) {
             console.error(`Generated blueprint has ${errors.length} error(s):`);
             for (const issue of errors) {

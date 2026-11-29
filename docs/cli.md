@@ -4301,7 +4301,9 @@ the temporary candidate is then discarded. Authored input stays separate from ex
 save/apply. `--format json` is the structured result format; human-readable progress (plan, evaluated
 candidates, current stage and a rough remaining-time estimate once the first candidate has been measured) is
 written to stderr by default. `--progress` switches stderr to machine-readable JSON progress records. Ctrl-C
-cancels and drains owned work.
+cancels and drains owned work. For a Blueprint or PAR source with literal reels and no later-settling feature,
+the first candidate enumerates the exact reel-screen population once and later paytable candidates reuse it,
+so tuning several paytable values does not repeat the full screen sweep.
 
 The policy file contains `{targets, policy}` as documented in
 [optimization.md](optimization.md), including units/tolerances, declared tunables,

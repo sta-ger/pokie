@@ -201,6 +201,20 @@ to roughly ten per second plus stage changes, first work and population completi
 this sample cadence never limits execution. Supported tuning can still end
 infeasible; cancellation discards unfinished work and cannot expose an Apply preview.
 
+For Blueprint and PAR sources with literal reels and no later-settling feature,
+the exact search separates reel screens from paytable values: the first candidate
+enumerates and caches the exact screen population, and later paytable candidates
+reuse those screens through one session. This keeps every metric exact while
+avoiding a full ReelStop sweep and outcome-library rebuild per candidate. The
+cache is scoped to one optimization run and invalidates if the reel model changes.
+Other sources (declared packages, WASM, native weights) keep their own full
+measurement path.
+
+CLI human progress estimates remaining time from the most recently measured
+candidate, so the slower first exact candidate does not permanently inflate the
+estimate. The preflight warning uses the source's raw reel-stop population when
+available, not only the `maxOutcomes` cap, to avoid alarming small searches.
+
 CLI JSON is always structured; stderr carries human-readable plan/progress by
 default, or JSON progress records with `--progress`. The first measured candidate
 makes the remaining-time estimate available. Exit codes: exact success or sampled attained **0**, operational failure **1**, infeasible **2**, invalid

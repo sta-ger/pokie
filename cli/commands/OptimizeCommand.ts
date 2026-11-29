@@ -6,6 +6,10 @@ import fs from "fs";
 import {Command} from "commander";
 import type {CliCommandHandling} from "../CliCommandHandling.js";
 import {ProjectTargetResolver} from "../../src/project/ProjectTargetResolver.js";
+import type {PokieProject} from "../../src/project/PokieProject.js";
+import type {GameBlueprint} from "../../src/generated/GameBlueprint.js";
+import {resolveReelStripGeneration} from "../../src/generated/resolveReelStripGeneration.js";
+import {writeReelStrips} from "../../src/generated/writeReelStrips.js";
 import {
     ProjectOptimizationService,
     OPTIMIZATION_EXIT_CODES,
@@ -99,6 +103,10 @@ export class OptimizeCommand implements CliCommandHandling {
                 if (exact) candidateLimit = domainSize < budget ? domainSize : budget;
                 const startedAt = Date.now();
                 let lastPrintedAt = 0;
+                let lastPrintedEvaluated = -1;
+                let lastEvaluated = 0;
+                let lastEvaluatedAt = startedAt;
+                let recentCandidateSeconds = 0;
                 let lastLine = "";
                 const humanProgressIntervalMs = 5_000;
                 if (!options.progress) {
@@ -109,13 +117,15 @@ export class OptimizeCommand implements CliCommandHandling {
                         scope = `seeded search with a ${budget.toString()}-candidate budget`;
                     }
                     console.error(`Optimize plan: ${optimizationRequest.policy.strategy}, ${scope}; per-candidate population cap ${optimizationRequest.policy.maxOutcomes}. Progress is on stderr.`);
-                    const worstCasePopulation = exact
-                        ? candidateLimit! * BigInt(optimizationRequest.policy.maxOutcomes)
-                        : budget * BigInt(optimizationRequest.policy.maxOutcomes);
-                    if (worstCasePopulation > BigInt(500_000)) {
+                    const maxOutcomes = BigInt(optimizationRequest.policy.maxOutcomes);
+                    const rawSpace = estimateExactRawSpace(project);
+                    let perCandidatePopulation = maxOutcomes;
+                    if (exact && rawSpace !== undefined && rawSpace < maxOutcomes) perCandidatePopulation = rawSpace;
+                    const worstCasePopulation = (candidateLimit ?? budget) * perCandidatePopulation;
+                    if (worstCasePopulation > BigInt(1_000_000)) {
                         console.error(
-                            `Optimize warning: this search may enumerate up to ${worstCasePopulation.toString()} outcomes. ` +
-                                "Exact enumeration can take minutes; narrow the tunable values, lower maxOutcomes, or use seeded-search-v1 when an exact proof is not required.",
+                            `Optimize warning: this search may evaluate up to ${worstCasePopulation.toString()} reel-stop outcomes. ` +
+                                "Exact enumeration can be slow; narrow the tunable values, lower maxOutcomes, or use seeded-search-v1 when an exact proof is not required.",
                         );
                     }
                 }
@@ -133,11 +143,18 @@ export class OptimizeCommand implements CliCommandHandling {
                         const work = evidence.work;
                         const evaluated = evidence.evaluated ?? 0;
                         const consumed = evidence.consumedWork ?? 0;
+                        if (evaluated > lastEvaluated) {
+                            recentCandidateSeconds = (now - lastEvaluatedAt) / 1000 / (evaluated - lastEvaluated);
+                            lastEvaluated = evaluated;
+                            lastEvaluatedAt = now;
+                        }
                         // A candidate emits several lifecycle events (preparing, enumerating, generating,
                         // search). Printing every stage change turns a one-second run into a wall of
                         // near-identical lines, so human progress is time-bounded; the JSON --progress
-                        // stream remains lossless for tooling.
-                        if (lastPrintedAt !== 0 && now - lastPrintedAt < humanProgressIntervalMs) return;
+                        // stream remains lossless for tooling. The first two measured candidates print
+                        // early so the estimate can correct after the slower first candidate.
+                        const firstCandidates = evaluated > lastPrintedEvaluated && evaluated > 0 && evaluated <= 2;
+                        if (lastPrintedAt !== 0 && !firstCandidates && now - lastPrintedAt < humanProgressIntervalMs) return;
                         let line = `Optimize: ${evaluated} measured · ${consumed} evaluated · ${formatOptimizeDuration(elapsedSeconds)} elapsed`;
                         if (exact && candidateLimit !== undefined) line = `Optimize: ${evaluated}/${candidateLimit.toString()} candidate(s) measured · ${formatOptimizeDuration(elapsedSeconds)} elapsed`;
                         if (work) {
@@ -145,12 +162,13 @@ export class OptimizeCommand implements CliCommandHandling {
                         }
                         if (exact && candidateLimit !== undefined && evaluated > 0 && BigInt(evaluated) < candidateLimit) {
                             const remaining = Number(candidateLimit - BigInt(evaluated));
-                            const perCandidate = elapsedSeconds / evaluated;
+                            const perCandidate = recentCandidateSeconds > 0 ? recentCandidateSeconds : elapsedSeconds / evaluated;
                             line += ` · ~${formatOptimizeDuration(perCandidate * remaining)} remaining`;
                         }
                         if (line === lastLine) return;
                         lastLine = line;
                         lastPrintedAt = now;
+                        lastPrintedEvaluated = evaluated;
                         console.error(line);
                     },
                 });
@@ -255,4 +273,20 @@ function formatOptimizeDuration(seconds: number): string {
     if (minutes < 60) return `${minutes}m ${remainder.toString().padStart(2, "0")}s`;
     const hours = Math.floor(minutes / 60);
     return `${hours}h ${(minutes % 60).toString().padStart(2, "0")}m`;
+}
+
+/** Blueprint sources can price their exact reel-stop population before the first candidate runs. */
+function estimateExactRawSpace(project: PokieProject): bigint | undefined {
+    if (project.type !== "blueprint") return undefined;
+    try {
+        const blueprint = JSON.parse(fs.readFileSync(project.rootPath, "utf8")) as GameBlueprint;
+        if (blueprint.reelSequences !== undefined) return undefined;
+        const resolution = resolveReelStripGeneration(blueprint);
+        if (!resolution.success) return undefined;
+        const materialized = writeReelStrips(blueprint, resolution.reelStripGeneration);
+        if (materialized.reelStrips === undefined) return undefined;
+        return materialized.reelStrips.reduce((total, strip) => total * BigInt(strip.length), BigInt(1));
+    } catch {
+        return undefined;
+    }
 }
