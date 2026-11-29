@@ -243,6 +243,7 @@ test("a saved structural 20-line design can be scaled to about 96% from the full
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Save JSON copy", exact: true})).toBeVisible();
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
     const result = page.locator('[data-pokie-balance-paytable-result="true"]');
     await expect(result).toBeVisible({timeout: 120_000});
@@ -259,6 +260,54 @@ test("the scatter/free-games wizard keeps its primary actions visible", async ({
     expect(box?.width ?? 0).toBeGreaterThan(600);
     await expect(page.locator('[data-pokie-free-games-actions="true"]')).toBeInViewport();
     await expect(page.getByRole("button", {name: "Add scatter and free games"})).toBeInViewport();
+});
+
+test("Undo edit restores the previous paytable value and Redo puts it back", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    const undo = page.getByRole("button", {name: "Undo edit", exact: true});
+    const redo = page.getByRole("button", {name: "Redo edit", exact: true});
+    await expect(undo).toBeDisabled();
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
+    await expect(payout).toHaveValue("8");
+    await payout.fill("9");
+    await payout.blur();
+    await expect(payout).toHaveValue("9");
+    await expect(undo).toBeEnabled();
+    await undo.click();
+    await expect(page.getByRole("tab", {name: /Paytable/})).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("8");
+    await expect(redo).toBeEnabled();
+    await redo.click();
+    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("9");
+});
+
+test("Bet modes explain their producer-facing fields", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("tab", {name: /Bets/}).click();
+    await page.getByRole("button", {name: "Add bet mode"}).click();
+    await page.getByText("What each column means", {exact: true}).click();
+    await expect(page.getByText(/short unique name used by the game code/)).toBeVisible();
+    await expect(page.getByText(/how many times the base bet this mode costs/)).toBeVisible();
+    await expect(page.getByText(/Required for a Buy feature mode/)).toBeVisible();
+});
+
+test("Save and tune RTP opens Overview with Optimize math in view", async ({page}) => {
+    test.setTimeout(240_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill("tune-rtp-port-e2e");
+    await page.getByLabel("Game name").fill("Tune RTP Port E2E");
+    await page.getByLabel("Game name").press("Tab");
+    await page.getByRole("button", {name: "Preview exact math"}).click();
+    await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeVisible({timeout: 60_000});
+    const tune = page.getByRole("button", {name: "Save and tune RTP"});
+    await expect(tune).toBeEnabled({timeout: 60_000});
+    await tune.click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
+    await expect(page.locator("[data-pokie-optimize-math]")).toBeInViewport({timeout: 120_000});
 });
 
 test("unsaved changes are visible in the Design Game action bar", async ({page}) => {
