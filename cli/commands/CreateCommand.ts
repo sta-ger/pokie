@@ -8,12 +8,12 @@ import {
     GameBlueprint,
     GameBlueprintValidating,
     GameBlueprintValidator,
-    PlayFreeGamesStrategy,
     RandomGameBlueprintGenerating,
     RandomGameBlueprintGenerator,
     RandomGameBlueprintVariantStrategy,
+    resolveReelStripGeneration,
     SlotGameNameGenerator,
-    type NextSessionRoundPlayableDetermining,
+    writeReelStrips,
     type PokieGame,
 } from "@fromstan/pokie";
 import {applyBlueprintNameOverride} from "../build/applyBlueprintNameOverride.js";
@@ -33,6 +33,20 @@ import {BlueprintFileWriteResult, writeBlueprintFileAtomically as writeBlueprint
 import {assertBlueprintJsonDestination} from "./internal/assertBlueprintImportDestination.js";
 
 type RandomPreset = "default" | "variant";
+
+// The variant preset is a shape generator first: ways and cluster paytables are not tuned by the
+// strategy itself. The CLI calibrates its written blueprint with this deterministic preview so
+// "pokie create --preset variant" lands near a normal slot RTP instead of the 20%..860% range the
+// raw shape can produce. The strategy remains a structural-demo generator for programmatic callers.
+const VARIANT_TARGET_RTP = 0.96;
+const VARIANT_CALIBRATION_SPINS = 5_000;
+
+type VariantMathCalibration = {
+    readonly measuredRtp: number;
+    readonly targetRtp: number;
+    readonly scale: number;
+    readonly basis: "exact" | "sampled";
+};
 
 const USAGE = "Usage: pokie create [name] [--out <file>]";
 const BLANK_USAGE = "Usage: pokie create [name] --blank [--out <file>]";
@@ -209,7 +223,7 @@ export class CreateCommand implements CliCommandHandling {
                         if (excess.length > 0) {
                             throw new Error(`Unexpected extra argument "${excess[0]}". ${RANDOM_USAGE}`);
                         }
-                        resultRef.value = this.executeRandom(normalizedName, options.seed, options.preset ?? "default", options.out);
+                        resultRef.value = await this.executeRandom(normalizedName, options.seed, options.preset ?? "default", options.out);
                     } else if (options.blank) {
                         if (excess.length > 0) {
                             throw new Error(`Unexpected extra argument "${excess[0]}". ${BLANK_USAGE}`);
@@ -389,12 +403,20 @@ export class CreateCommand implements CliCommandHandling {
             if (sampled.hitFrequency < 0.1) {
                 warnings.push(`hit frequency is below 10% (${percent(sampled.hitFrequency)}) — verify this matches the intended play rhythm.`);
             }
+            if (sampled.paidRounds < 100) {
+                warnings.push(
+                    `only ${sampled.paidRounds.toLocaleString("en-US")} completed paid round(s) finished inside the 5,000-spin preview — ` +
+                        "the RTP headline is too noisy to judge; run \"pokie sim\" with a larger spin budget before release.",
+                );
+            }
             if (halfWidth > 0.1) {
                 warnings.push(`the sampled 95% interval is wider than ±10 pp (${percent(sampled.ci.low)}–${percent(sampled.ci.high)}); run more spins or use exact math before treating this estimate as balanced.`);
             }
             return {
                 lines: [
-                    `sampled RTP estimate ${percent(sampled.rtp)} (95% CI ${percent(sampled.ci.low)}–${percent(sampled.ci.high)}) over ${sampled.rounds.toLocaleString("en-US")} accepted spin(s)`,
+                    `sampled RTP estimate ${percent(sampled.rtp)} (95% CI ${percent(sampled.ci.low)}–${percent(sampled.ci.high)}) over ` +
+                        `${sampled.paidRounds.toLocaleString("en-US")} completed paid round(s) ` +
+                        `(${sampled.acceptedSpins.toLocaleString("en-US")} accepted spins incl. free)`,
                     `hit ${percent(sampled.hitFrequency)} · volatility ${sampled.volatility.toFixed(4)} · not exact`,
                     `run "pokie sim ${quoteShellArgument(filePath)} --plays 10000" for a reproducible report`,
                 ],
@@ -413,7 +435,8 @@ export class CreateCommand implements CliCommandHandling {
     private async sampleMathPreview(blueprint: GameBlueprint): Promise<{
         readonly rtp: number;
         readonly ci: {readonly low: number; readonly high: number};
-        readonly rounds: number;
+        readonly paidRounds: number;
+        readonly acceptedSpins: number;
         readonly hitFrequency: number;
         readonly volatility: number;
     } | undefined> {
@@ -426,15 +449,19 @@ export class CreateCommand implements CliCommandHandling {
         try {
             const session = game.createSession?.({seed: "create-preview"});
             if (session === undefined) return undefined;
-            const supportsFreeGames = typeof (session as {getWonFreeGamesNumber?: unknown}).getWonFreeGamesNumber === "function";
-            const strategy = supportsFreeGames
-                ? new PlayFreeGamesStrategy() as unknown as NextSessionRoundPlayableDetermining
-                : undefined;
-            const statistics = new AggregateSimulationRunner(session, 5_000, strategy).run().getStatistics();
+            // Do not inject PlayFreeGamesStrategy here: that strategy is a scenario search that stops
+            // at the first free-games trigger. Using it for math preview sampled only the paid spins up
+            // to that trigger, so the "RTP" excluded every free-game payout and the tiny paid-round
+            // sample was reported as if it were an accepted-spin sample. The session itself already
+            // plays free games as zero-stake continuations, so the runner's whole spin budget covers
+            // the feature and its payout.
+            const statistics = new AggregateSimulationRunner(session, 5_000).run().getStatistics();
+            const paidRounds = statistics.logicalRoundMetrics?.rounds ?? statistics.rounds;
             return {
                 rtp: statistics.rtp,
                 ci: statistics.rtpConfidenceInterval95,
-                rounds: statistics.rounds,
+                paidRounds,
+                acceptedSpins: statistics.rounds,
                 hitFrequency: statistics.rounds === 0 ? 0 : statistics.hitCount / statistics.rounds,
                 volatility: statistics.volatility,
             };
@@ -489,7 +516,7 @@ export class CreateCommand implements CliCommandHandling {
     // flat symbolWeights map, so the file already demonstrates "valid per-reel generation" -- every reel
     // has its own independent, reproducible generation config -- instead of leaving all of them to share
     // one implicit engine-wide weighting.
-    private executeRandom(name: string | undefined, seed: number | undefined, preset: RandomPreset, out: string | undefined): number {
+    private async executeRandom(name: string | undefined, seed: number | undefined, preset: RandomPreset, out: string | undefined): Promise<number> {
         const generator = preset === "variant" ? this.variantRandomBlueprintGenerator : this.randomBlueprintGenerator;
         const nameDefaults = name === undefined ? undefined : deriveManifestDefaults(name);
         const {blueprint, seed: usedSeed, provenance} = generator.generate({
@@ -505,7 +532,20 @@ export class CreateCommand implements CliCommandHandling {
         );
         console.log(`Origin: generator ${provenance.generatorVersion}, strategy "${provenance.strategy}".`);
 
-        const perReelBlueprint = this.applyPerReelGeneration(blueprint, usedSeed);
+        let shapeBlueprint = this.applyPerReelGeneration(blueprint, usedSeed);
+        let calibration: VariantMathCalibration | undefined;
+        if (preset === "variant") {
+            // Calibrate the exact shape that will be written, after the symbolWeights -> per-reel
+            // generation conversion. Converting a weight map into literal per-reel strips preserves the
+            // marginal symbol ratio but not every within-reel window correlation; calibrating the raw
+            // map and then converting it made the written RTP drift by tens of percentage points.
+            console.log("Calibrating variant math…");
+            const calibrated = await this.calibrateVariantMath(shapeBlueprint);
+            shapeBlueprint = calibrated.blueprint;
+            calibration = calibrated.calibration;
+        }
+
+        const perReelBlueprint = shapeBlueprint;
 
         const issues = this.validator.validate(perReelBlueprint);
         const errors = issues.filter((issue) => issue.severity === "error");
@@ -526,9 +566,18 @@ export class CreateCommand implements CliCommandHandling {
         // Random generation promises structural validity, never production-tuned RTP. Make that visible at the
         // moment the file is written instead of leaving it only in the reference documentation.
         if (preset === "variant") {
-            console.log(`\nRTP note: the "variant" preset is a structural demo. Its line paytable is combined with`);
-            console.log(`  randomly chosen ways/clusters or paylines, so RTP can be far from a normal slot range.`);
-            console.log(`  Treat it as a shape to retune, not as balanced math.`);
+            if (calibration !== undefined) {
+                console.log(
+                    `\nRTP note: the variant shape measured ${(calibration.measuredRtp * 100).toFixed(2)}% ` +
+                        `(${calibration.basis === "exact" ? "exact model calculation" : "two-pass 1,000 + 5,000-spin preview"}) and its paytable was scaled ` +
+                        `${calibration.scale.toFixed(3)}× to target ~${(calibration.targetRtp * 100).toFixed(0)}%.`,
+                );
+                console.log(`  Confirm with "pokie sim" before shipping; calibration is not a release verification.`);
+            } else {
+                console.log(`\nRTP note: the "variant" preset is a structural demo. Its line paytable is combined with`);
+                console.log(`  randomly chosen ways/clusters or paylines, so RTP can be far from a normal slot range.`);
+                console.log(`  Treat it as a shape to retune, not as balanced math.`);
+            }
         } else {
             console.log(`\nRTP note: the default preset now generates paylines and a payout scale targeting ~96% RTP,`);
             console.log(`  but no random seed is guaranteed to hit a release target. Verify before shipping.`);
@@ -536,6 +585,167 @@ export class CreateCommand implements CliCommandHandling {
         console.log(`  Check it before building a release package: pokie sim ${quoteShellArgument(filePath)} --plays 10000 --seed ${quoteShellArgument(String(usedSeed))}`);
 
         return 0;
+    }
+
+    // The variant strategy deliberately explores ways/clusters/paylines, but its rank-only paytable is
+    // not RTP-targeted -- a raw seed can land near 19% or 858%. Exact line/payline/ways pricing where
+    // possible, plus a two-pass sampled estimate for clusters, scales the paytable linearly to the same
+    // ~96% target the default preset already aims for. The calibration is part of
+    // `pokie create --preset variant`, not the standalone strategy: programmatic users still get the raw
+    // structural shape and its documented retuning boundary.
+    private async calibrateVariantMath(blueprint: GameBlueprint): Promise<{blueprint: GameBlueprint; calibration?: VariantMathCalibration}> {
+        let measuredRtp = this.expectedVariantRtp(blueprint);
+        let basis: "exact" | "sampled" = "exact";
+        if (measuredRtp === undefined) {
+            // Two-pass sampled calibration: a low-RTP cluster shape needs a large scale-up, and scaling
+            // the sampling error itself by ~5 made a 5,000-spin estimate drift by 10+ percentage points.
+            // Pilot at the authored payout, pre-scale the paytable to roughly target RTP, then refine the
+            // estimate near 96% where the same absolute sampling error is no longer amplified.
+            const pilot = await this.sampleVariantRtp(blueprint, 1_000, "create-variant-pilot");
+            if (pilot === undefined || !Number.isFinite(pilot) || pilot <= 0) return {blueprint};
+            const preScale = VARIANT_TARGET_RTP / pilot;
+            const preScaled = this.scaleVariantPaytable(blueprint, preScale);
+            const refined = await this.sampleVariantRtp(preScaled, VARIANT_CALIBRATION_SPINS, "create-variant-refine");
+            measuredRtp = refined === undefined || !Number.isFinite(refined) || refined <= 0 ? pilot : refined / preScale;
+            basis = "sampled";
+        }
+        if (measuredRtp === undefined || !Number.isFinite(measuredRtp) || measuredRtp <= 0) return {blueprint};
+        const scale = VARIANT_TARGET_RTP / measuredRtp;
+        if (!Number.isFinite(scale) || scale <= 0) return {blueprint};
+        const calibrated = this.scaleVariantPaytable(blueprint, scale);
+        return {
+            blueprint: {
+                ...calibrated,
+                info: {
+                    ...calibrated.info,
+                    description:
+                        `${calibrated.info.description ?? "Randomly generated video slot"}; ` +
+                        `variant RTP calibrated to ~96% from a ${basis === "exact" ? "exact model calculation" : "two-pass 1,000 + 5,000-spin preview"} — verify before release.`,
+                },
+            },
+            calibration: {measuredRtp, targetRtp: VARIANT_TARGET_RTP, scale, basis},
+        };
+    }
+
+    private scaleVariantPaytable(blueprint: GameBlueprint, scale: number): GameBlueprint {
+        const paytable: GameBlueprint["paytable"] = {};
+        for (const [symbolId, payouts] of Object.entries(blueprint.paytable)) {
+            paytable[symbolId] = {};
+            for (const [matchCount, multiplier] of Object.entries(payouts)) {
+                const scaled = multiplier * scale;
+                paytable[symbolId]![matchCount] = scaled <= 0 ? 0 : Math.max(0.01, Math.round(scaled * 100) / 100);
+            }
+        }
+        return {...blueprint, paytable};
+    }
+
+    private async sampleVariantRtp(blueprint: GameBlueprint, spins: number, seed: string): Promise<number | undefined> {
+        let game: PokieGame | undefined;
+        try {
+            game = createAuthoredPokieGame(blueprint);
+            const session = game.createSession?.({seed});
+            if (session === undefined) return undefined;
+            return new AggregateSimulationRunner(session, spins).run().getStatistics().rtp;
+        } catch {
+            return undefined;
+        } finally {
+            await game?.release?.();
+        }
+    }
+
+    // Lines/paylines/ways are small enough to price exactly from the materialized reels: a line sees
+    // each strip position uniformly, and ways wins are a product of per-reel window counts. Clusters are
+    // adjacency-dependent, so they keep the deterministic two-pass sampled calibration. Returning
+    // undefined means "use the sampled path".
+    private expectedVariantRtp(blueprint: GameBlueprint): number | undefined {
+        const winModel = blueprint.winModel?.type ?? (blueprint.paylines === undefined ? "lines" : "paylines");
+        if (winModel === "clusters") return undefined;
+        const resolution = resolveReelStripGeneration(blueprint);
+        if (!resolution.success) return undefined;
+        let materialized: GameBlueprint;
+        try {
+            materialized = writeReelStrips(blueprint, resolution.reelStripGeneration);
+        } catch {
+            return undefined;
+        }
+        const strips = materialized.reelStrips;
+        if (strips === undefined || strips.length !== blueprint.reels) return undefined;
+        return winModel === "ways"
+            ? this.expectedWaysRtp(materialized.paytable, strips, blueprint.rows)
+            : this.expectedLineRtp(materialized.paytable, strips, winModel === "paylines" ? blueprint.paylines?.length ?? blueprint.rows : blueprint.rows);
+    }
+
+    private expectedLineRtp(
+        paytable: GameBlueprint["paytable"],
+        strips: readonly (readonly string[])[],
+        lineCount: number,
+    ): number {
+        const reelProbabilities = strips.map((strip) => {
+            const counts = new Map<string, number>();
+            for (const symbolId of strip) counts.set(symbolId, (counts.get(symbolId) ?? 0) + 1);
+            return new Map([...counts].map(([symbolId, count]) => [symbolId, count / strip.length]));
+        });
+        let perLine = 0;
+        for (const [symbolId, payouts] of Object.entries(paytable)) {
+            const probability = reelProbabilities.map((reel) => reel.get(symbolId) ?? 0);
+            for (let matchCount = 3; matchCount <= strips.length; matchCount++) {
+                const payout = payouts[String(matchCount)] ?? 0;
+                if (payout <= 0) continue;
+                let probabilityOfRun = 1;
+                for (let reel = 0; reel < matchCount; reel++) probabilityOfRun *= probability[reel]!;
+                if (matchCount < strips.length) probabilityOfRun *= 1 - probability[matchCount]!;
+                perLine += payout * probabilityOfRun;
+            }
+        }
+        // A line pays for the first 3..reels matching symbols; window rows does not change the marginal
+        // symbol probability of one chosen row, so the same formula covers 3x3 through 6x5.
+        return perLine * lineCount;
+    }
+
+    private expectedWaysRtp(
+        paytable: GameBlueprint["paytable"],
+        strips: readonly (readonly string[])[],
+        rows: number,
+    ): number {
+        let rtp = 0;
+        for (const [symbolId, payouts] of Object.entries(paytable)) {
+            const distributions = strips.map((strip) => {
+                const counts = new Array<number>(rows + 1).fill(0);
+                for (let start = 0; start < strip.length; start++) {
+                    let occurrences = 0;
+                    for (let row = 0; row < rows; row++) {
+                        if (strip[(start + row) % strip.length] === symbolId) occurrences++;
+                    }
+                    counts[occurrences] = (counts[occurrences] ?? 0) + 1;
+                }
+                return counts.map((count) => count / strip.length);
+            });
+            let waysState = new Map<number, number>([[1, 1]]);
+            for (let reel = 0; reel < strips.length; reel++) {
+                const next = new Map<number, number>();
+                for (const [ways, probability] of waysState) {
+                    for (let occurrences = 1; occurrences <= rows; occurrences++) {
+                        const countProbability = distributions[reel]![occurrences] ?? 0;
+                        if (countProbability <= 0) continue;
+                        const key = ways * occurrences;
+                        next.set(key, (next.get(key) ?? 0) + probability * countProbability);
+                    }
+                }
+                const zeroProbability = distributions[reel]![0] ?? 0;
+                const payout = payouts[String(reel + 1)] ?? 0;
+                if (payout > 0) {
+                    for (const [ways, probability] of next) {
+                        const exactProbability = reel + 1 < strips.length ? probability * zeroProbability : probability;
+                        rtp += payout * ways * exactProbability;
+                    }
+                }
+                if (reel + 1 < strips.length) {
+                    // Keep only runs that continue into the next reel; a zero at this reel is a settled win.
+                    waysState = next;
+                }
+            }
+        }
+        return rtp;
     }
 
     // Bakes the seeded generator's flat symbolWeights ratio into an equivalent per-reel

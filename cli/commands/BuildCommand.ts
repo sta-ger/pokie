@@ -433,6 +433,7 @@ export class BuildCommand implements CliCommandHandling {
 
         const quotedOutputPath = quoteShellArgument(result.outputPath);
         console.log(`\nGame package "${info.name}" (id: "${info.id}") built in "${result.outputPath}".`);
+        console.log(`Runnable packages execute game logic; exact outcome tables and paid-grid Stake conversion stay available from the source Blueprint.`);
         console.log(`\nNext:`);
         console.log(`  cd ${quotedOutputPath} && npm install`);
         console.log(`  pokie inspect ${quotedOutputPath}`);
@@ -442,8 +443,8 @@ export class BuildCommand implements CliCommandHandling {
         console.log(`  pokie replay ${quotedOutputPath} --seed demo --round 1`);
         console.log(`  pokie dev ${quotedOutputPath}`);
         if (!portable) {
-            console.log(`\nDependency note: package.json links to this POKIE checkout through a relative "file:" dependency, so the package is immediately loadable here.`);
-            console.log(`  If this package will be copied or installed without the checkout, rebuild with --portable (or install the fromstan-pokie tarball) before handing it off.`);
+            console.log(`\nDependency note: package.json links to the POKIE installation that built it through a relative "file:" dependency, so the package is immediately loadable here.`);
+            console.log(`  If this package will be copied or installed without that installation, rebuild with --portable (or install the fromstan-pokie tarball) before handing it off.`);
         }
 
         return 0;

@@ -14,7 +14,7 @@ import {
     OptimizationInputError,
     validateOptimizationRequest,
 } from "../../src/optimization/validateOptimizationRequest.js";
-import type {OptimizationRequest, OptimizationResult} from "../../src/optimization/OptimizationPolicy.js";
+import type {OptimizationEvidence, OptimizationRequest, OptimizationResult} from "../../src/optimization/OptimizationPolicy.js";
 import {createCommanderCliCommand, isCommanderHelpDisplay} from "./internal/CommanderCliAdapter.js";
 
 /** Conversion remains `build SOURCE --target TARGET`; this command returns only same-type math candidates. */
@@ -88,13 +88,71 @@ export class OptimizeCommand implements CliCommandHandling {
             else {
                 const approved = options.apply ? appliedPreview?.review as typeof review : undefined;
                 if (options.apply && (!approved || approved.sourcePath !== project.rootPath || approved.sourceRevision !== projectRevision(project) || approved.requestRevision !== jsonHash(request))) throw new Error("Reviewed source or policy changed; run a fresh preview.");
+                const optimizationRequest = request as OptimizationRequest;
+                const domainSize = optimizationRequest.policy.tunables.reduce(
+                    (total, field) => total * BigInt(field.values.length),
+                    BigInt(1),
+                );
+                const budget = BigInt(optimizationRequest.policy.budget);
+                const exact = optimizationRequest.policy.strategy === "exact-finite-v1";
+                let candidateLimit: bigint | undefined;
+                if (exact) candidateLimit = domainSize < budget ? domainSize : budget;
+                const startedAt = Date.now();
+                let lastPrintedAt = 0;
+                let lastLine = "";
+                const humanProgressIntervalMs = 5_000;
+                if (!options.progress) {
+                    let scope: string;
+                    if (exact) {
+                        scope = `${candidateLimit!.toString()} candidate(s) at most (domain ${domainSize.toString()}, budget ${budget.toString()})`;
+                    } else {
+                        scope = `seeded search with a ${budget.toString()}-candidate budget`;
+                    }
+                    console.error(`Optimize plan: ${optimizationRequest.policy.strategy}, ${scope}; per-candidate population cap ${optimizationRequest.policy.maxOutcomes}. Progress is on stderr.`);
+                    const worstCasePopulation = exact
+                        ? candidateLimit! * BigInt(optimizationRequest.policy.maxOutcomes)
+                        : budget * BigInt(optimizationRequest.policy.maxOutcomes);
+                    if (worstCasePopulation > BigInt(500_000)) {
+                        console.error(
+                            `Optimize warning: this search may enumerate up to ${worstCasePopulation.toString()} outcomes. ` +
+                                "Exact enumeration can take minutes; narrow the tunable values, lower maxOutcomes, or use seeded-search-v1 when an exact proof is not required.",
+                        );
+                    }
+                }
                 result = await this.service.optimize(project, request, {
                     signal: controller.signal,
-                    // A long exact search is indistinguishable from a hang without progress. Stream it
-                    // whenever stderr is a terminal; --progress keeps it on for redirected stderr too.
-                    onProgress: options.progress || process.stderr.isTTY
-                        ? (evidence) => console.error(JSON.stringify({type: "progress", evidence}))
-                        : undefined,
+                    // JSON progress remains opt-in for machine consumers; human progress is the default
+                    // even on a redirected stderr, so a long exact search never looks like a hang.
+                    onProgress: (evidence: OptimizationEvidence) => {
+                        if (options.progress) {
+                            console.error(JSON.stringify({type: "progress", evidence}));
+                            return;
+                        }
+                        const now = Date.now();
+                        const elapsedSeconds = (now - startedAt) / 1000;
+                        const work = evidence.work;
+                        const evaluated = evidence.evaluated ?? 0;
+                        const consumed = evidence.consumedWork ?? 0;
+                        // A candidate emits several lifecycle events (preparing, enumerating, generating,
+                        // search). Printing every stage change turns a one-second run into a wall of
+                        // near-identical lines, so human progress is time-bounded; the JSON --progress
+                        // stream remains lossless for tooling.
+                        if (lastPrintedAt !== 0 && now - lastPrintedAt < humanProgressIntervalMs) return;
+                        let line = `Optimize: ${evaluated} measured · ${consumed} evaluated · ${formatOptimizeDuration(elapsedSeconds)} elapsed`;
+                        if (exact && candidateLimit !== undefined) line = `Optimize: ${evaluated}/${candidateLimit.toString()} candidate(s) measured · ${formatOptimizeDuration(elapsedSeconds)} elapsed`;
+                        if (work) {
+                            line += ` · ${work.stage} ${work.current}${work.total === undefined ? "" : `/${work.total}`} ${work.unit}`;
+                        }
+                        if (exact && candidateLimit !== undefined && evaluated > 0 && BigInt(evaluated) < candidateLimit) {
+                            const remaining = Number(candidateLimit - BigInt(evaluated));
+                            const perCandidate = elapsedSeconds / evaluated;
+                            line += ` · ~${formatOptimizeDuration(perCandidate * remaining)} remaining`;
+                        }
+                        if (line === lastLine) return;
+                        lastLine = line;
+                        lastPrintedAt = now;
+                        console.error(line);
+                    },
                 });
                 if (result.candidate) {
                     const candidate = result.candidate;
@@ -178,7 +236,7 @@ export class OptimizeCommand implements CliCommandHandling {
             .option("--apply <review.json>", "rerun and explicitly apply an unchanged reviewed JSON preview to authored source")
             .option("--out <path>", "explicitly save candidate to a new/empty destination")
             .option("--format <format>", "structured output (json)", "json")
-            .option("--progress", "write JSON progress to stderr");
+            .option("--progress", "write machine-readable JSON progress to stderr (human progress is shown by default)");
     }
 }
 
@@ -187,4 +245,14 @@ function classifyCommandError(error: unknown): OptimizationResult["status"] {
     if (error instanceof OptimizationInputError || (error as {code?: string}).code?.startsWith("commander.")) return "invalid";
     if (error instanceof OptimizationCancelledError || error instanceof BuildCancelledError) return "cancelled";
     return "failure";
+}
+
+function formatOptimizeDuration(seconds: number): string {
+    if (!Number.isFinite(seconds) || seconds < 0) return "unknown";
+    if (seconds < 60) return `${Math.ceil(seconds)}s`;
+    const minutes = Math.floor(seconds / 60);
+    const remainder = Math.ceil(seconds % 60);
+    if (minutes < 60) return `${minutes}m ${remainder.toString().padStart(2, "0")}s`;
+    const hours = Math.floor(minutes / 60);
+    return `${hours}h ${(minutes % 60).toString().padStart(2, "0")}m`;
 }

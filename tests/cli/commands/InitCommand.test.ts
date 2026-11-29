@@ -65,8 +65,9 @@ function createCommand(
     validator = createStubValidator(),
     directoryNeedsConfirmation: (resolvedDir: string) => boolean = () => false,
     pokiePackageRoot?: string,
+    hasInstalledDependencies: (resolvedDir: string) => boolean = () => true,
 ) {
-    const command = new InitCommand("1.3.0", merger, runCommand, validator, directoryNeedsConfirmation, pokiePackageRoot);
+    const command = new InitCommand("1.3.0", merger, runCommand, validator, directoryNeedsConfirmation, pokiePackageRoot, hasInstalledDependencies);
     return {command, merger, runCommand, validator};
 }
 
@@ -215,6 +216,18 @@ describe("InitCommand", () => {
             expect(exitCode).toBe(0);
             expect((runCommand as ReturnType<typeof createRecordingRunCommand>).calls).toEqual([["run", "build"]]);
             expect(validator.calledWith).toBe(path.resolve("some-dir"));
+        });
+
+        it("refuses before writing when there is no installed tree for --no-install to keep", async () => {
+            const {command, merger, runCommand} = createCommand(undefined, undefined, undefined, undefined, undefined, () => false);
+
+            const exitCode = await command.run(["some-dir", "--no-install"]);
+
+            expect(exitCode).toBe(1);
+            expect(merger.calledWith).toBeUndefined();
+            expect((runCommand as ReturnType<typeof createRecordingRunCommand>).calls).toEqual([]);
+            expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("no installed dependency tree"));
+            expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("--no-prepare"));
         });
     });
 

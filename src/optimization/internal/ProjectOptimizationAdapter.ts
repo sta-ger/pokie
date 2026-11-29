@@ -246,6 +246,11 @@ async function measureGame(
         cancelled(signal);
         if (game.getConfigHash?.() !== computeGameBlueprintHash(blueprint)) throw new OptimizationUnsupportedError("Executable getConfigHash does not bind the declared tuning model.");
         const selectedGame = selectStake(game, policy.stake);
+        // A featureless paid spin settles in one session step, so one exact-enumeration session can be
+        // reset and reused for every distinct grid. This is the common paytable-tuning case and avoids
+        // constructing one session per grid for every candidate; feature-bearing models keep the
+        // one-session-per-outcome path, and the generator itself fails closed if a feature appears.
+        const featureless = !Object.values(blueprint.mechanics ?? {}).some((value) => value !== undefined);
         const result = await generateExactWeightedOutcomeLibrary({
             libraryId: "optimization",
             game: selectedGame,
@@ -253,6 +258,7 @@ async function measureGame(
             exact: true,
             stake: policy.stake,
             maxOutcomeSpaceSize: BigInt(policy.maxOutcomes),
+            reuseFeaturelessExactSession: featureless,
             signal,
             onProgress: (count, total) => {
                 onValidationWork?.(Number(count));

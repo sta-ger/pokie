@@ -1,6 +1,6 @@
 import {expectInconclusiveBuildValidation} from "../testUtils/expectInconclusiveBuildValidation.js";
 import {createPackageExtractionTestEnvironment, PACKAGE_EXTRACTION_TEST_TIMEOUT} from "../contracts/fixtures/PackageExtractionFixture.js";
-import {GameBlueprint, ValidationIssue} from "@fromstan/pokie";
+import {AggregateSimulationRunner, createAuthoredPokieGame, GameBlueprint, ValidationIssue} from "@fromstan/pokie";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -30,6 +30,16 @@ describe("CLI workflow (integration): first-class random game generation", () =>
         jest.spyOn(console, "log").mockImplementation(() => undefined);
         jest.spyOn(console, "error").mockImplementation(() => undefined);
     });
+
+    async function simulateRtp(blueprint: GameBlueprint, rounds: number): Promise<number> {
+        const game = createAuthoredPokieGame(blueprint);
+        try {
+            const session = game.createSession({seed: "variant-rtp-verification"});
+            return new AggregateSimulationRunner(session, rounds).run().getStatistics().rtp;
+        } finally {
+            await game.release?.();
+        }
+    }
 
     afterEach(() => {
         fs.rmSync(workDir, {recursive: true, force: true});
@@ -84,11 +94,36 @@ describe("CLI workflow (integration): first-class random game generation", () =>
             const printed = (console.log as jest.Mock).mock.calls.map((call) => call[0]).join("\n");
             expect(printed).toMatch(/Origin: generator [\d.]+, strategy "random-variant"\./);
 
+            const blueprint = JSON.parse(fs.readFileSync(blueprintPath, "utf-8")) as GameBlueprint;
+            expect(blueprint.info.description).toContain("variant RTP calibrated");
+            const rtp = await simulateRtp(blueprint, 10_000);
+            expect(rtp).toBeGreaterThanOrEqual(0.9);
+            expect(rtp).toBeLessThanOrEqual(1.02);
+
             const projectRoot = path.join(workDir, "my-variant-game");
             const buildExitCode = await new BuildCommand("1.3.0").run([blueprintPath, "--target", "tsPackage", "--out", projectRoot]);
             expect(buildExitCode).toBe(0);
 
             await expectInconclusiveBuildValidation([projectRoot]);
+        } finally {
+            process.chdir(originalCwd);
+        }
+    });
+
+    it('calibrates a cluster variant to a normal RTP band instead of the raw structural shape', async () => {
+        const originalCwd = process.cwd();
+        process.chdir(workDir);
+        try {
+            const exitCode = await new CreateCommand("1.3.0").run(["cluster-variant", "--random", "--seed", "2", "--preset", "variant"]);
+
+            expect(exitCode).toBe(0);
+            const blueprintPath = path.join(workDir, "cluster-variant.blueprint.json");
+            const blueprint = JSON.parse(fs.readFileSync(blueprintPath, "utf-8")) as GameBlueprint;
+            expect(blueprint.winModel?.type).toBe("clusters");
+            expect(blueprint.info.description).toContain("variant RTP calibrated");
+            const rtp = await simulateRtp(blueprint, 10_000);
+            expect(rtp).toBeGreaterThanOrEqual(0.85);
+            expect(rtp).toBeLessThanOrEqual(1.1);
         } finally {
             process.chdir(originalCwd);
         }

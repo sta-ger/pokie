@@ -641,8 +641,8 @@ export class SimCommand implements CliCommandHandling {
     }
 
     private printSummary(report: SimulationReport, brief = false): void {
-        for (const line of describeSimulationDiagnostics(report)) this.log(`  ${line}`);
-        if (!brief) for (const line of describeFeatureAnalytics(report.analytics)) this.log(`  ${line}`);
+        // Headline first: a producer reads the result before the methodology, especially in a long
+        // terminal session where the diagnostic preamble would otherwise scroll the RTP off-screen.
         this.log(`Simulated "${report.game.name}" (id: "${report.game.id}", v${report.game.version})`);
         const accepted = report.sampling?.acceptedSubrounds;
         let roundsSuffix = "";
@@ -702,6 +702,16 @@ export class SimCommand implements CliCommandHandling {
         }
         if (report.reproducibility?.pokieVersion !== undefined) {
             this.log(`  pokie version   ${report.reproducibility.pokieVersion}`);
+        }
+
+        // Methodology and feature analytics are the appendix, not the headline: print them after the
+        // numbers, and omit them entirely from --brief. The brief result still carries the headline,
+        // warnings and the machine-readable --out report; it just stops re-printing the full sampling
+        // explanation on every quick check.
+        if (!brief) {
+            this.log("\nDiagnostics:");
+            for (const line of describeSimulationDiagnostics(report)) this.log(`  ${line}`);
+            for (const line of describeFeatureAnalytics(report.analytics)) this.log(`  ${line}`);
         }
 
         if (!brief && report.breakdown) {

@@ -71,6 +71,7 @@ export class InitCommand implements CliCommandHandling {
     private readonly runCommand: PackageCommandRunning;
     private readonly validator: PokieGamePackageValidating;
     private readonly directoryNeedsConfirmation: (resolvedDir: string) => boolean;
+    private readonly hasInstalledDependencies: (resolvedDir: string) => boolean;
     private readonly pokiePackageRoot: string | undefined;
 
     constructor(
@@ -80,12 +81,14 @@ export class InitCommand implements CliCommandHandling {
         validator: PokieGamePackageValidating = new PokieGamePackageValidator(),
         directoryNeedsConfirmation: (resolvedDir: string) => boolean = defaultDirectoryNeedsConfirmation,
         pokiePackageRoot?: string,
+        hasInstalledDependencies: (resolvedDir: string) => boolean = (resolvedDir) => fs.existsSync(path.join(resolvedDir, "node_modules")),
     ) {
         this.merger = merger;
         this.runCommand = runCommand;
         this.validator = validator;
         this.directoryNeedsConfirmation = directoryNeedsConfirmation;
         this.pokiePackageRoot = pokiePackageRoot === undefined ? undefined : path.resolve(pokiePackageRoot);
+        this.hasInstalledDependencies = hasInstalledDependencies;
     }
 
     public getName(): string {
@@ -142,7 +145,7 @@ export class InitCommand implements CliCommandHandling {
             .option("--game-name <name>", "override the game package name (default: derived from the directory)")
             .option("--version <version>", "override the initial package/game version (default: \"0.1.0\")")
             .option("--yes", "confirm merging into a non-empty directory that doesn't look like a POKIE package yet")
-            .option("--no-install", "skip \"npm install\" (still builds/verifies unless --no-prepare is also given)")
+            .option("--no-install", "skip \"npm install\"; keeps an existing dependency tree (refuses before writing when none exists)")
             .option("--no-prepare", "scaffold files only -- skip installing dependencies, building, and verifying")
             .action(
                 (
@@ -207,6 +210,19 @@ export class InitCommand implements CliCommandHandling {
                 `"${projectRoot}" already has files in it and doesn't look like a POKIE package yet.\n` +
                     `Re-run with --yes to merge POKIE's package files into it -- existing files are only ever ` +
                     "added to, never overwritten.",
+            );
+            return 1;
+        }
+
+        // --no-install is a "keep the dependency tree I already have" promise, never a "create one"
+        // promise. On a fresh directory there is nothing to keep, so preparation would always fail on
+        // the first `npm run build` after this command had already written its scaffold. Refuse before
+        // writing anything instead, and point at the two commands that can actually work.
+        if (!parsed.install && parsed.prepare && !this.hasInstalledDependencies(projectRoot)) {
+            console.error(
+                `"${projectRoot}" has no installed dependency tree for --no-install to keep.\n` +
+                    "Use --no-prepare to scaffold the files only, or run \"pokie init\" without --no-install to install " +
+                    "and verify automatically.",
             );
             return 1;
         }

@@ -30,6 +30,13 @@ describe("POKIE client public presentation", () => {
         expect(runtimeGameTitleAssignment).not.toMatch(staleProductStatusLabels);
     });
 
+    it("uses player-facing round and payout terms instead of internal runtime vocabulary", () => {
+        expect(clientHtml).toContain("<dt>Payout multiplier</dt>");
+        expect(clientHtml).toContain(">Single spin</option>");
+        expect(clientHtml).toContain(">Whole paid round</option>");
+        expect(clientHtml).not.toMatch(/One subround|Complete logical round|Round delivery|Win multiple/);
+    });
+
     it("keeps preview language for the genuine no-write build action", () => {
         expect(new BuildCommand("test").getDescription()).toContain("--dry-run validates and previews without writing anything");
     });
