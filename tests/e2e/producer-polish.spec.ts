@@ -33,6 +33,32 @@ test("standard 5×3 ways shape drops the dormant line table", async ({page}) => 
     await expect(page.getByText(/paylines.*has no effect/i)).toHaveCount(0);
 });
 
+test("the balanced 20-line demo scales the paytable to about 96% RTP", async ({page}) => {
+    test.setTimeout(120_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: /5×3 · 20 lines/}).click();
+    await page.getByRole("button", {name: "Use balanced demo (~96% RTP)"}).click();
+    const result = page.locator('[data-pokie-balanced-shape-result="true"]');
+    await expect(result).toBeVisible({timeout: 60_000});
+    await expect(result).toContainText(/9[5-6]\.\d{4}%/);
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    const a3 = page.getByRole("textbox", {name: "A, 3 symbols payout"});
+    expect(Number(await a3.inputValue())).toBeLessThan(2);
+});
+
+test("the balanced 243-ways demo scales the paytable to about 96% RTP", async ({page}) => {
+    test.setTimeout(120_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: /5×3 · 243 ways/}).click();
+    await page.getByRole("button", {name: "Use balanced demo (~96% RTP)"}).click();
+    const result = page.locator('[data-pokie-balanced-shape-result="true"]');
+    await expect(result).toBeVisible({timeout: 60_000});
+    await expect(result).toContainText(/9[5-6]\.\d{4}%/);
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    const a3 = page.getByRole("textbox", {name: "A, 3 symbols payout"});
+    expect(Number(await a3.inputValue())).toBeLessThan(2);
+});
+
 test("a large optimization search is disclosed and needs acknowledgement", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
@@ -270,6 +296,59 @@ test("symbol artwork can be selected by typing a path", async ({page}) => {
         await expect(page.getByRole("button", {name: "Change", exact: true}).first()).toBeVisible({timeout: 30_000});
     } finally {
         fs.rmSync(folder, {recursive: true, force: true});
+    }
+});
+
+test("Find winning free games returns a settled feature with a payout", async ({page}) => {
+    test.setTimeout(240_000);
+    const source = path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json");
+    const projectPath = path.join(
+        fs.mkdtempSync(path.join(os.tmpdir(), "pokie-free-games-win-e2e-")),
+        "free-games-scope.json",
+    );
+    fs.copyFileSync(source, projectPath);
+    const fixture = JSON.parse(fs.readFileSync(projectPath, "utf8")) as {
+        info: {id: string; name: string};
+        mechanics: {freeGames: {maxFreeGames?: number}};
+    };
+    fixture.info.id = `free-games-win-${Date.now()}`;
+    fixture.info.name = "Free Games Win E2E";
+    fixture.mechanics.freeGames.maxFreeGames = 15;
+    fs.writeFileSync(projectPath, JSON.stringify(fixture, null, 4));
+
+    try {
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: /advanced options/}).click();
+        await page.locator("input:visible").first().fill(projectPath);
+        await page.getByRole("button", {name: "Load", exact: true}).first().click();
+        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        await expect(save).toBeEnabled({timeout: 60_000});
+        await save.click();
+        const overview = page.getByRole("button", {name: "Overview", exact: true});
+        const openGuardConfirm = page.getByRole("button", {name: "Confirm", exact: true});
+        await expect
+            .poll(
+                async () => {
+                    if (await overview.isVisible().catch(() => false)) return "overview";
+                    if (await openGuardConfirm.isVisible().catch(() => false)) {
+                        await openGuardConfirm.click();
+                        return "confirming";
+                    }
+                    return "waiting";
+                },
+                {timeout: 90_000, intervals: [500]},
+            )
+            .not.toBe("waiting");
+        await expect(overview).toBeVisible({timeout: 90_000});
+
+        await page.getByRole("button", {name: "Play", exact: true}).click();
+        await page.getByRole("button", {name: "Start playing"}).click();
+        await page.getByRole("button", {name: "Find winning free games"}).click();
+        await expect(page.getByText(/This paid round is complete:/).first()).toBeVisible({timeout: 90_000});
+        await expect(page.getByText(/Found winning free games/i).first()).toBeVisible();
+        await expect(page.getByText(/final win [1-9]/i).first()).toBeVisible();
+    } finally {
+        fs.rmSync(path.dirname(projectPath), {recursive: true, force: true});
     }
 });
 

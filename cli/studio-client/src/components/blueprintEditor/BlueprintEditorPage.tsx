@@ -2,7 +2,7 @@ import {Alert, Anchor, Badge, Button, Collapse, Group, SegmentedControl, Text, T
 import {useDisclosure} from "@mantine/hooks";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {checkBlueprintSource, loadBlueprint, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
+import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
 import type {ParSheetConversionEvidence, StudioProjectRegistryView} from "../../api/types";
 import {useAllowNextDesignNavigation} from "../../context/DesignNavigationGuardContext";
 import {useStudioApi} from "../../context/StudioApiProvider";
@@ -53,6 +53,12 @@ import {SectionedFormEditor} from "./SectionedFormEditor";
 import {SymbolsTable} from "./SymbolsTable";
 
 type StarterModeNotice = "lines20" | "ways" | "clusters" | "ways6x5" | "clusters6x5";
+
+type ShapeBalanceNotice =
+    | {status: "idle"}
+    | {status: "loading"}
+    | {status: "ok"; rtp: number}
+    | {status: "error"; message: string};
 
 function starterModeTitle(mode: StarterModeNotice): string {
     switch (mode) {
@@ -227,6 +233,18 @@ export function BlueprintEditorPage({
     // started editing. They are a launcher, not a permanent banner on top of every later screen.
     const [startingPointDismissed, setStartingPointDismissed] = useState(false);
     const [starterModeNotice, setStarterModeNotice] = useState<StarterModeNotice | undefined>(undefined);
+    const [shapeBalanceNotice, setShapeBalanceNotice] = useState<ShapeBalanceNotice>({status: "idle"});
+    const shapeBalanceRequestRef = useRef(0);
+    const shapeBalanceAbortRef = useRef<AbortController | undefined>(undefined);
+    const latestBlueprintContentRef = useRef(JSON.stringify(editor.state.blueprint));
+    useEffect(() => {
+        latestBlueprintContentRef.current = JSON.stringify(editor.state.blueprint);
+    }, [editor.state.blueprint]);
+    useEffect(() => {
+        shapeBalanceAbortRef.current?.abort();
+        setShapeBalanceNotice({status: "idle"});
+    }, [starterModeNotice]);
+    useEffect(() => () => shapeBalanceAbortRef.current?.abort(), []);
     // The PAR path from Projects -> "Open in Start a game" is a one-shot request. Once the user
     // replaces the draft with Blank/Starter/Random/Load, it must not auto-import again into the new
     // draft and leave a stale "Imported — not applied yet" panel beside unrelated content.
@@ -375,6 +393,60 @@ export function BlueprintEditorPage({
             return previous.status === "ok" || previous.status === "invalid" ? {status: "stale"} : previous;
         });
         editor.mutate(mutate);
+    };
+    const handleBalanceStandardShape = async (): Promise<void> => {
+        if (starterModeNotice !== "lines20" && starterModeNotice !== "ways") return;
+        const sourceJson = JSON.stringify(editor.state.blueprint);
+        const source = JSON.parse(sourceJson) as Record<string, unknown>;
+        shapeBalanceAbortRef.current?.abort();
+        const controller = new AbortController();
+        shapeBalanceAbortRef.current = controller;
+        const request = ++shapeBalanceRequestRef.current;
+        setShapeBalanceNotice({status: "loading"});
+        try {
+            const sourceView = await previewBlueprintMath(fetchImpl, source, controller.signal);
+            if (request !== shapeBalanceRequestRef.current) return;
+            if (sourceView.status !== "ok" || !Number.isFinite(sourceView.analysis.rtp) || sourceView.analysis.rtp <= 0) {
+                setShapeBalanceNotice({
+                    status: "error",
+                    message: sourceView.status === "ok"
+                        ? "This shape has no positive exact RTP to scale from."
+                        : sourceView.message,
+                });
+                return;
+            }
+            const scale = 0.96 / sourceView.analysis.rtp;
+            const balanced = JSON.parse(sourceJson) as Record<string, unknown>;
+            const paytable = balanced.paytable as Record<string, Record<string, unknown>> | undefined;
+            if (paytable === undefined) {
+                setShapeBalanceNotice({status: "error", message: "This draft has no paytable to balance."});
+                return;
+            }
+            for (const payouts of Object.values(paytable)) for (const count of Object.keys(payouts)) {
+                const value = payouts[count];
+                if (typeof value === "number" && value > 0) payouts[count] = Math.max(0.0001, Math.round(value * scale * 10000) / 10000);
+            }
+            const balancedView = await previewBlueprintMath(fetchImpl, balanced, controller.signal);
+            if (request !== shapeBalanceRequestRef.current) return;
+            if (balancedView.status !== "ok" || !Number.isFinite(balancedView.analysis.rtp)) {
+                setShapeBalanceNotice({
+                    status: "error",
+                    message: balancedView.status === "ok" ? "The balanced preview did not report an exact RTP." : balancedView.message,
+                });
+                return;
+            }
+            if (latestBlueprintContentRef.current !== sourceJson) {
+                setShapeBalanceNotice({status: "error", message: "The draft changed while exact math was running; balance was not applied. Try again on the current draft."});
+                return;
+            }
+            mutateBlueprint((draft) => {
+                draft.paytable = balanced.paytable;
+            });
+            setShapeBalanceNotice({status: "ok", rtp: balancedView.analysis.rtp});
+        } catch (error) {
+            if (request !== shapeBalanceRequestRef.current || controller.signal.aborted) return;
+            setShapeBalanceNotice({status: "error", message: errorMessage(error)});
+        }
     };
     const {schedule: scheduleAutoValidate, cancel: cancelAutoValidate, isScheduled: isAutoValidateScheduled} = useDebouncedCallbackTimer();
 
@@ -1603,9 +1675,45 @@ export function BlueprintEditorPage({
                                 ? "This applies the classic 20-line pattern to the 5×3 starter. It reuses the demo paytable and reel weights, and 20 lines pay many more combinations than the 3-line starter: exact RTP is expected to be far above 100% until you retune the paytable or reel weights. It is a starting point, not a market-ready result."
                                 : `This starter keeps the demo paytable and changes the layout/win model. Ways and clusters can pay far more combinations, so exact RTP will look unusual (often far above 100%) until you retune the paytable or reel weights.`}
                             {" "}Use <strong>Preview exact math</strong> below and treat this as a starting point, not a balanced game.
+                            {(starterModeNotice === "lines20" || starterModeNotice === "ways") && (
+                                <Group gap="xs" mt="xs" align="center" wrap="wrap">
+                                    <Button
+                                        size="xs"
+                                        variant="light"
+                                        loading={shapeBalanceNotice.status === "loading"}
+                                        onClick={() => {
+                                            handleBalanceStandardShape().catch(() => undefined);
+                                        }}
+                                        data-pokie-balance-standard-shape="true"
+                                    >
+                                        Use balanced demo (~96% RTP)
+                                    </Button>
+                                    <Text size="xs" c="dimmed">
+                                        Scales every paytable payout from exact RTP. Hit frequency, volatility and max
+                                        win can still be demo-level.
+                                    </Text>
+                                </Group>
+                            )}
                             <Text size="xs" mt={4}>
                                 <Anchor component="button" type="button" onClick={() => setStarterModeNotice(undefined)}>Dismiss</Anchor>
                             </Text>
+                        </Alert>
+                    )}
+                    {shapeBalanceNotice.status === "ok" && (
+                        <Alert color="teal" variant="light" title="Balanced demo ready" mb="md" data-pokie-balanced-shape-result="true">
+                            <Text size="sm">
+                                Exact RTP after paytable scaling: <strong>{(shapeBalanceNotice.rtp * 100).toFixed(4)}%</strong>.
+                                The paytable was scaled uniformly from the structural demo; retune reels and shape before
+                                treating hit frequency, volatility or max win as production-ready.
+                            </Text>
+                            <Text size="xs" mt={4}>
+                                <Anchor component="button" type="button" onClick={() => setShapeBalanceNotice({status: "idle"})}>Dismiss</Anchor>
+                            </Text>
+                        </Alert>
+                    )}
+                    {shapeBalanceNotice.status === "error" && (
+                        <Alert color="yellow" variant="light" title="Could not balance this shape" mb="md" data-pokie-balanced-shape-error="true">
+                            {shapeBalanceNotice.message}
                         </Alert>
                     )}
                     <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} />

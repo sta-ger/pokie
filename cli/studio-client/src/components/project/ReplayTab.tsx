@@ -410,7 +410,7 @@ export function ReplayTab({
     }
     const isFailedScenarioSearch = (entry: StudioRuntimeSessionView): boolean => {
         const operation = entry.studioOperation;
-        if (operation !== "find-any-win" && operation !== "find-symbol-win" && operation !== "find-free-games") return false;
+        if (operation !== "find-any-win" && operation !== "find-symbol-win" && operation !== "find-free-games" && operation !== "find-free-games-win") return false;
         if ((entry.win ?? 0) > 0) return false;
         const roundId = entry.logicalRound?.roundId;
         // A paid trigger with win 0 belongs to the real feature round; keep it when the group has

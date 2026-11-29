@@ -143,7 +143,7 @@ const WASM_SCENARIO_CAPABILITIES = {
  * grid. Every count is read from the real settled rounds the search played, never estimated.
  */
 export type StudioPlayScenarioSummary = {
-    readonly operation: "find-any-win" | "find-symbol-win" | "find-free-games";
+    readonly operation: "find-any-win" | "find-symbol-win" | "find-free-games" | "find-free-games-win";
     readonly symbolId?: string;
     readonly attemptedSpins: number;
     readonly maximumSpins: number;
@@ -594,6 +594,97 @@ export class StudioPlayService {
         );
     }
 
+    // PlayTab's "Find winning free games" scenario control. A trigger screen can settle at 0.00
+    // because the feature has not played out yet; this search uses one-click (composite) delivery so
+    // every attempt is a complete paid round and the artifact's totalWin includes the feature payout.
+    public async findFreeGamesWin(sessionId: string, options: StudioPlaySessionOptions = {}): Promise<StudioPlaySpinResult> {
+        const active = this.activeSessionFor(sessionId);
+        if (active === undefined) return Promise.resolve({status: "not-found"});
+        if (active.kind === "wasm") {
+            return Promise.resolve({status: "error", error: WASM_SCENARIO_CAPABILITIES.findFreeGames});
+        }
+        if (this.active !== undefined && this.active.kind === "runtime" && !this.supportsFreeGamesSearch(this.active.session)) {
+            return Promise.resolve({status: "error", error: "This game doesn't support free games, so Find winning free games isn't available for it."});
+        }
+        if (active.kind !== "runtime") {
+            return this.spinUntilMatch(
+                sessionId,
+                "find-free-games-win",
+                () => false,
+                (artifact) => (artifact.featureEvents ?? []).some((event) => event.type === "freeGamesTriggered") && artifact.totalWin > 0,
+                options.signal, options.onProgress, options.bet, options.mode,
+            );
+        }
+        // A fresh composite (whole-round) spin from an idle session has no settled trigger screen
+        // to anchor its audit trail in this fixture. Use the same safe path the Play tab uses:
+        // stepwise until the trigger is visible, then one composite continuation to settle the
+        // feature. A losing feature is a real paid round, so the search continues from the next one.
+        let lastSettled: StudioRuntimeSessionView | undefined;
+        for (let attempt = 0; attempt < this.maxFindScenarioSpins; attempt++) {
+            if (options.signal?.aborted) {
+                return {status: "cancelled", ...(lastSettled === undefined ? {} : {session: lastSettled})};
+            }
+            const activeBeforeSpin = this.active;
+            if (activeBeforeSpin === undefined || sessionId !== this.currentSessionId) return {status: "not-found"};
+            let round = await this.spin(sessionId, "find-free-games-win", options.bet, options.mode, {}, options.signal);
+            if (options.signal?.aborted) {
+                const settled = round.status === "ok" ? round.session : lastSettled;
+                return {status: "cancelled", ...(settled === undefined ? {} : {session: settled})};
+            }
+            if (round.status !== "ok") return round;
+            lastSettled = round.session;
+            options.onProgress?.(attempt + 1, this.maxFindScenarioSpins);
+            if (!this.isActiveSession(activeBeforeSpin, sessionId)) return {status: "not-found"};
+            const pending = round.session.logicalRound;
+            const triggered = pending?.status === "pending" &&
+                pending.subrounds.some(subround => subround.featureEvents.some(event => event.type === "freeGamesTriggered"));
+            const triggerPayout = pending?.totalPayout ?? 0;
+            if (triggered && pending !== undefined) {
+                // A continuation may not resupply bet/mode: the paid entry already fixed them, and
+                // the spin handler correctly rejects any continuation that tries to change entry
+                // selection or identity.
+                round = await this.spin(
+                    sessionId,
+                    "find-free-games-win",
+                    undefined,
+                    undefined,
+                    {delivery: "composite", continuation: {roundId: pending.roundId, cursor: pending.cursor}},
+                    options.signal,
+                );
+                if (options.signal?.aborted) {
+                    const settled = round.status === "ok" ? round.session : lastSettled;
+                    return {status: "cancelled", ...(settled === undefined ? {} : {session: settled})};
+                }
+                if (round.status !== "ok") return round;
+                lastSettled = round.session;
+            }
+            const completed = round.session.logicalRound;
+            const artifact = round.session.debug?.artifact;
+            const finalPayout = completed?.totalPayout ?? artifact?.totalWin ?? 0;
+            const featureWin = finalPayout - triggerPayout;
+            const featureTriggered = completed?.subrounds.some(subround => subround.featureEvents.some(event => event.type === "freeGamesTriggered")) ??
+                (artifact?.featureEvents ?? []).some((event) => event.type === "freeGamesTriggered");
+            if (triggered && featureWin > 0 && featureTriggered) {
+                return {
+                    ...round,
+                    scenario: {
+                        operation: "find-free-games-win",
+                        attemptedSpins: attempt + 1,
+                        maximumSpins: this.maxFindScenarioSpins,
+                        matched: true,
+                        ...(options.bet === undefined ? {} : {bet: options.bet}),
+                        ...(options.mode === undefined ? {} : {mode: options.mode}),
+                        ...(round.session.credits === undefined ? {} : {credits: round.session.credits}),
+                        // The last free spin can itself be a zero-win screen; the scenario's headline
+                        // is the settled paid-round payout, not that screen's own win.
+                        win: finalPayout > 0 ? finalPayout : round.session.win,
+                    },
+                };
+            }
+        }
+        return {status: "error", error: `No winning free-games round was found within ${this.maxFindScenarioSpins} spins.`};
+    }
+
     // Called on a project switch or Studio shutdown -- a genuinely different (or no longer active)
     // project must never leave a previous project's session reachable. Nothing here holds an OS resource
     // (see newSession()'s own doc comment on why materialization is never held past loadGame), so this is
@@ -755,7 +846,7 @@ export class StudioPlayService {
 
     private async spinUntilMatch(
         sessionId: string,
-        operation: "find-any-win" | "find-symbol-win" | "find-free-games",
+        operation: "find-any-win" | "find-symbol-win" | "find-free-games" | "find-free-games-win",
         matchesLiveSession: (session: GameSessionHandling) => boolean,
         matchesArtifact: (artifact: RoundRecordJson) => boolean,
         signal?: AbortSignal,
@@ -763,6 +854,7 @@ export class StudioPlayService {
         bet?: number,
         mode?: string,
         symbolId?: string,
+        delivery?: "stepwise" | "composite",
     ): Promise<StudioPlaySpinResult> {
         let lastSettledSession: StudioRuntimeSessionView | undefined;
         for (let attempt = 0; attempt < this.maxFindScenarioSpins; attempt++) {
@@ -774,7 +866,7 @@ export class StudioPlayService {
                 return {status: "not-found"};
             }
 
-            const round = await this.spin(sessionId, operation, bet, mode, {}, signal);
+            const round = await this.spin(sessionId, operation, bet, mode, delivery === undefined ? {} : {delivery}, signal);
             if (signal?.aborted) {
                 const settledSession = round.status === "ok" ? round.session : lastSettledSession;
                 return {status: "cancelled", ...(settledSession === undefined ? {} : {session: settledSession})};
@@ -791,7 +883,13 @@ export class StudioPlayService {
 
             let matched: boolean;
             if (active.kind === "runtime") {
-                matched = matchesLiveSession(active.session);
+                const artifact = round.session.debug?.artifact;
+                // A composite search owns a complete logical round, so its artifact's totalWin already
+                // includes every free-game screen. A missing artifact is a non-match, not a false
+                // success from the trigger screen.
+                matched = delivery === "composite"
+                    ? artifact !== undefined && matchesArtifact(artifact)
+                    : matchesLiveSession(active.session);
             } else if (active.kind === "wasm") {
                 matched = (round.session.win ?? 0) > 0;
             } else {

@@ -1679,6 +1679,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                     onFindAnyWin={play.findAnyWin}
                                     onFindSymbolWin={play.findSymbolWin}
                                     onFindFreeGames={play.findFreeGames}
+                                    onFindWinningFreeGames={play.findWinningFreeGames}
                                     availableModes={outcomeLibraryModes}
                                     canSetStartingCredits={header.status === "loaded" && header.type !== "wasm"}
                                 />

@@ -1069,7 +1069,7 @@ export type PlaySessionResult = {status: "ok"; session: StudioRuntimeSessionView
 
 /** Server-owned facts about a completed scenario search; see StudioPlayService's own DTO. */
 export type PlayScenarioSummary = {
-    operation: "find-any-win" | "find-symbol-win" | "find-free-games";
+    operation: "find-any-win" | "find-symbol-win" | "find-free-games" | "find-free-games-win";
     symbolId?: string;
     attemptedSpins: number;
     maximumSpins: number;
@@ -1170,6 +1170,20 @@ export async function findSymbolWinPlaySession(fetchImpl: FetchLike, sessionId: 
 // so PlayTab renders whatever round comes back through the identical RoundSummary chain a plain Spin does.
 export async function findFreeGamesPlaySession(fetchImpl: FetchLike, sessionId: string, bet?: number, mode?: string): Promise<PlaySpinResult> {
     const response = await fetchImpl(`/api/project/play/sessions/${encodeURIComponent(sessionId)}/find-free-games`, {
+        method: "POST",
+        ...(bet === undefined && mode === undefined ? {} : {
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({...(bet === undefined ? {} : {bet}), ...(mode === undefined ? {} : {mode})}),
+        }),
+    });
+    return readPlaySpinResult(response);
+}
+
+// Same scenario route family, but the server completes each attempt's paid round before matching,
+// so it returns only a free-games feature that actually settled with a win. This is the demo-safe
+// counterpart to Find free games, which intentionally stops at the trigger screen.
+export async function findWinningFreeGamesPlaySession(fetchImpl: FetchLike, sessionId: string, bet?: number, mode?: string): Promise<PlaySpinResult> {
+    const response = await fetchImpl(`/api/project/play/sessions/${encodeURIComponent(sessionId)}/find-free-games-win`, {
         method: "POST",
         ...(bet === undefined && mode === undefined ? {} : {
             headers: {"Content-Type": "application/json"},

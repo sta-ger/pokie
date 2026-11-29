@@ -56,7 +56,7 @@ export type StudioRuntimeSessionView = {
     studioRound?: number;
     studioRecordedAt?: string;
     studioSource?: "live" | "pre-generated" | "play" | "play-outcome-source" | "outcome-source-sample" | "simulation-sample";
-    studioOperation?: "spin" | "find-any-win" | "find-symbol-win" | "find-free-games" | "outcome-source-sample" | "simulation-sample";
+    studioOperation?: "spin" | "find-any-win" | "find-symbol-win" | "find-free-games" | "find-free-games-win" | "outcome-source-sample" | "simulation-sample";
     studioProjectRoot?: string;
     studioSeed?: string | number;
     studioModeName?: string;

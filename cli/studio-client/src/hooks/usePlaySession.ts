@@ -1,6 +1,6 @@
 import type {SessionCommand} from "../../../../src/runtime/SessionCommand.js";
 import {useCallback, useRef, useState} from "react";
-import {createPlaySession, findAnyWinPlaySession, findFreeGamesPlaySession, findSymbolWinPlaySession, spinPlaySession, type PlayScenarioSummary} from "../api/apiClient";
+import {createPlaySession, findAnyWinPlaySession, findFreeGamesPlaySession, findSymbolWinPlaySession, findWinningFreeGamesPlaySession, spinPlaySession, type PlayScenarioSummary} from "../api/apiClient";
 import {useStudioApi} from "../context/StudioApiProvider";
 import {errorMessage} from "../domain/errorMessage";
 import {describePlaySessionResult, describePlaySpinResult, type PlaySessionResultView, type PlaySpinResultView} from "../domain/interpret/Runtime";
@@ -187,6 +187,10 @@ export function usePlaySession(onRoundRecorded?: () => void) {
         runSpinAction("Find free games", (sid) => findFreeGamesPlaySession(fetchImpl, sid, bet, mode));
     }, [runSpinAction, fetchImpl]);
 
+    const findWinningFreeGames = useCallback((bet?: number, mode?: string) => {
+        runSpinAction("Find winning free games", (sid) => findWinningFreeGamesPlaySession(fetchImpl, sid, bet, mode));
+    }, [runSpinAction, fetchImpl]);
+
     // Called from ProjectDashboardPage's own projectKey effect -- a genuinely different project must
     // never show a trace of the previous one's session. Bumps the request id first, so a newSession()/
     // spin() call still in flight from before the switch can never land afterward and repopulate what's
@@ -201,5 +205,5 @@ export function usePlaySession(onRoundRecorded?: () => void) {
         setScenarioSummary(undefined);
     }, []);
 
-    return {session, sessionId, scenarioSummary, newSession, restore: (state: unknown) => newSession(undefined, undefined, state), spin, findAnyWin, findSymbolWin, findFreeGames, resetForProjectSwitch};
+    return {session, sessionId, scenarioSummary, newSession, restore: (state: unknown) => newSession(undefined, undefined, state), spin, findAnyWin, findSymbolWin, findFreeGames, findWinningFreeGames, resetForProjectSwitch};
 }

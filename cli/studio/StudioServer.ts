@@ -1530,6 +1530,12 @@ export class StudioServer implements StudioServerHandling {
             return;
         }
 
+        const playFindFreeGamesWinSessionId = this.matchPlayFindFreeGamesWinRoute(url.pathname);
+        if (playFindFreeGamesWinSessionId !== undefined && method === "POST") {
+            await this.handlePlayFindFreeGamesWin(req, res, playFindFreeGamesWinSessionId);
+            return;
+        }
+
         if (method === "GET" && url.pathname === "/api/project/deployment/targets") {
             await this.handleListDeploymentTargets(res);
             return;
@@ -1807,6 +1813,21 @@ export class StudioServer implements StudioServerHandling {
             segments[2] === "play" &&
             segments[3] === "sessions" &&
             segments[5] === "find-free-games"
+        ) {
+            return decodeURIComponent(segments[4]);
+        }
+        return undefined;
+    }
+
+    private matchPlayFindFreeGamesWinRoute(pathname: string): string | undefined {
+        const segments = pathname.split("/").filter((segment) => segment.length > 0);
+        if (
+            segments.length === 6 &&
+            segments[0] === "api" &&
+            segments[1] === "project" &&
+            segments[2] === "play" &&
+            segments[3] === "sessions" &&
+            segments[5] === "find-free-games-win"
         ) {
             return decodeURIComponent(segments[4]);
         }
@@ -4711,6 +4732,48 @@ export class StudioServer implements StudioServerHandling {
         else this.sendPlayErrorResult(res, sessionId, execution.value);
     }
 
+    // PlayTab's "Find winning free games" scenario control -- POST
+    // /api/project/play/sessions/:id/find-free-games-win. It uses composite delivery so every attempt
+    // is a complete paid round; the search returns only when the feature actually settles with a win.
+    private async handlePlayFindFreeGamesWin(req: IncomingMessage, res: ServerResponse, sessionId: string): Promise<void> {
+        if (this.currentContext.mode !== "project") {
+            this.sendJson(res, 409, {error: "No active project."});
+            return;
+        }
+        if (this.rejectPlayDuringTransition(res)) return;
+        if (await this.rejectCurrentWasmOperation(res, PLAY_OPERATION)) return;
+        let validated;
+        try {
+            const body = await this.readJsonBody(req);
+            validated = validatePlayScenarioRequest((body ?? {}) as PlayScenarioRequestInput);
+        } catch (error) {
+            this.sendJson(res, 400, {error: error instanceof Error ? error.message : String(error)});
+            return;
+        }
+        if (this.rejectPlayDuringTransition(res)) return;
+        const projectRoot = this.canonicalPathIdentity(this.currentContext.projectRoot);
+        const restartRecovery = {action: "new-session", reason: "Scenario search cannot resume after restart because settled wallet state belongs to its original Play session."} as const;
+        const recovery = {action: "new-session", reason: "Start a new Play session and retry the search."} as const;
+        const execution = await this.executeCommonOperation(
+            res, {
+                projectId: projectRoot, operation: "play-find-free-games-win", request: {sessionId, ...validated}, conflictKey: `play:${projectRoot}:${sessionId}`, recoveryOnRestart: restartRecovery,
+                initialProgress: {stage: "Searching rounds", unit: "attempted spins", current: 0, total: "indeterminate", message: "Spinning until a winning free-games round is settled."},
+                reattachedResponse: (job) => ({statusCode: 200, body: {status: "error", error: "Scenario search is already in progress for this exact request.", activeJobId: job.id, reattached: true}}),
+            },
+            ({signal, progress}) => this.playService.findFreeGamesWin(sessionId, {...validated, signal, onProgress: (current, total) => progress({stage: "Searching rounds", unit: "attempted spins", current, total, message: "Waiting for a winning free-games settled round."})}),
+            (result, cancelled) => {
+                if (cancelled || result.status === "cancelled") return {status: "cancelled", result: this.playCancellationResult(sessionId, "free-games-win", result.status === "cancelled" ? result.session : undefined), recovery};
+                if (result.status === "ok") return {status: "completed", result: {summary: "Play scenario search completed.", outputs: [{label: "Settled Play round"}], provenance: {game: result.session.game}, detail: {sessionId, scenario: "free-games-win", ...validated, session: result.session}}};
+                const error = result.status === "error" && result.code !== undefined ? `${result.code}: ${result.error}` : `Play scenario search ${result.status}.`;
+                return {status: "failed", error, recovery};
+            },
+            (error, cancelled) => cancelled ? {status: "cancelled", result: {summary: "Scenario search stopped after its last settled round.", detail: {sessionId, scenario: "free-games-win", ...validated}}, recovery} : {status: "failed", error: error instanceof Error ? error.message : String(error), recovery},
+        );
+        if (execution === undefined) return;
+        if (execution.value.status === "ok") this.sendJson(res, 200, {status: "ok", session: execution.value.session, ...(execution.value.scenario === undefined ? {} : {scenario: execution.value.scenario})});
+        else this.sendPlayErrorResult(res, sessionId, execution.value);
+    }
+
     // "not-found"/"blocked" are bare `{"error"}` bodies; "error" covers anything else (safe message
     // only, never a stack trace) -- never "not-running"/"conflict", neither of which StudioPlaySpinResult
     // can ever report (there is no server to not be running, and no expectedVersion/shared store to
@@ -4739,7 +4802,7 @@ export class StudioServer implements StudioServerHandling {
 
     private playCancellationResult(
         sessionId: string,
-        scenario: "any-win" | "symbol-win" | "free-games",
+        scenario: "any-win" | "symbol-win" | "free-games" | "free-games-win",
         session?: StudioRuntimeSessionView,
         symbolId?: string,
     ): NonNullable<StudioJobView["result"]> {

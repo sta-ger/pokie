@@ -45,6 +45,7 @@ function describeScenarioSummary(summary: PlayScenarioSummary): {title: string; 
     let target: string;
     if (summary.operation === "find-symbol-win") target = `a win for symbol ${summary.symbolId ?? "(unknown)"}`;
     else if (summary.operation === "find-free-games") target = "free games";
+    else if (summary.operation === "find-free-games-win") target = "winning free games";
     else target = "a winning round";
     const details = [
         `Searched ${searched} at bet ${summary.bet ?? "the current bet"}`,
@@ -57,7 +58,7 @@ function describeScenarioSummary(summary: PlayScenarioSummary): {title: string; 
     };
 }
 
-function describePendingAction(action: "newSession" | "spin" | "findAnyWin" | "findSymbolWin" | "findFreeGames"): string {
+function describePendingAction(action: "newSession" | "spin" | "findAnyWin" | "findSymbolWin" | "findFreeGames" | "findWinningFreeGames"): string {
     switch (action) {
         case "newSession":
             return "Starting Play session…";
@@ -67,6 +68,8 @@ function describePendingAction(action: "newSession" | "spin" | "findAnyWin" | "f
             return "Searching real paid spins for that symbol…";
         case "findFreeGames":
             return "Searching real paid spins for free games…";
+        case "findWinningFreeGames":
+            return "Searching complete paid rounds for a winning free-games feature…";
         default:
             return "Spinning a real round…";
     }
@@ -169,6 +172,7 @@ export function PlayTab({
     onFindAnyWin,
     onFindSymbolWin,
     onFindFreeGames,
+    onFindWinningFreeGames,
     availableModes,
     onRestore,
     canSetStartingCredits = true,
@@ -186,6 +190,9 @@ export function PlayTab({
     // games reports that honestly once clicked (errorNotice below), rather than this tab guessing ahead
     // of time which games do.
     onFindFreeGames: (bet?: number, mode?: string) => void;
+    // Completes each searched paid round before matching, so it returns a free-games feature that
+    // actually paid rather than the (possibly zero-win) trigger screen Find free games stops on.
+    onFindWinningFreeGames: (bet?: number, mode?: string) => void;
     // The current project's own real outcome-library modes (see ProjectDashboardPage's own
     // outcomeLibraryModes doc comment) -- undefined for an ordinary game-backed project, which has no
     // notion of an outcome-library mode at all. When present, New session/Reset draw against whichever
@@ -201,7 +208,7 @@ export function PlayTab({
 }) {
     const confirm = useConfirm();
     const [checkpoint, setCheckpoint] = useState("");
-    const [pendingAction, setPendingAction] = useState<"newSession" | "spin" | "findAnyWin" | "findSymbolWin" | "findFreeGames">("newSession");
+    const [pendingAction, setPendingAction] = useState<"newSession" | "spin" | "findAnyWin" | "findSymbolWin" | "findFreeGames" | "findWinningFreeGames">("newSession");
     const [checkpointError, setCheckpointError] = useState<string>();
     const [seed, setSeed] = useState("");
     const [startingCredits, setStartingCredits] = useState("");
@@ -704,6 +711,23 @@ export function PlayTab({
                     >
                         Find free games
                     </Button>
+                    <Button
+                        variant="default"
+                        loading={loading}
+                        disabled={findFreeGamesReason !== undefined || pendingRound}
+                        title={
+                            pendingRound
+                                ? "Finish the current paid round before starting a scenario search."
+                                : findFreeGamesReason ??
+                                  "Plays real spins at the selected bet until a complete free-games round settles with a win; up to 2,000 spins are charged."
+                        }
+                        onClick={() => {
+                            setPendingAction("findWinningFreeGames");
+                            onFindWinningFreeGames(bet, mode);
+                        }}
+                    >
+                        Find winning free games
+                    </Button>
                 </QuickActions>
                 {pendingRound && (
                     <Text size="xs" c="dimmed" mt="xs">
@@ -712,8 +736,9 @@ export function PlayTab({
                 )}
                 {findFreeGamesReason === undefined && (
                     <Text size="xs" c="dimmed" mt="xs">
-                        Find free games stops at the first trigger. A trigger round can pay 0.00; use Finish
-                        whole round to inspect the complete feature.
+                        Find free games stops at the first trigger, which can pay 0.00. Use Find winning free
+                        games to search complete rounds until the feature actually pays, or Finish whole round
+                        to inspect the trigger you found.
                     </Text>
                 )}
                 {findSymbolWinReason === undefined && selectedSymbol === null && (availableSymbols?.length ?? 0) > 0 && (

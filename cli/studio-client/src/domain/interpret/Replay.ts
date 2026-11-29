@@ -991,7 +991,8 @@ function describeLoadedSpin(spin: StudioRuntimeSessionView, canExport: boolean):
 // "Recorded -- live spin"/"Recorded -- pre-generated spin" phrasing for the Runtime tab's two sources
 // never changes, while the newer Play/Outcome-Source-Analysis sources still get an honest phrase of their
 // own instead of silently falling back to "live spin". For the Play tab's own two sources ("play"/
-// "play-outcome-source"), the scenario-search operation (find-any-win/find-symbol-win/find-free-games)
+// "play-outcome-source"), the scenario-search operation (find-any-win/find-symbol-win/find-free-games/
+// find-free-games-win)
 // is folded in too -- otherwise every Play tab round, however it was found, reads as an indistinguishable
 // "Play tab spin" here even though the Session Spin detail table below already names the operation
 // honestly (see describeStudioRoundOperation).
@@ -1054,6 +1055,8 @@ export function describeStudioRoundOperation(operation: StudioRuntimeSessionView
             return "Find symbol win";
         case "find-free-games":
             return "Find free games";
+        case "find-free-games-win":
+            return "Find winning free games";
         case "outcome-source-sample":
             return "Sample";
         case "simulation-sample":
