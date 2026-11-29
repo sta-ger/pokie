@@ -1046,7 +1046,8 @@ function LayoutSection({section}: {section: GameModelProjection["layout"]}) {
                 section.data.paylines.length > 0 && (
                 <div>
                     <Text size="xs" c="dimmed" mt="xs">
-                            Rows per reel, numbered from 1 (top row = 1):
+                            Rows per reel, numbered from 1 (top row = 1). PAR workbooks store the same rows
+                            0-based, so subtract 1 when comparing a PAR sheet.
                     </Text>
                     {section.data.paylines.map((line, index) => (
                         <Text size="sm" key={index}>

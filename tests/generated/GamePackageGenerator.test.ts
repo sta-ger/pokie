@@ -87,6 +87,13 @@ describe("GamePackageGenerator", () => {
             maxWin: {value: 10, unit: "betMultiple"},
         });
         for (const game of await loadGeneratedEntrypoints(blueprint)) {
+            // The game-level codec must describe the same max-win decorator the session actually
+            // composes. A missing wrapper here makes Play reject its own first persisted session.
+            expect(game.getSessionStateSchema?.()).toMatchObject({
+                kind: "max-win",
+                maxWinMultiple: 10,
+                base: {kind: "seeded-video-slot"},
+            });
             const session = game.createSession({seed: "max-win"});
             session.setCreditsAmount(1000);
             session.play();

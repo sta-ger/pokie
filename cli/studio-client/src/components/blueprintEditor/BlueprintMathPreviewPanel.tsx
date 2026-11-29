@@ -34,6 +34,9 @@ export function BlueprintMathPreviewPanel({
     onRetryDisabled,
     onStatusChange,
     onOpenOverview,
+    onBalancePaytable,
+    balancePaytablePending = false,
+    balancePaytableNotice,
 }: {
     blueprint: unknown;
     /** "saved" keeps the same preview mounted after a Game Model save; "draft" is Design Game. */
@@ -46,6 +49,10 @@ export function BlueprintMathPreviewPanel({
     /** Offered only for a failed saved-design load, never while the first read is still in flight. */
     onRetryDisabled?: () => void;
     onStatusChange?: (status: BlueprintMathPreviewStatus) => void;
+    /** Optional featureless-draft action: uniformly scale the paytable to a ~96% exact RTP. */
+    onBalancePaytable?: () => void;
+    balancePaytablePending?: boolean;
+    balancePaytableNotice?: {status: "ok"; rtp: number} | {status: "error"; message: string};
     /**
      * Optional "keep this result" handoff for an already-saved design. The preview deliberately never
      * writes the project's outcome table; this opens the Overview with the exact-table action armed.
@@ -187,7 +194,36 @@ export function BlueprintMathPreviewPanel({
                 <Button onClick={calculate} loading={state.status === "loading"} disabled={disabledReason !== undefined}>
                     Preview exact math
                 </Button>
+                {onBalancePaytable !== undefined && (
+                    <Button
+                        variant="default"
+                        onClick={onBalancePaytable}
+                        loading={balancePaytablePending}
+                        disabled={disabledReason !== undefined}
+                        data-pokie-balance-paytable="true"
+                        title="Uniformly scale every authored paytable payout from the current exact RTP to about 96%. Review the exact result and save the design yourself."
+                    >
+                        Scale paytable to 96% RTP
+                    </Button>
+                )}
             </QuickActions>
+            {onBalancePaytable !== undefined && (
+                <Text size="xs" c="dimmed" mt={4}>
+                    Uniformly scales every paytable payout and reruns exact math. Nothing is saved until you review and
+                    save the design.
+                </Text>
+            )}
+            {balancePaytableNotice?.status === "ok" && (
+                <Alert color="teal" variant="light" title="Paytable scaled" mt="sm" data-pokie-balance-paytable-result="true">
+                    Exact RTP is now <strong>{(balancePaytableNotice.rtp * 100).toFixed(4)}%</strong>. Review hit frequency,
+                    volatility and max win, then save the design if the shape still suits the game.
+                </Alert>
+            )}
+            {balancePaytableNotice?.status === "error" && (
+                <Alert color="yellow" variant="light" title="Could not scale this paytable" mt="sm">
+                    {balancePaytableNotice.message}
+                </Alert>
+            )}
             {disabledReason !== undefined && (
                 <Alert color="yellow" title="Math preview is not ready" mt="sm">
                     <Text size="sm">{disabledReason}</Text>

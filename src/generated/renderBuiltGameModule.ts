@@ -257,7 +257,14 @@ ${winCalculatorDeclaration}        return ${wrapMaxWin(wrapJackpot(sessionConstr
     const modeStateSchema = betModeWiring ? {kind: "bet-modes", ...(blueprint.betModes!.some(mode => (mode.costMultiplier ?? 1) !== 1 || mode.runtimeType === "buyFeature") ? {stakeModifying: true} : {}), base: holdStateSchema} : holdStateSchema;
     const stateSchema = jackpot ? {kind: "jackpot", pools: [jackpot.pool], base: modeStateSchema} : modeStateSchema;
     const ordinarySharedMath = sharedMathModel && !blueprint.screenGeometry && !blueprint.reelSequences && !blueprint.betModes?.length && !Object.values(blueprint.mechanics ?? {}).some(value => value !== undefined);
-    const stateSchemaExpression = ordinarySharedMath ? `{kind: "seeded-video-slot", reels: blueprint.reels, symbols: blueprint.symbols}` : JSON.stringify(stateSchema);
+    // The authored max-win cap is a real session decorator, so the game's *declared* codec must
+    // include it too. Without this wrapper, a newly created session captures a max-win state schema
+    // while getSessionStateSchema() advertises only the inner codec; the first persisted-spin
+    // validation then rejects the game's own state as "corrupt-state".
+    const baseStateSchemaExpression = ordinarySharedMath ? `{kind: "seeded-video-slot", reels: blueprint.reels, symbols: blueprint.symbols}` : JSON.stringify(stateSchema);
+    const stateSchemaExpression = blueprint.maxWin === undefined
+        ? baseStateSchemaExpression
+        : `{kind: "max-win", maxWinMultiple: ${blueprint.maxWin.value}, base: ${baseStateSchemaExpression}}`;
     const commandCapabilitiesExpression = ordinarySharedMath ? `{bets: blueprint.availableBets ?? ${JSON.stringify([1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 100])}}` : JSON.stringify({bets: blueprint.availableBets ?? [1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 100], ...(betModeWiring !== undefined ? {modes: blueprint.betModes!.map(mode => mode.id)} : {})});
     const blueprintDeclaration =
         format === "ts"
