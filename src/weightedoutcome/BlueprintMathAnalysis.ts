@@ -135,7 +135,11 @@ export async function analyzeBlueprintMath(
         const analysis = new WeightedOutcomeLibraryAnalyzer().analyze(generated.library);
         const wins = analyzeWeightedOutcomeWins(generated.library);
         const featureBreakdown = computeWeightedOutcomeLibraryFeatureBreakdown(generated.library);
-        const freeGamesRtp = computeFreeGamesExactRtp(generated.library, analysis.rtp, authored.mechanics?.freeGames?.maxFreeGames);
+        const computedFreeGamesRtp = computeFreeGamesExactRtp(generated.library, analysis.rtp, authored.mechanics?.freeGames?.maxFreeGames);
+        const cappedWholeRound = authored.maxWin !== undefined && featureBreakdown.featureEvents.length > 0;
+        const freeGamesRtp = cappedWholeRound
+            ? {status: "unsupported" as const, reason: "A whole-round max-win cap changes the additive free-games total after the trigger; exact paid-spin math cannot derive the capped whole round. Use Simulation for capped whole-round RTP."}
+            : computedFreeGamesRtp;
         return {
             status: "ok",
             blueprint: materialized,
@@ -148,7 +152,9 @@ export async function analyzeBlueprintMath(
             freeGamesRtp,
             strategy: "exact",
             generatedAt,
-            note: `Exact enumeration of ${generated.library.outcomes.length.toLocaleString("en-US")} outcomes. Nothing was saved.`,
+            note: cappedWholeRound
+                ? "Exact enumeration of the capped paid-spin outcomes. Nothing was saved. The authored max-win cap is enforced after free games; the exact whole-round total is not derived because the cap is not additive."
+                : `Exact enumeration of ${generated.library.outcomes.length.toLocaleString("en-US")} outcomes. Nothing was saved.`,
         };
     } catch (error) {
         return {status: "unavailable", reason: `Exact analysis could not be completed: ${error instanceof Error ? error.message : String(error)}`};

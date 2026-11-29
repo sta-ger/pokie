@@ -32,6 +32,17 @@ function resolveMaxFreeGames(projectRoot: string): number | undefined {
     return undefined;
 }
 
+function resolveMaxWin(projectRoot: string): number | undefined {
+    for (const candidate of [projectRoot, path.join(projectRoot, "blueprint.json")]) {
+        try {
+            return loadGameBlueprint(candidate).maxWin?.value;
+        } catch {
+            // Try the other shape: projectRoot may be a directory or the blueprint file itself.
+        }
+    }
+    return undefined;
+}
+
 /**
  * Reads the exact analysis of a compatible Outcome Library for the current saved design and augments it
  * with per-line/per-symbol contributions and event-level win probabilities computed from the library's
@@ -84,6 +95,7 @@ export class StudioExactMathService {
         if (resolved.status === "error") return {status: "error", message: resolved.message};
 
         const maxFreeGames = resolveMaxFreeGames(projectRoot);
+        const maxWin = resolveMaxWin(projectRoot);
         const cacheKey = [
             StudioExactMathService.VIEW_CACHE_PREFIX,
             projectRoot,
@@ -93,6 +105,7 @@ export class StudioExactMathService {
             mode.outcomeCount,
             mode.generatedAt ?? registry.generatedAt,
             maxFreeGames ?? "none",
+            maxWin ?? "none",
         ].join("\u0000");
         const cached = this.viewCache.get(cacheKey);
         if (cached !== undefined) {
@@ -141,7 +154,12 @@ export class StudioExactMathService {
                 featureEvents = featureBreakdown.featureEvents;
                 featurePayoutsIncluded = featureBreakdown.featureEvents.length === 0;
                 if (featureBreakdown.featureEvents.length > 0) {
-                    freeGamesRtp = computeFreeGamesExactRtp(library, analysis.rtp, maxFreeGames);
+                    freeGamesRtp = maxWin === undefined
+                        ? computeFreeGamesExactRtp(library, analysis.rtp, maxFreeGames)
+                        : {
+                            status: "unsupported",
+                            reason: "A whole-round max-win cap changes the additive free-games total after the trigger; exact paid-spin math cannot derive the capped whole round. Use Simulation for capped whole-round RTP.",
+                        };
                     featureNote = "This exact library records feature triggers, but the later feature wins are outside these paid-spin outcomes. Use Simulation for total RTP.";
                 }
                 if (winAnalysis.truncated) {
