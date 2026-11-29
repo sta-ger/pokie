@@ -21,17 +21,17 @@ import fs from "fs";
 import {deriveDeterministicSeed} from "../../src/pregenerated/internal/deriveDeterministicSeed.js";
 import {CliCommandHandling} from "../CliCommandHandling.js";
 import {UnsupportedProjectOperationError} from "../runtime/UnsupportedProjectOperationError.js";
-import {assertDeclaredOutcomeLibraryMode} from "./internal/assertDeclaredOutcomeLibraryMode.js";
+import {resolveDeclaredOutcomeLibraryMode} from "./internal/assertDeclaredOutcomeLibraryMode.js";
 import {createCommanderCliCommand, isCommanderHelpDisplay, translateCommanderError} from "./internal/CommanderCliAdapter.js";
 import {renderOutcomeSourceProjectDiff} from "./internal/renderOutcomeSourceProjectDiff.js";
 import {renderOutcomeSourceReport} from "./internal/renderOutcomeSourceReport.js";
 
 const USAGE =
     "Usage: pokie outcomesource inspect <path>\n" +
-    "   or: pokie outcomesource sample <path> --mode <modeName> [--seed <string>]\n" +
+    "   or: pokie outcomesource sample <path> [--mode <modeName>] [--seed <string>]\n" +
     "   or: pokie outcomesource diff <leftPath> <rightPath> [--format json] [--out <file>]";
 const INSPECT_USAGE = "Usage: pokie outcomesource inspect <path>";
-const SAMPLE_USAGE = "Usage: pokie outcomesource sample <path> --mode <modeName> [--seed <string>]";
+const SAMPLE_USAGE = "Usage: pokie outcomesource sample <path> [--mode <modeName>] [--seed <string>]";
 const DIFF_USAGE = "Usage: pokie outcomesource diff <leftPath> <rightPath> [--format json] [--out <file>]";
 const SAMPLE_REPLAY_ROUND = 1;
 
@@ -170,14 +170,11 @@ export class OutcomeSourceCommand implements CliCommandHandling {
             )
             .argument("<path>", "an outcome-library bundle directory")
             .argument("[excess...]", "rejected if present -- this verb takes no further positionals")
-            .option("--mode <modeName>", "bet mode to draw from (required)")
+            .option("--mode <modeName>", "bet mode to draw from (default: the outcome library's sole declared mode)")
             .option("--seed <value>", "seed for an exactly reconstructable round-1 draw (default: a securely random draw)")
             .action(async (targetPath: string, excess: string[], options: SampleCliOptions) => {
                 if (excess.length > 0) {
                     throw new Error(`Unknown option "${excess[0]}". ${SAMPLE_USAGE}`);
-                }
-                if (!options.mode) {
-                    throw new Error(`--mode is required. ${SAMPLE_USAGE}`);
                 }
                 exitCodeRef.value = await this.executeSample(targetPath, options.mode, options.seed);
             });
@@ -221,7 +218,7 @@ export class OutcomeSourceCommand implements CliCommandHandling {
         return report.issues.some((issue) => issue.severity === "error") ? 1 : 0;
     }
 
-    private async executeSample(targetPath: string, mode: string, seed: string | undefined): Promise<number> {
+    private async executeSample(targetPath: string, modeName: string | undefined, seed: string | undefined): Promise<number> {
         if (seed !== undefined && seed.trim().length === 0) {
             throw new Error("--seed must be a non-empty string for an exactly replayable outcome-library sample. Omit --seed for a best-effort secure draw.");
         }
@@ -229,7 +226,15 @@ export class OutcomeSourceCommand implements CliCommandHandling {
         if (project === undefined) {
             throw new Error(`"${targetPath}" does not resolve to a recognized POKIE project.`);
         }
-        if (project.type === "outcomeLibrary" && fs.existsSync(project.rootPath)) await assertDeclaredOutcomeLibraryMode(project.rootPath, mode);
+        let mode: string;
+        if (project.type === "outcomeLibrary" && fs.existsSync(project.rootPath)) {
+            // A one-mode bundle has no selection ambiguity: default to its only mode. A multi-mode
+            // bundle still fails with the explicit list rather than guessing which mode was meant.
+            mode = await resolveDeclaredOutcomeLibraryMode(project.rootPath, modeName);
+        } else {
+            if (modeName === undefined) throw new Error(`--mode is required. ${SAMPLE_USAGE}`);
+            mode = modeName;
+        }
 
         const startedAt = Date.now();
         const result = await this.sample(project, mode, this.buildRandomSource(seed));

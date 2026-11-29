@@ -48,15 +48,37 @@ export class OptimizeCommand implements CliCommandHandling {
                 if (isCommanderHelpDisplay(error)) return 0;
                 throw error;
             }
-            const options = command.opts<{policy: string; out?: string; format: string; progress?: boolean; apply?: string}>();
+            const options = command.opts<{policy?: string; out?: string; format: string; progress?: boolean; apply?: string}>();
             if (options.out !== undefined && options.out.trim().length === 0) throw new OptimizationInputError([{path: "out", message: "--out requires a non-empty output path."}]);
             if (options.apply && options.out) throw new OptimizationInputError([{path: "apply", message: "Choose authored apply or separate output."}]);
             if (options.format !== "json") throw new OptimizationInputError([{path: "format", message: "Only json is supported."}]);
-            try {
-                request = validateOptimizationRequest(JSON.parse(fs.readFileSync(options.policy, "utf8")));
-            } catch (error) {
-                if (error instanceof OptimizationInputError) throw error;
-                throw new OptimizationInputError([{path: "policy", message: (error as Error).message}]);
+            let appliedPreview: {review?: typeof review; evidence?: {request?: unknown}} | undefined;
+            if (options.apply !== undefined) {
+                try {
+                    appliedPreview = JSON.parse(fs.readFileSync(options.apply, "utf8"));
+                } catch (error) {
+                    throw new OptimizationInputError([{path: "apply", message: (error as Error).message}]);
+                }
+            }
+            if (options.policy !== undefined) {
+                try {
+                    request = validateOptimizationRequest(JSON.parse(fs.readFileSync(options.policy, "utf8")));
+                } catch (error) {
+                    if (error instanceof OptimizationInputError) throw error;
+                    throw new OptimizationInputError([{path: "policy", message: (error as Error).message}]);
+                }
+            } else if (appliedPreview?.evidence?.request !== undefined) {
+                // `--apply` names the full reviewed optimize output, which already carries the
+                // exact request it was searched with. Reusing it makes --policy optional there;
+                // a bare {review} file still requires an explicit --policy.
+                try {
+                    request = validateOptimizationRequest(appliedPreview.evidence.request);
+                } catch (error) {
+                    if (error instanceof OptimizationInputError) throw error;
+                    throw new OptimizationInputError([{path: "apply", message: (error as Error).message}]);
+                }
+            } else {
+                throw new OptimizationInputError([{path: "policy", message: "--policy is required unless --apply names a review JSON that contains evidence.request."}]);
             }
             const project = await new ProjectTargetResolver().resolve(command.args[0], {readConfigurationProvenance: false});
             if (!project) result = {
@@ -64,7 +86,7 @@ export class OptimizeCommand implements CliCommandHandling {
                 diagnostics: [{path: "source", message: "Not a recognized POKIE project."}],
             };
             else {
-                const approved = options.apply ? JSON.parse(fs.readFileSync(options.apply, "utf8")).review as typeof review : undefined;
+                const approved = options.apply ? appliedPreview?.review as typeof review : undefined;
                 if (options.apply && (!approved || approved.sourcePath !== project.rootPath || approved.sourceRevision !== projectRevision(project) || approved.requestRevision !== jsonHash(request))) throw new Error("Reviewed source or policy changed; run a fresh preview.");
                 result = await this.service.optimize(project, request, {
                     signal: controller.signal,
@@ -152,7 +174,7 @@ export class OptimizeCommand implements CliCommandHandling {
         return createCommanderCliCommand("optimize")
             .description(this.getDescription())
             .argument("<source>", "existing project")
-            .requiredOption("--policy <file>", "JSON {targets, policy} request")
+            .option("--policy <file>", "JSON {targets, policy} request (optional when --apply names a reviewed output with evidence.request)")
             .option("--apply <review.json>", "rerun and explicitly apply an unchanged reviewed JSON preview to authored source")
             .option("--out <path>", "explicitly save candidate to a new/empty destination")
             .option("--format <format>", "structured output (json)", "json")

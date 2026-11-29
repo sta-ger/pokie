@@ -821,7 +821,7 @@ it("keeps the default gate structural even when an advanced check finds a counte
     }
 });
 
-it("labels an exhausted optional advanced check as skipped in the human summary", async () => {
+it("labels an exhausted optional advanced check as inconclusive in the human summary", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "validation-advanced-summary-"));
     const file = path.join(root, "game.blueprint.json");
     fs.writeFileSync(file, JSON.stringify(createStarterGameBlueprint()));
@@ -829,8 +829,8 @@ it("labels an exhausted optional advanced check as skipped in the human summary"
     try {
         await new ValidateCommand().run([file]);
         const printed = log.mock.calls.map((call) => call[0]).join("\n");
-        expect(printed).toContain("optional check skipped (analysis limit reached)");
-        expect(printed).not.toContain("not finished (analysis limit reached)");
+        expect(printed).toContain("inconclusive (analysis limit reached)");
+        expect(printed).not.toContain("optional check skipped");
     } finally {
         log.mockRestore();
         fs.rmSync(root, {recursive: true, force: true});

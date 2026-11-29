@@ -54,12 +54,17 @@ const GENERATE_USAGE =
     "Usage: pokie outcomelibrary generate <packageRoot> [--mode <betModeId>] [--stake <number>] " +
     "[--config-hash <hash>] [--library-id <id>] [--max-outcome-space-size <n>] " +
     "[--exact | --sample <n> --seed <string>] [--estimate | --dry-run] [--out <file>] " +
-    "[--resume <file>] [--progress] [--format json]";
+    "[--resume <file>] [--progress] [--format json]\n" +
+    "       --out writes a raw API/batch JSON library, not a POKIE project; use " +
+    "\"pokie build <packageRoot> --target outcomeLibrary --out <dir>\" for an inspectable bundle.";
 const GENERATE_HINT =
     "<packageRoot> is a package built by \"pokie build\" (or any package loadPokieGame() can require) whose game " +
     "opts into exact enumeration via PokieGame.createExactEnumerationSession -- see docs/weighted-outcome-library.md#generation. " +
     "Drives the same session/win-calculation runtime a live round uses; a stateful/unbounded mechanic (e.g. free " +
     "games) has no exact strategy and fails closed instead of guessing.";
+export const GENERATE_ARTIFACT_NOTICE =
+    "This is a raw weighted-outcome JSON library for API/batch use, not a POKIE project. To write an inspectable " +
+    "Outcome Library bundle, use: pokie build <packageRoot> --target outcomeLibrary --out <dir>.";
 const CONFIG_HINT =
     '<config.json> lists one outcome source per mode, either a plain WeightedOutcomeLibrary JSON file — ' +
     '{"modes": [{"modeName": "base", "libraryPath": "./libraries/base.json"}, ...]} — which is fully loaded into ' +
@@ -476,7 +481,7 @@ export class OutcomeLibraryCommand implements CliCommandHandling {
             .option("--seed <string>", "deterministic seed for --sample (or legacy --bounded)")
             .option("--estimate", "print the outcome space size/strategy without enumerating or sampling anything")
             .option("--dry-run", "alias for --estimate")
-            .option("--out <file>", "write the generated library JSON to this path", parseNonEmptyPathOption("--out", GENERATE_USAGE))
+            .option("--out <file>", "write the raw weighted-outcome JSON library to this path (API/batch artifact, not a POKIE project bundle)", parseNonEmptyPathOption("--out", GENERATE_USAGE))
             .option("--resume <file>", "resume from a checkpoint written by an earlier cancelled run")
             .option("--progress", "print periodic progress to stderr while generating")
             .option(
@@ -1013,6 +1018,7 @@ export class OutcomeLibraryCommand implements CliCommandHandling {
             console.log(JSON.stringify(streamed
                 ? {library: {schemaVersion: 1, libraryId: options.libraryId, outcomeCount: "streamed"}, diagnostics}
                 : result, null, 4));
+            if (options.out !== undefined) console.error(GENERATE_ARTIFACT_NOTICE);
         } else {
             console.log(`Generated outcome library "${libraryId ?? options.libraryId ?? "streamed"}" (${diagnostics.strategy}):`);
             console.log(`  outcomes          ${outcomeCount ?? "streamed to output"}`);
@@ -1023,6 +1029,7 @@ export class OutcomeLibraryCommand implements CliCommandHandling {
             }
             if (options.out !== undefined) {
                 console.log(`\nLibrary written to "${options.out}".`);
+                console.log(GENERATE_ARTIFACT_NOTICE);
             }
         }
     }

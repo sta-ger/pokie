@@ -78,8 +78,18 @@ describe("CLI workflow (integration): pokie init (in-place, non-interactive) pro
         expect(pkg.scripts?.start).toBe("pokie dev .");
 
         // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const game = require(path.join(projectRoot, "dist", "index.js")) as {getInfo(): {id: string}};
+        const game = require(path.join(projectRoot, "dist", "index.js")) as {
+            getInfo(): {id: string};
+            getModelDescriptor?(): {descriptorVersion: number; sourceKind: string; model: {reelStrips?: unknown[][]}};
+            getConfigHash?(): string;
+        };
         expect(game.getInfo().id).toBe("sample-slot");
+        expect(game.getModelDescriptor?.()).toMatchObject({
+            descriptorVersion: 1,
+            sourceKind: "generated",
+            model: {reelStrips: expect.any(Array)},
+        });
+        expect(game.getConfigHash?.()).toMatch(/^sha256:[0-9a-f]{64}$/);
 
         await expectInconclusiveBuildValidation([projectRoot]);
 

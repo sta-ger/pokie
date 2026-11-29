@@ -12,7 +12,6 @@ import {
     readWasmComponentInfo,
     WASM_RUNTIME_PLAY_CAPABILITY,
     WASM_RUNTIME_REPLAY_CAPABILITY,
-    WASM_PRODUCT_CONTRACT,
 } from "@fromstan/pokie";
 import fs from "fs";
 import {CliCommandHandling} from "../CliCommandHandling.js";
@@ -199,10 +198,7 @@ export class InspectCommand implements CliCommandHandling {
             return `POKIE could not inspect "${projectPath}" because its project metadata is malformed. Fix the project metadata, then run "pokie inspect ${projectPath}" again.`;
         }
         if (error instanceof ProjectTargetUnsupportedError) {
-            if (error.targetType === "wasm") {
-                return `POKIE could not inspect "${projectPath}". ${error.message}`;
-            }
-            return `POKIE could not inspect "${projectPath}". ${error.message} Repair or add the compatible POKIE sidecar, then inspect it again. ${WASM_PRODUCT_CONTRACT.inspectionBoundary}`;
+            return `POKIE could not inspect "${projectPath}". ${error.message}`;
         }
         if (error instanceof ProjectTargetAmbiguousError) {
             return `POKIE could not identify one project kind for "${projectPath}". Keep one POKIE project format at this location, then inspect it again.`;

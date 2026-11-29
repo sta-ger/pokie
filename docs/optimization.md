@@ -347,10 +347,12 @@ For the CLI, first capture and inspect the JSON preview **outside the source pro
 
 ```sh
 pokie optimize SOURCE --policy request.json --format json > review.json
-pokie optimize SOURCE --policy request.json --apply review.json --format json
+pokie optimize SOURCE --apply review.json --format json
 ```
 
-The second command reruns the same bounded deterministic request, then requires the resulting
+The reviewed output carries its `evidence.request`, so the second command needs no separate
+`--policy`; a bare `{review}` file still needs `--policy request.json`. The second command reruns
+the same bounded deterministic request, then requires the resulting
 candidate revision, source identity/revision and normalized policy revision to equal the reviewed
 preview. It obtains a fresh process-local engine receipt; persisted JSON never restores an engine
 receipt. A changed lock, source, selected candidate or policy requires a fresh review. `--apply` and

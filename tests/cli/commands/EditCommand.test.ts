@@ -1,4 +1,7 @@
 import type {GameBlueprint, GameBlueprintValidating, ProjectResolving} from "@fromstan/pokie";
+import fs from "fs";
+import os from "os";
+import path from "path";
 import {EditCommand} from "../../../cli/commands/EditCommand.js";
 import type {PromptAdapting} from "../../../cli/wizard/PromptAdapting.js";
 
@@ -98,5 +101,29 @@ describe("EditCommand", () => {
 
         expect(await command.run(["sample.blueprint.json"])).toBe(1);
         expect(logSpy.mock.calls.flat().join("\n")).toContain("Edit cancelled.");
+    });
+
+    it("preserves the original bytes and indentation for a no-op save", async () => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-edit-noop-"));
+        const sourcePath = path.join(directory, "source.blueprint.json");
+        const original = `{\n  "info": {\n    "id": "edit-fixture",\n    "name": "Edit Fixture",\n    "version": "0.1.0"\n  },\n  "reels": 3,\n  "rows": 3,\n  "symbols": ["A", "K", "Q"],\n  "paytable": {"A": {"3": 5}}\n}\n`;
+        fs.writeFileSync(sourcePath, original);
+        const writes: Array<{filePath: string; contents: string}> = [];
+        const {command} = createCommand({
+            interactive: true,
+            prompt: promptWith("y"),
+            writeFile: (filePath, contents) => {
+                writes.push({filePath, contents});
+                return Promise.resolve();
+            },
+        });
+
+        try {
+            expect(await command.run([sourcePath])).toBe(0);
+            expect(writes).toHaveLength(1);
+            expect(writes[0].contents).toBe(original);
+        } finally {
+            fs.rmSync(directory, {recursive: true, force: true});
+        }
     });
 });

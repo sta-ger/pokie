@@ -14,7 +14,9 @@ export function renderEntryModule(manifest: PokieGameInfo, moduleFormat: Package
     VideoSlotConfig,
     VideoSlotSession,
     VideoSlotSessionSerializer,
+    computeGameBlueprintHash,
     validateExecutableState,
+    type GameBlueprint,
 } from "@fromstan/pokie";
 
 const manifest = ${JSON.stringify(manifest, null, 4)};
@@ -38,38 +40,68 @@ const DEMO_PAYTABLE: Record<string, Record<number, number>> = {
     J: {3: 1, 4: 2, 5: 4},
 };
 // Keeps the demo in the usual mid-90s RTP range while leaving the authored multipliers easy to read.
-const DEMO_PAYOUT_SCALE = 0.98;
+const DEMO_PAYOUT_SCALE = 0.95;
+
+// Literal, deterministic starter reels. A fixed model lets this code-first scaffold expose an
+// effective-model descriptor (Studio layout/symbols/reels, package -> Blueprint extraction) instead
+// of looking like an opaque legacy package. Different reels still use different draws.
+const DEMO_REEL_RNG = new SeededRandomNumberGenerator("pokie-init-demo");
+const DEMO_REELS = Array.from({length: 5}, () =>
+    new SymbolsSequence<string>().fromNumbersOfSymbols(DEMO_SYMBOL_COUNTS).shuffle(DEMO_REEL_RNG).toArray(),
+);
+
+const DEMO_PAYTABLE_SCALED: GameBlueprint["paytable"] = Object.fromEntries(
+    Object.entries(DEMO_PAYTABLE).map(([symbol, awards]) => [
+        symbol,
+        Object.fromEntries(Object.entries(awards).map(([count, multiplier]) => [count, multiplier * DEMO_PAYOUT_SCALE])),
+    ]),
+);
+
+const DEMO_BLUEPRINT: GameBlueprint = {
+    info: manifest,
+    reels: 5,
+    rows: 3,
+    symbols: Object.keys(DEMO_SYMBOL_COUNTS),
+    paytable: DEMO_PAYTABLE_SCALED,
+    availableBets: [...DEMO_BETS],
+    paylines: Object.values(DEMO_LINES).map((line) => [...line]),
+    reelStrips: DEMO_REELS.map((strip) => [...strip]),
+};
 
 function createDemoConfig(seedRng: SeededRandomNumberGenerator | undefined): VideoSlotConfig {
     // Seed the default sequence generator too before replacing its strips, so a seeded session never
     // consumes unseeded Math.random() during construction.
     const config = new VideoSlotConfig(undefined, seedRng ? new ReelsSymbolsSequencesGenerator(seedRng) : undefined);
-    config.setReelsNumber(5);
-    config.setReelsSymbolsNumber(3);
-    config.setAvailableSymbols(Object.keys(DEMO_SYMBOL_COUNTS));
+    config.setReelsNumber(DEMO_BLUEPRINT.reels);
+    config.setReelsSymbolsNumber(DEMO_BLUEPRINT.rows);
+    config.setAvailableSymbols([...DEMO_BLUEPRINT.symbols]);
     config.setWildSymbols([]);
     config.setScatterSymbols([]);
-    config.setAvailableBets([...DEMO_BETS]);
+    config.setAvailableBets([...DEMO_BLUEPRINT.availableBets!]);
     const lines = new CustomLinesDefinitions();
     for (const [id, definition] of Object.entries(DEMO_LINES)) lines.setLineDefinition(id, [...definition]);
     config.setLinesDefinitions(lines);
 
-    const paytable = new Paytable([...DEMO_BETS]);
-    for (const [symbol, awards] of Object.entries(DEMO_PAYTABLE)) {
+    const paytable = new Paytable([...DEMO_BLUEPRINT.availableBets!]);
+    for (const [symbol, awards] of Object.entries(DEMO_BLUEPRINT.paytable)) {
         for (const [count, multiplier] of Object.entries(awards)) {
-            paytable.setPayoutForSymbol(symbol, Number(count), multiplier * DEMO_PAYOUT_SCALE);
+            paytable.setPayoutForSymbol(symbol, Number(count), multiplier);
         }
     }
     config.setPaytable(paytable);
-    config.setSymbolsSequences(
-        Array.from({length: 5}, () => new SymbolsSequence<string>().fromNumbersOfSymbols(DEMO_SYMBOL_COUNTS).shuffle(seedRng)),
-    );
+    config.setSymbolsSequences(DEMO_BLUEPRINT.reelStrips!.map((strip) => new SymbolsSequence<string>().fromArray([...strip])));
     return config;
 }
 
 const game: PokieGame = {
     getInfo() {
         return manifest;
+    },
+    getModelDescriptor() {
+        return {descriptorVersion: 1, blueprintSchemaVersion: 1, sourceKind: "generated", model: DEMO_BLUEPRINT};
+    },
+    getConfigHash() {
+        return computeGameBlueprintHash(DEMO_BLUEPRINT);
     },
     getSessionStateSchema() {
         return {kind: "seeded-video-slot"};

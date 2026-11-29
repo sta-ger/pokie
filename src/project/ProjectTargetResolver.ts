@@ -37,6 +37,27 @@ const WASM_FILE_EXTENSION = ".wasm";
 // extension below to throw ProjectTargetUnsupportedError instead of quietly returning `undefined` when no
 // adapter recognized it, so a caller pointing POKIE at a bare ".wasm" file learns *why* it was rejected rather
 // than mistaking it for "not a POKIE target at all".
+// Raw `pokie generate --out` output is a weighted-outcome JSON library, not a project bundle: it has
+// no package.json, index.json, or model descriptor for a project adapter to recognize. Resolving it
+// silently as "nothing" made `sim` fall through to a confusing `p.json/package.json` ENOTDIR, so this
+// narrow prefix probe gives every command the same actionable explanation without parsing a possibly
+// huge outcomes array.
+async function looksLikeRawWeightedOutcomeJson(filePath: string): Promise<boolean> {
+    if (!["", ".json"].includes(path.extname(filePath).toLowerCase())) return false;
+    let handle: fs.promises.FileHandle | undefined;
+    try {
+        handle = await fs.promises.open(filePath, "r");
+        const buffer = Buffer.alloc(8192);
+        const {bytesRead} = await handle.read(buffer, 0, buffer.length, 0);
+        const prefix = buffer.subarray(0, bytesRead).toString("utf8");
+        return (/"schemaVersion"\s*:\s*1\b/).test(prefix) && (/"libraryId"\s*:/).test(prefix) && (/"outcomes"\s*:/).test(prefix);
+    } catch {
+        return false;
+    } finally {
+        await handle?.close();
+    }
+}
+
 const DEFAULT_PROJECT_TARGET_ADAPTERS: readonly ProjectTargetTypeAdapter[] = [
     new TsPackageProjectTargetAdapter(),
     new StakeAdapterProjectTargetAdapter(),
@@ -142,6 +163,14 @@ export class ProjectTargetResolver implements ProjectResolving {
         const matches = await this.recognizeAll(candidateAdapters, resolvedPath);
 
         if (matches.length === 0) {
+            if (stat.isFile() && await looksLikeRawWeightedOutcomeJson(resolvedPath)) {
+                throw new ProjectTargetUnsupportedError(
+                    `"${resolvedPath}" is a raw weighted-outcome JSON library, not a POKIE project. ` +
+                        'Use "pokie outcomelibrary build <config.json> --out <dir>" to bundle it, or ' +
+                        '"pokie build <packageRoot> --target outcomeLibrary --out <dir>" to generate an inspectable Outcome Library. ' +
+                        "Raw --out JSON from \"pokie generate\" is an API/batch artifact.",
+                );
+            }
             if (stat.isFile() && path.extname(resolvedPath).toLowerCase() === ".xlsx") {
                 const parRecognition = await recognizeParWorkbookFile(resolvedPath);
                 if (parRecognition.status === "unreadable") {

@@ -38,7 +38,7 @@ type ReportFormat = SimulationReportFormat | "json" | "console" | "pdf";
 
 type ReportPathAlternative = {readonly error: Error};
 
-const USAGE = "Usage: pokie report <projectOrSimulationReportJson> [--format markdown|html|json|console|pdf] [--template <json>] [--out <file>]";
+const USAGE = "Usage: pokie report <projectOrSimulationReportJson> [--format markdown|html|json|console|pdf] [--details] [--template <json>] [--out <file>]";
 
 export class ReportCommand implements CliCommandHandling {
     private readonly readFile: (file: string) => string;
@@ -84,7 +84,7 @@ export class ReportCommand implements CliCommandHandling {
     }
 
     public async run(args: string[]): Promise<void> {
-        let parsedArgs: {reportPath: string; format: ReportFormat; out?: string; template?: string};
+        let parsedArgs: {reportPath: string; format: ReportFormat; out?: string; template?: string; details?: boolean};
         try {
             parsedArgs = this.parseArgs(args);
         } catch (error) {
@@ -93,7 +93,7 @@ export class ReportCommand implements CliCommandHandling {
             }
             throw error;
         }
-        const {reportPath, format, out, template} = parsedArgs;
+        const {reportPath, format, out, template, details} = parsedArgs;
         if (out !== undefined && canonicalPlannedPath(out) === canonicalPlannedPath(reportPath)) {
             throw new Error(`Cannot write report to "${out}" because it is also the input. Choose a different --out path.`);
         }
@@ -189,7 +189,8 @@ export class ReportCommand implements CliCommandHandling {
             rendered = JSON.stringify(parsed, null, 4);
         } else {
             const renderer = this.renderers[format];
-            rendered = isSimulationReportSet(parsed) ? this.renderSet(renderer, parsed) : renderer.render(parsed);
+            const renderingOptions = format === "markdown" ? {includeTechnicalAppendix: details ?? false} : undefined;
+            rendered = isSimulationReportSet(parsed) ? this.renderSet(renderer, parsed, renderingOptions) : renderer.render(parsed, renderingOptions);
         }
         this.emit(rendered, out, format === "json");
     }
@@ -199,7 +200,7 @@ export class ReportCommand implements CliCommandHandling {
     // the two can never drift apart. `resultRef` is written by the action; parseArgs() supplies its own
     // real box and reads it back once parsing resolves, while getCommanderCommand() never parses this
     // tree at all, so its own default box is never read.
-    private buildCommand(resultRef: {reportPath?: string; format?: ReportFormat; out?: string; template?: string} = {}): Command {
+    private buildCommand(resultRef: {reportPath?: string; format?: ReportFormat; out?: string; template?: string; details?: boolean} = {}): Command {
         return createCommanderCliCommand("report")
             .description(this.getDescription())
             .argument("<projectOrSimulationReportJson>", "a supported outcome project or pokie sim JSON report")
@@ -210,9 +211,10 @@ export class ReportCommand implements CliCommandHandling {
                 }
                 return value as ReportFormat;
             })
+            .option("--details", "include the full technical/audit appendix in Markdown reports")
             .option("--template <json>", "version 1 pack presentation template (local JSON, no resources)")
             .option("--out <file>", "file path to write the rendered report to", parseNonEmptyPathOption("--out", USAGE))
-            .action((path: string, excess: string[], options: {format?: ReportFormat; out?: string; template?: string}) => {
+            .action((path: string, excess: string[], options: {format?: ReportFormat; out?: string; template?: string; details?: boolean}) => {
                 // An empty-string positional is "present" as far as Commander's own required-argument
                 // check is concerned, but the pre-Commander behavior this preserves treated it the same
                 // as an entirely missing one.
@@ -223,6 +225,7 @@ export class ReportCommand implements CliCommandHandling {
                 resultRef.format = options.format ?? "markdown";
                 resultRef.out = options.out;
                 resultRef.template = options.template;
+                resultRef.details = options.details;
             });
     }
 
@@ -265,16 +268,16 @@ export class ReportCommand implements CliCommandHandling {
     // SimulationReportRendering's own doc comment) can't render a "pokie sim --mode all" bundle at
     // all -- failing clearly here beats silently rendering only one mode or throwing a confusing
     // TypeError deep inside the renderer.
-    private renderSet(renderer: SimulationReportRendering, reportSet: SimulationReportSet): string {
+    private renderSet(renderer: SimulationReportRendering, reportSet: SimulationReportSet, options?: {includeTechnicalAppendix?: boolean}): string {
         if (!renderer.renderSet) {
             throw new Error("This renderer does not support multi-mode report sets (see \"pokie sim --mode all\").");
         }
-        return renderer.renderSet(reportSet);
+        return renderer.renderSet(reportSet, options);
     }
 
 
-    private parseArgs(args: string[]): {reportPath: string; format: ReportFormat; out?: string; template?: string} {
-        const resultRef: {reportPath?: string; format?: ReportFormat; out?: string; template?: string} = {};
+    private parseArgs(args: string[]): {reportPath: string; format: ReportFormat; out?: string; template?: string; details?: boolean} {
+        const resultRef: {reportPath?: string; format?: ReportFormat; out?: string; template?: string; details?: boolean} = {};
         const command = this.buildCommand(resultRef);
 
         try {
@@ -291,7 +294,7 @@ export class ReportCommand implements CliCommandHandling {
             });
         }
 
-        return {reportPath: resultRef.reportPath!, format: resultRef.format!, out: resultRef.out, template: resultRef.template};
+        return {reportPath: resultRef.reportPath!, format: resultRef.format!, out: resultRef.out, template: resultRef.template, details: resultRef.details};
     }
 
     private readReportJson(reportPath: string): SimulationReport | SimulationReportSet | CertificationPackIndex {
@@ -350,6 +353,7 @@ export class ReportCommand implements CliCommandHandling {
         try {
             return await this.resolveProject.resolve(reportPath);
         } catch (error) {
+            if (error instanceof ProjectTargetUnsupportedError) throw new Error(error.message);
             if (path.extname(reportPath).toLowerCase() === ".wasm" &&
                 (error instanceof ProjectTargetMalformedError || error instanceof ProjectTargetUnsupportedError)) {
                 throw new Error(error.message);

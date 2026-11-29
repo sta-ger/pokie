@@ -325,11 +325,14 @@ pokie build <project> --target outcomeLibrary
 
 `generate` is the CLI entry point for everything above: it loads `<packageRoot>` — a package built by
 `pokie build` (or any package `loadPokieGame()` can require) — and drives *its own* session/win-calculation
-runtime through `generateExactWeightedOutcomeLibrary`, exactly as described in "Generating" above. This is a
-different workflow from outcome-library export (see [Outcome Library Folder](outcome-library-folder.md#cli-usage)):
-that export never loads or executes a `PokieGame` at all — it only folders `WeightedOutcomeLibrary` JSON (or JSONL
-outcome streams) that some earlier step, such as `generate`, already produced. Folder readers likewise only ever
-inspect an already-built folder. `generate` is the public workflow that runs a live game.
+runtime through `generateExactWeightedOutcomeLibrary`, exactly as described in "Generating" above. Its `--out`
+artifact is raw weighted-outcome JSON for API/batch use; it is **not** a POKIE project and is not opened by
+`inspect`/`sim`/`sample`/`validate`. Use `build --target outcomeLibrary` when you need the inspectable bundle
+folder. This is a different workflow from outcome-library export (see
+[Outcome Library Folder](outcome-library-folder.md#cli-usage)): that export never loads or executes a
+`PokieGame` at all — it only folders `WeightedOutcomeLibrary` JSON (or JSONL outcome streams) that some earlier
+step, such as `generate`, already produced. Folder readers likewise only ever inspect an already-built folder.
+`generate` is the public workflow that runs a live game.
 
 `build --target outcomeLibrary` is the equivalent project-to-library-folder workflow. `--exact` is the default; its explicit
 form and `--sample <n> --seed <string>` make the choice visible in automation. The sampled form is passed through the

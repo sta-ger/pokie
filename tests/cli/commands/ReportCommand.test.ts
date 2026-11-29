@@ -354,7 +354,7 @@ describe("ReportCommand", () => {
         logSpy.mockRestore();
     });
 
-    it("puts the human summary first and keeps technical diagnostics in an appendix", async () => {
+    it("puts the human summary first and keeps technical diagnostics in an opt-in appendix", async () => {
         const analyticsReport = {
             ...report,
             diagnostics: {sampleUnit: "accepted-subround" as const, samples: 9800, achievedRtpHalfWidth: 0.01, precision: "notRequested" as const, coverageLimitations: []},
@@ -363,7 +363,7 @@ describe("ReportCommand", () => {
         const command = new ReportCommand(createStubReadFile({"sim.json": JSON.stringify(analyticsReport)}));
         const logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
 
-        await command.run(["sim.json"]);
+        await command.run(["sim.json", "--details"]);
 
         const printed = logSpy.mock.calls.map((call) => call[0]).join("\n");
         expect(printed.indexOf("## What this means")).toBeGreaterThan(-1);
@@ -374,6 +374,22 @@ describe("ReportCommand", () => {
         expect(printed).toContain("accepted spins");
         expect(printed).toContain("combined 95% interval half-width");
         expect(printed).not.toMatch(/subround/i);
+
+        logSpy.mockRestore();
+    });
+
+    it("omits the full Markdown appendix unless --details is requested", async () => {
+        const command = new ReportCommand(createStubReadFile({"sim.json": JSON.stringify(report)}));
+        const logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
+
+        await command.run(["sim.json"]);
+
+        const printed = logSpy.mock.calls.map((call) => call[0]).join("\n");
+        expect(printed).toContain("## What this means");
+        expect(printed).toContain("## Technical details");
+        expect(printed).toContain("--details");
+        expect(printed).not.toContain("## Technical appendix (audit details)");
+        expect(printed).not.toContain("### Feature analytics");
 
         logSpy.mockRestore();
     });
@@ -931,7 +947,7 @@ describe("ReportCommand (SimulationReportSet -- pokie sim --mode all output)", (
         const command = new ReportCommand(createStubReadFile({"set.json": JSON.stringify(reportSet)}));
         const logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
 
-        await command.run(["set.json"]);
+        await command.run(["set.json", "--details"]);
 
         const printed = logSpy.mock.calls.map((call) => call[0]).join("\n");
         expect(printed).toContain("# Simulation Report Set: Sample Slot");
@@ -1024,7 +1040,7 @@ describe("ReportCommand (integration, real pokie sim output)", () => {
 
         const markdownOut = path.join(outDir, "report.md");
         const htmlOut = path.join(outDir, "report.html");
-        await new ReportCommand().run([simReportFile, "--out", markdownOut]);
+        await new ReportCommand().run([simReportFile, "--details", "--out", markdownOut]);
         await new ReportCommand().run([simReportFile, "--format", "html", "--out", htmlOut]);
 
         const markdown = fs.readFileSync(markdownOut, "utf-8");
