@@ -1398,6 +1398,17 @@ export function BlueprintEditorPage({
                                 Save a copy
                                 </Button>
                             )}
+                            {isDirty && (
+                                <Badge
+                                    color="yellow"
+                                    variant="light"
+                                    tt="none"
+                                    data-pokie-unsaved-indicator="true"
+                                    title="This draft differs from the saved design. Save to source file before leaving if you want to keep it."
+                                >
+                                    Unsaved changes
+                                </Badge>
+                            )}
                         </QuickActions>
                         {savingBackToSource && (
                             <Text size="xs" c="dimmed" mb="sm">

@@ -1,9 +1,10 @@
-import {Alert, Button, Checkbox, Group, NumberInput, Select, Table, Text} from "@mantine/core";
+import {Alert, Badge, Button, Checkbox, Group, NumberInput, Select, Table, Text} from "@mantine/core";
 import {useState} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {asStringList} from "../../domain/asStringList";
 import {MAX_FREE_GAMES_CAP} from "../../../../../src/generated/GameBlueprint.js";
 import {addFreeGames, readFreeGames, removeFreeGames, removeFreeGamesAward, setFreeGamesAward, setFreeGamesMaxFreeGames, setFreeGamesScatterSymbol} from "../../domain/blueprintFormOps";
+import {maximumVisibleScatters} from "../../domain/freeGamesScatterLimit";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {IssueList} from "../common/IssueList";
 import {PageSection} from "../common/PageSection";
@@ -99,6 +100,14 @@ export function FreeGamesFieldset({
     }
 
     const awards = Object.entries(freeGames.awardsByCount);
+    const maxVisibleScatters = maximumVisibleScatters(blueprint, freeGames.scatterSymbol);
+    const unreachableCounts = maxVisibleScatters === undefined
+        ? []
+        : awards
+            .map(([count]) => Number(count))
+            .filter((count) => Number.isSafeInteger(count) && count > maxVisibleScatters)
+            .sort((left, right) => left - right);
+    const unreachableLabel = describeCountList(unreachableCounts);
 
     return (
         <PageSection legend="Free games">
@@ -165,16 +174,28 @@ export function FreeGamesFieldset({
                             <Table.Tr key={count}>
                                 <Table.Td>{count}</Table.Td>
                                 <Table.Td>
-                                    <NumberInput
-                                        aria-label={`${count} scatters free games awarded`}
-                                        defaultValue={awarded}
-                                        onBlur={(event) => {
-                                            const value = Number(event.currentTarget.value);
-                                            if (Number.isFinite(value)) {
-                                                mutate((b) => setFreeGamesAward(b, Number(count), value));
-                                            }
-                                        }}
-                                    />
+                                    <Group gap="xs" wrap="nowrap">
+                                        <NumberInput
+                                            aria-label={`${count} scatters free games awarded`}
+                                            defaultValue={awarded}
+                                            onBlur={(event) => {
+                                                const value = Number(event.currentTarget.value);
+                                                if (Number.isFinite(value)) {
+                                                    mutate((b) => setFreeGamesAward(b, Number(count), value));
+                                                }
+                                            }}
+                                        />
+                                        {unreachableCounts.includes(Number(count)) && (
+                                            <Badge
+                                                color="yellow"
+                                                variant="light"
+                                                tt="none"
+                                                title={`The current reels can show at most ${maxVisibleScatters} ${freeGames.scatterSymbol} symbols at once.`}
+                                            >
+                                                Unreachable
+                                            </Badge>
+                                        )}
+                                    </Group>
                                 </Table.Td>
                                 <Table.Td>
                                     <RowActions
@@ -187,6 +208,21 @@ export function FreeGamesFieldset({
                     </Table.Tbody>
                 </Table>
             </Table.ScrollContainer>
+            {unreachableCounts.length > 0 && (
+                <Alert
+                    color="yellow"
+                    variant="light"
+                    title="Some awards cannot trigger on the current reels"
+                    mt="sm"
+                    data-pokie-unreachable-awards="true"
+                >
+                    <Text size="xs">
+                        The current reels can show at most {maxVisibleScatters} {freeGames.scatterSymbol} symbols at
+                        once, so the {unreachableLabel} cannot trigger. They are kept for a future reel layout;
+                        edit Reels or remove them if this game should not advertise that tier.
+                    </Text>
+                </Alert>
+            )}
             <QuickActions>
                 <NumberInput aria-label="New match count" placeholder="Match count" min={1} step={1} value={newMatchCount} onChange={setNewMatchCount} />
                 <NumberInput aria-label="New free games awarded" placeholder="Free games awarded" value={newAwarded} onChange={setNewAwarded} />
@@ -213,4 +249,12 @@ export function FreeGamesFieldset({
             </QuickActions>
         </PageSection>
     );
+}
+
+function describeCountList(counts: readonly number[]): string {
+    if (counts.length === 0) return "authored awards";
+    if (counts.length === 1) return `${counts[0]}-scatter award`;
+    const last = counts[counts.length - 1]!;
+    if (counts.length === 2) return `${counts[0]}- and ${last}-scatter awards`;
+    return `${counts.slice(0, -1).map((count) => `${count}-`).join(", ")} and ${last}-scatter awards`;
 }

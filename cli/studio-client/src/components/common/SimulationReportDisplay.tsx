@@ -11,6 +11,7 @@ import {SimulationAssessment} from "./SimulationAssessment";
 import {SimulationFeatureSummary} from "./SimulationSummaryCard";
 import {PayoutHistogramChart} from "./PayoutHistogramChart";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
+import {formatOneIn} from "../../domain/formatOneIn";
 
 export {formatConfidenceInterval};
 
@@ -50,7 +51,11 @@ export function SimulationReportDisplay({view}: {view: SimulationReportView}) {
                     <Table.Tbody>
                         <Table.Tr>
                             <Table.Th>Largest observed whole-round win frequency</Table.Th>
-                            <Table.Td>{view.maxWinFrequency === undefined ? "—" : `${(view.maxWinFrequency * 100).toFixed(4)}%`}</Table.Td>
+                            <Table.Td>
+                                {view.maxWinFrequency === undefined
+                                    ? "—"
+                                    : `${(view.maxWinFrequency * 100).toFixed(4)}% · 1 in ${formatOneIn(view.maxWinFrequency)}`}
+                            </Table.Td>
                         </Table.Tr>
                         <Table.Tr>
                             <Table.Th>Average payout (× bet)</Table.Th>

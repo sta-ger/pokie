@@ -1,5 +1,5 @@
 import {MathDefinitionDiffPreview} from "../common/MathDefinitionDiffPreview";
-import {Button} from "@mantine/core";
+import {Button, Text} from "@mantine/core";
 import {useEffect, useRef, useState} from "react";
 import {previewGameModel} from "../../api/apiClient";
 import type {GameModelProjection} from "../../api/types";
@@ -65,14 +65,18 @@ export function GameModelPreviewPanel({blueprint, sourcePath, revision}: {bluepr
     }
 
     return (
-        <PageSection legend="Game design preview">
+        <PageSection legend="Design review">
+            <Text size="xs" c="dimmed" mb="xs">
+                This is a read-only review of the design fields, not a playable game. Save the design and open
+                Play for a real round with the grid, bets and wins.
+            </Text>
             <details>
                 <summary>Compare mathematical definitions</summary>
                 <MathDefinitionDiffPreview sourcePath={sourcePath} draft={blueprint} revision={revision} />
             </details>
             <QuickActions>
                 <Button onClick={() => handlePreview()} loading={state.status === "loading"}>
-                    Preview game design
+                    Review design data
                 </Button>
             </QuickActions>
             {state.status === "error" && (

@@ -33,7 +33,7 @@ export function SimulationAnalyticsDisplay({analytics: a}: {analytics?: FeatureA
         <Text fw={600} mt="md">Feature stages</Text>
         {!a.envelope.lifecycle ? <Text size="sm">Feature stages unavailable: entry/exit evidence is missing; an event does not measure duration.</Text>
             : <>
-                <AnalyticsTable label="Feature stages summary" headers={["Feature", "Entries / paid rounds", "Completions", "Incomplete", "Mean duration (spins)", "Mean bonus win (currency)"]}
+                <AnalyticsTable label="Feature stages summary" headers={["Feature", "Entries / paid rounds", "Completions", "Incomplete", "Mean duration (spins)", "Mean bonus win (payout units)"]}
                     rows={supported.map(name => [name, ratio(a.lifecycle[name].entryPerPaidRound), a.features[name].completions,
                         a.lifecycle[name].incomplete, ratio(a.lifecycle[name].averageDuration), ratio(a.lifecycle[name].averageWin)])} />
                 {supported.filter(name => a.features[name].entries === 0).map(name => <Text size="sm" key={name}>{name}: configured and supported, no entries seen; zero does not prove absence or exact feature RTP.</Text>)}
@@ -46,7 +46,7 @@ export function SimulationAnalyticsDisplay({analytics: a}: {analytics?: FeatureA
         <AdvancedDisclosure label="win and feature details">
             <AnalyticsTable label="Observed wins" headers={["Metric", "Observed value"]} rows={[
                 ["Zero-win spins / spins", ratio(a.deadSpinRate)],
-                ["Exact maximum observed win (currency; not theoretical maximum)", a.maxWin],
+                ["Exact maximum observed win (payout units; not theoretical maximum)", a.maxWin],
                 ["Maximum occurrences / spins", ratio(a.maxWinRate)], ["Maximum payout share", ratio(a.maxWinContribution)],
                 ["Top 10 positive play wins (descending; ties occupy slots)", a.topWins.join(", ") || "none"],
                 ["Top wins payout share", ratio(a.topWinContribution)],
@@ -61,7 +61,7 @@ export function SimulationAnalyticsDisplay({analytics: a}: {analytics?: FeatureA
                         ["Carried-in incomplete", r.carriedIncomplete], ["Carried completions", r.carriedCompletions], ["Excluded restored completions", f.excludedCompletions],
                     ]} />
                     <Text size="sm">Duration counts executed feature spins; the triggering entry counts only if it executes the feature. Distributions include completed features only.</Text>
-                    <AnalyticsTable label={`${name} distributions`} headers={["Bucket", "Duration (spins)", "Win (currency)"]}
+                    <AnalyticsTable label={`${name} distributions`} headers={["Bucket", "Duration (spins)", "Win (payout units)"]}
                         rows={["0", "(0,10)", "[10,100)", "[100,infinity)"].map((bin, i) => [bin, f.durationHistogram[i], f.winHistogram[i]])} />
                 </PageSection>;
             })}
@@ -76,7 +76,7 @@ export function SimulationAnalyticsDisplay({analytics: a}: {analytics?: FeatureA
                 <AnalyticsTable label="Hit rates" headers={["Kind", "ID", "Hits / spins"]}
                     rows={Object.entries(a.hitRates).flatMap(([kind, group]) => Object.keys(group).length
                         ? Object.entries(group).map(([id, r]) => [kind, id, ratio(r)]) : [[kind, "No hits", `0 / ${a.subrounds} = 0`]])} />
-                <AnalyticsTable label="Component statistics" headers={["Type", "ID", "Symbol", "Samples", "Occurrences", "Amount (currency)"]}
+                <AnalyticsTable label="Component statistics" headers={["Type", "ID", "Symbol", "Samples", "Occurrences", "Amount (payout units)"]}
                     rows={Object.values(a.components).map(c => [c.type, c.id, c.symbol ?? "none", c.samples, c.occurrences, c.amount])} />
                 {Object.keys(a.components).length === 0 && <Text size="sm">No components observed.</Text>}
             </>}

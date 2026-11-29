@@ -1,7 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import {PROJECT_TYPE_CAPABILITIES, type PokieProject, type ProjectResolving} from "@fromstan/pokie";
+import {PROJECT_TYPE_CAPABILITIES, ProjectTargetResolver, type PokieProject, type ProjectResolving} from "@fromstan/pokie";
 import {InMemoryStudioProjectRegistry} from "../../../cli/studio/InMemoryStudioProjectRegistry.js";
 import {StudioProjectRegistrationService} from "../../../cli/studio/StudioProjectRegistrationService.js";
 
@@ -70,5 +70,35 @@ describe("StudioProjectRegistrationService registration identity", () => {
 
         expect(preview.status).toBe("recognized");
         if (preview.status === "recognized") expect(preview.existing).toBeUndefined();
+    });
+
+    it("suggests the authored game name rather than the blueprint file name", async () => {
+        const service = new StudioProjectRegistrationService(new InMemoryStudioProjectRegistry(), blueprintResolver(), () => true);
+
+        const preview = await service.previewImport(location);
+
+        expect(preview.status).toBe("recognized");
+        if (preview.status === "recognized") expect(preview.suggestedName).toBe("Game");
+    });
+
+    it("recognizes a managed project folder by its conventional blueprint.json", async () => {
+        const projectFolder = path.join(directory, "managed-project");
+        fs.mkdirSync(projectFolder);
+        const fixture = path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json");
+        const blueprintPath = path.join(projectFolder, "blueprint.json");
+        fs.copyFileSync(fixture, blueprintPath);
+        const service = new StudioProjectRegistrationService(
+            new InMemoryStudioProjectRegistry(),
+            new ProjectTargetResolver(),
+            () => true,
+        );
+
+        const preview = await service.previewImport(projectFolder);
+
+        expect(preview.status).toBe("recognized");
+        if (preview.status !== "recognized") return;
+        expect(preview.type).toBe("blueprint");
+        expect(preview.location).toBe(fs.realpathSync(blueprintPath));
+        expect(preview.suggestedName).toBe("Free Games Scope");
     });
 });

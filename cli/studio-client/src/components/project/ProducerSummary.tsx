@@ -134,6 +134,15 @@ export function ProducerSummary({
     }, [fetchImpl, projectRoot, refreshKey]);
 
     const exactWholeRound = exact?.wholeRound === true;
+    const sampleFreeGames = state.status === "ready" ? state.report.analytics?.lifecycle.freeGames : undefined;
+    const sampleTrigger = sampleFreeGames?.entryPerPaidRound.value;
+    const sampleAverageWin = sampleFreeGames?.averageWin.value;
+    const sampleAverageBet = state.status === "ready"
+        ? state.report.averageBet ?? (state.report.rounds > 0 ? state.report.totalBet / state.report.rounds : undefined)
+        : undefined;
+    const sampleAverageBonusWin = sampleAverageWin !== undefined && sampleAverageBet !== undefined && sampleAverageBet > 0
+        ? sampleAverageWin / sampleAverageBet
+        : undefined;
     const sampleBody = (
         <>
             {state.status === "loading" && <LoadingState label="Reading the latest whole-round simulation…" />}
@@ -195,6 +204,22 @@ export function ProducerSummary({
                             value={`${state.report.maxWin.toFixed(2)}× bet`}
                         />
                     </SimpleGrid>
+                    {(sampleAverageBonusWin !== undefined || (exact?.freeGames === undefined && sampleTrigger !== undefined)) && (
+                        <Group gap="lg" mt="sm" wrap="wrap" data-pokie-producer-sample-bonus="true">
+                            {exact?.freeGames === undefined && sampleTrigger !== undefined && (
+                                <ProducerMetric
+                                    label="Bonus frequency (sample)"
+                                    value={`${(sampleTrigger * 100).toFixed(4)}% · 1 in ${formatOneIn(sampleTrigger)}`}
+                                />
+                            )}
+                            {sampleAverageBonusWin !== undefined && (
+                                <ProducerMetric
+                                    label="Average bonus win (sample)"
+                                    value={`${sampleAverageBonusWin.toFixed(2)}× bet`}
+                                />
+                            )}
+                        </Group>
+                    )}
                     <Text size="xs" c="dimmed" mt="sm">
                         Simulation estimates whole-round behaviour including free games. The exact card below is
                         the sign-off reference when its badge says &quot;Whole-round exact&quot;; this sample is
@@ -263,7 +288,7 @@ export function ProducerSummary({
                     </Group>
                     <Text size="xs" c="dimmed" mt={2}>
                         {exactWholeRound
-                            ? `Exact reference for the saved design from ${exact.outcomes.toLocaleString("en-US")} distinct payout outcomes. The sampled whole-round estimate is below; it is not a second exact number.`
+                            ? `Exact reference for the saved design from ${exact.outcomes.toLocaleString("en-US")} distinct payout outcomes. Run Simulation for a behavioural estimate; it is not a second exact number.`
                             : "The exact table covers paid spins only. Use the sampled whole-round estimate below for player experience, and the exact card for the paid-spin reference."}
                     </Text>
                     {exact.freeGames !== undefined && (
@@ -279,7 +304,7 @@ export function ProducerSummary({
                                 />
                             )}
                             <ProducerMetric
-                                label="Average award"
+                                label="Average free games"
                                 value={`${exact.freeGames.expectedAward.toFixed(2)} free games · ${exact.freeGames.expectedFreeSpins.toFixed(2)} expected incl. retriggers`}
                             />
                         </Group>

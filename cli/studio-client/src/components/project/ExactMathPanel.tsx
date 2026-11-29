@@ -1227,7 +1227,7 @@ function KeyNumbersCard({
                                     )}
                                     {freeGames !== undefined && (
                                         <KeyStat
-                                            label="Average award"
+                                            label="Average free games"
                                             value={`${formatAnalysisNumber(freeGames.expectedAward, 2)} free games · ${formatAnalysisNumber(freeGames.expectedFreeSpins, 2)} expected incl. retriggers`}
                                         />
                                     )}

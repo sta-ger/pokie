@@ -416,11 +416,45 @@ export class StudioProjectRegistrationService {
         // Registry callers consume recognition metadata only. Conversion provenance
         // loads an executable snapshot and its dependency graph; Check/Add, relocation,
         // recency and identity display must not prepare or execute the user's game.
-        const project = await this.resolveProject.resolve(canonicalLocation, {readConfigurationProvenance: false});
+        let project = await this.resolveProject.resolve(canonicalLocation, {readConfigurationProvenance: false});
+        if (project === undefined) {
+            // A managed Blueprint Project is a folder containing blueprint.json, not a directory type
+            // the ProjectTargetResolver itself recognizes. Choosing that folder in Import should find
+            // its one authored design the same way choosing the file does; only fall back for an
+            // unambiguous single blueprint so a mixed folder never silently picks one of several.
+            const nestedBlueprint = await this.singleBlueprintInDirectory(canonicalLocation);
+            if (nestedBlueprint !== undefined) {
+                project = await this.resolveProject.resolve(nestedBlueprint, {readConfigurationProvenance: false});
+            }
+        }
         if (project === undefined) {
             return undefined;
         }
         return {location: await this.canonicalize(project.rootPath), project};
+    }
+
+    private async singleBlueprintInDirectory(directory: string): Promise<string | undefined> {
+        try {
+            const stats = await fs.promises.stat(directory);
+            if (!stats.isDirectory()) return undefined;
+            const conventional = path.join(directory, "blueprint.json");
+            if (await this.isFile(conventional)) return conventional;
+            const entries = await fs.promises.readdir(directory, {withFileTypes: true});
+            const candidates = entries
+                .filter((entry) => entry.isFile() && entry.name.endsWith(".blueprint.json"))
+                .map((entry) => path.join(directory, entry.name));
+            return candidates.length === 1 ? candidates[0] : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
+    private async isFile(candidate: string): Promise<boolean> {
+        try {
+            return (await fs.promises.stat(candidate)).isFile();
+        } catch {
+            return false;
+        }
     }
 
     private async entriesAt(canonicalLocation: string): Promise<StudioProjectRegistryEntry[]> {
@@ -445,5 +479,19 @@ export class StudioProjectRegistrationService {
 }
 
 function defaultProjectName(rootPath: string, type: ProjectType): string {
+    if (type === "blueprint") {
+        const authoredName = readBlueprintDisplayName(rootPath);
+        if (authoredName !== undefined) return authoredName;
+    }
     return FILE_PROJECT_TYPES.has(type) ? path.basename(rootPath, path.extname(rootPath)) : path.basename(rootPath);
+}
+
+function readBlueprintDisplayName(rootPath: string): string | undefined {
+    try {
+        const parsed = JSON.parse(fs.readFileSync(rootPath, "utf8")) as {info?: {name?: unknown}};
+        const name = parsed.info?.name;
+        return typeof name === "string" && name.trim().length > 0 ? name.trim() : undefined;
+    } catch {
+        return undefined;
+    }
 }
