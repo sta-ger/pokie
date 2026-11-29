@@ -11,7 +11,7 @@ export function at(value: unknown, pointer: string): unknown {
     for (const key of pointerParts(pointer)) {
         if (!current || typeof current !== "object" || !Reflect.apply(Object.prototype.hasOwnProperty, current, [key])) {
             const hint = pointer === "/symbolWeights"
-                ? ' "symbolWeights" is an authoring shorthand, not an optimization path. Materialize the weights into explicit "reelStrips" or weighted "reelSequences" before optimizing reels.'
+                ? ' "symbolWeights" is an authoring shorthand; the optimizer resolves it to effective literal reel strips. Use "/reelStrips" to lock the resolved reels, or omit the lock.'
                 : "";
             throw new Error(`Unknown policy path ${pointer}.${hint}`);
         }

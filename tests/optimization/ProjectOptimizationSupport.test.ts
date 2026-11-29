@@ -68,7 +68,7 @@ describe("ProjectOptimizationService.support", () => {
 
         expect(support.supported).toBe(false);
         expect(support.reason).toContain("authoring shorthand");
-        expect(support.reason).toContain("reelStrips");
+        expect(support.reason).toContain('"/reelStrips"');
     });
 
     it("still reports writable fields for a supported request", async () => {
@@ -115,7 +115,7 @@ describe("ProjectOptimizationService.support", () => {
                 stake: 1,
                 scope: "paid-entry" as const,
                 tunables: [{path: "/paytable/A/3", values: [5, 6, 7]}],
-                locks: [],
+                locks: ["/reelStrips"],
             },
         };
 
