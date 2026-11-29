@@ -211,6 +211,23 @@ describe("CreateCommand", () => {
             expect(printed).toContain("95% CI");
         });
 
+        it("warns before saving when the preview RTP is above 100%", async () => {
+            const highRtpBlueprint: GameBlueprint = {
+                ...exactPreviewBlueprint,
+                paytable: {A: {3: 100}},
+            };
+            const wizard = createStubWizard({blueprint: highRtpBlueprint, outDir: "./hot.blueprint.json"});
+            const prompt = createControllablePrompt("y");
+            const {command} = createCommand(undefined, undefined, undefined, undefined, undefined, wizard, () => prompt, () => true);
+
+            const exitCode = await command.run([]);
+
+            expect(exitCode).toBe(0);
+            const printed = logSpy.mock.calls.map((call) => call[0]).join("\n");
+            expect(printed).toContain("warning      RTP is above 100%");
+            expect(printed).toContain("players would profit");
+        });
+
         it("accepts a blank Enter at the confirmation as yes", async () => {
             const wizard = createStubWizard({blueprint: wizardBlueprint, outDir: "./wiz-slot.blueprint.json"});
             const prompt = createControllablePrompt("");

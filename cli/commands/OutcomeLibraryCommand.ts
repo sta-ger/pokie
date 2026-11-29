@@ -582,7 +582,7 @@ export class OutcomeLibraryCommand implements CliCommandHandling {
                 resolvedRequest,
             );
             const execution = await this.planner.executeConversionPlan(prepared.plan, prepared.execution);
-            this.printGenerateResult(execution.read, options);
+            this.printGenerateResult(execution.read, options, resolvedRequest.libraryId);
             return 0;
         } catch (error) {
             if (error instanceof WeightedOutcomeLibraryGenerationCancelledError) {
@@ -1004,11 +1004,12 @@ export class OutcomeLibraryCommand implements CliCommandHandling {
     private printGenerateResult(
         result: GenerateExactWeightedOutcomeLibraryResult | ReturnType<typeof generateStreamingWeightedOutcomeLibrary>,
         options: GenerateCliOptions,
+        resolvedLibraryId: string,
     ): void {
         const streamed = !("library" in result);
         const diagnostics = streamed ? result.getDiagnostics() : result.diagnostics;
         if (diagnostics === undefined) throw new Error("Outcome generation completed without diagnostics.");
-        const libraryId = streamed ? undefined : result.library.libraryId;
+        const libraryId = streamed ? resolvedLibraryId : result.library.libraryId;
         const outcomeCount = streamed ? undefined : result.library.outcomes.length;
         if (options.format === "json") {
             // The raw --out file remains the complete backwards-compatible
@@ -1016,11 +1017,11 @@ export class OutcomeLibraryCommand implements CliCommandHandling {
             // publication summary instead of duplicating that document in
             // memory merely to print it.
             console.log(JSON.stringify(streamed
-                ? {library: {schemaVersion: 1, libraryId: options.libraryId, outcomeCount: "streamed"}, diagnostics}
+                ? {library: {schemaVersion: 1, libraryId: resolvedLibraryId, outcomeCount: "streamed"}, diagnostics}
                 : result, null, 4));
             if (options.out !== undefined) console.error(GENERATE_ARTIFACT_NOTICE);
         } else {
-            console.log(`Generated outcome library "${libraryId ?? options.libraryId ?? "streamed"}" (${diagnostics.strategy}):`);
+            console.log(`Generated outcome library "${libraryId}" (${diagnostics.strategy}):`);
             console.log(`  outcomes          ${outcomeCount ?? "streamed to output"}`);
             console.log(`  total raw space   ${diagnostics.totalOutcomeSpaceSize}`);
             console.log(`  sampled raw count ${diagnostics.sampledRawCount}`);

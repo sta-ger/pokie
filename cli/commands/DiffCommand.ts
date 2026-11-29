@@ -38,13 +38,14 @@ type DiffOptions = {
     out?: string;
     comparison: "auto" | "definition" | "statistics";
     ci: boolean;
+    quiet: boolean;
 };
 
 type OutcomeSourceDiffing = (left: PokieProject, right: PokieProject) => Promise<OutcomeSourceDiffResult>;
 
 type DiffFileWriting = (file: string, contents: string) => void;
 
-const USAGE = "Usage: pokie diff <leftProjectOrReportJson> <rightProjectOrReportJson> [--format json] [--out <file>]";
+const USAGE = "Usage: pokie diff <leftProjectOrReportJson> <rightProjectOrReportJson> [--format json] [--out <file>] [--quiet]";
 
 // A diff is an analysis artifact: replacing a prior result (or, worse, an input) would make recovery
 // needlessly difficult. Stage it next to its requested destination, then atomically publish it with a
@@ -83,6 +84,7 @@ export class DiffCommand implements CliCommandHandling {
     private readonly setDiffer: SimulationReportSetDiffer;
     private readonly resolveProject: ProjectResolving;
     private readonly diffOutcomeSources: OutcomeSourceDiffing;
+    private quiet = false;
 
     constructor(
         readFile: (file: string) => string = (file) => fs.readFileSync(file, "utf-8"),
@@ -115,6 +117,10 @@ export class DiffCommand implements CliCommandHandling {
     public async run(args: string[]): Promise<void | number> {
         try {
             const options = this.parseArgs(args);
+            this.quiet = options.quiet;
+            if (this.quiet && options.out === undefined) {
+                throw new Error(`--quiet requires --out <file> so the diff is still available. ${USAGE}`);
+            }
             this.preflightOutput(options);
             if (options.comparison === "definition") {
                 this.assertNotSimulationReport(options.leftPath);
@@ -142,7 +148,7 @@ export class DiffCommand implements CliCommandHandling {
             if (options.out) {
                 this.writeFile(options.out, json);
                 if (options.format !== "json") {
-                    console.log(`\nDiff written to "${options.out}".`);
+                    this.log(`\nDiff written to "${options.out}".`);
                 }
             }
             return undefined;
@@ -188,11 +194,12 @@ export class DiffCommand implements CliCommandHandling {
             })
             .option("--ci", "definition exit policy: 0 unchanged/representation, 1 math change, 2 incomplete/error")
             .option("--out <file>", "write the diff JSON to this path", parseNonEmptyPathOption("--out", USAGE))
-            .action((leftPath: string, rightPath: string, excess: string[], options: {format?: DiffFormat; out?: string; comparison?: DiffOptions["comparison"]; ci?: boolean}) => {
+            .option("--quiet", "suppress normal stdout; requires --out so the result is still available")
+            .action((leftPath: string, rightPath: string, excess: string[], options: {format?: DiffFormat; out?: string; comparison?: DiffOptions["comparison"]; ci?: boolean; quiet?: boolean}) => {
                 if (excess.length > 0) {
                     throw new Error(`Unknown option "${excess[0]}". ${USAGE}`);
                 }
-                resultRef.value = {leftPath, rightPath, format: options.format ?? "summary", out: options.out, comparison: options.comparison ?? "auto", ci: options.ci ?? false};
+                resultRef.value = {leftPath, rightPath, format: options.format ?? "summary", out: options.out, comparison: options.comparison ?? "auto", ci: options.ci ?? false, quiet: options.quiet ?? false};
             });
     }
 
@@ -201,7 +208,7 @@ export class DiffCommand implements CliCommandHandling {
         const json = JSON.stringify(diff, null, 4);
 
         if (options.format === "json") {
-            console.log(json);
+            this.log(json);
         } else {
             this.printSummary(diff);
         }
@@ -213,7 +220,7 @@ export class DiffCommand implements CliCommandHandling {
         const json = JSON.stringify(setDiff, null, 4);
 
         if (options.format === "json") {
-            console.log(json);
+            this.log(json);
         } else {
             this.printSetSummary(setDiff);
         }
@@ -264,11 +271,11 @@ export class DiffCommand implements CliCommandHandling {
             this.writeFile(options.out, json);
         }
         if (options.format === "json") {
-            console.log(json);
+            this.log(json);
         } else {
-            console.log(renderOutcomeSourceProjectDiff(result.diff));
+            this.log(renderOutcomeSourceProjectDiff(result.diff));
             if (options.out) {
-                console.log(`\nDiff written to "${options.out}".`);
+                this.log(`\nDiff written to "${options.out}".`);
             }
         }
         return 0;
@@ -294,38 +301,42 @@ export class DiffCommand implements CliCommandHandling {
         const json = JSON.stringify(diff, null, 4);
         if (options.out) this.writeFile(options.out, json);
         const summary = summarizeMathDefinitionDiff(diff);
-        if (options.format === "json") console.log(json);
+        if (options.format === "json") this.log(json);
         else {
             const scopeLabel = diff.scope === "declared-effective-model" ? "declared and effective model" : diff.scope;
-            console.log(
+            this.log(
                 `Math definition diff: ${summary.label} (${scopeLabel})` +
                 (summary.advancedInconclusive ? " — optional advanced check not completed" : ""),
             );
-            console.log(`${JSON.stringify(diff.left.identity)} -> ${JSON.stringify(diff.right.identity)}`);
+            this.log(`${JSON.stringify(diff.left.identity)} -> ${JSON.stringify(diff.right.identity)}`);
             const visibleChanges = diff.changes.filter(
                 (change) => change.classification !== "validation" && change.classification !== "provenance",
             );
-            for (const change of visibleChanges) console.log(`${change.path} [${change.classification}${change.seededTraceImpact ? "; seeded trace may change" : ""}] ${JSON.stringify(change.before)} -> ${JSON.stringify(change.after)} context=${JSON.stringify(change.context)}`);
+            for (const change of visibleChanges) this.log(`${change.path} [${change.classification}${change.seededTraceImpact ? "; seeded trace may change" : ""}] ${JSON.stringify(change.before)} -> ${JSON.stringify(change.after)} context=${JSON.stringify(change.context)}`);
             if (summary.provenanceChanges > 0) {
-                console.log(`${summary.provenanceChanges} provenance-only change(s) are present in the JSON result and do not affect the declared math.`);
+                this.log(`${summary.provenanceChanges} provenance-only change(s) are present in the JSON result and do not affect the declared math.`);
             }
             if (summary.validationChanges > 0) {
-                console.log(`${summary.validationChanges} validation/diagnostic change(s) are present in the JSON result; use --format json or --ci for the full listing.`);
+                this.log(`${summary.validationChanges} validation/diagnostic change(s) are present in the JSON result; use --format json or --ci for the full listing.`);
             }
             for (const [side, source] of [["left", diff.left], ["right", diff.right]] as const) {
-                console.log(`${side}: ${source.support}`);
+                this.log(`${side}: ${source.support}`);
                 if (source.advanced) {
-                    console.log(`Advanced ${source.advanced.status}: ${source.advanced.verdict}`);
-                    if (options.ci) for (const check of source.advanced.checks) console.log(`${check.status} ${check.id} [${check.path}]: ${check.message} ${JSON.stringify(check.evidence ?? {})}`);
+                    this.log(`Advanced ${source.advanced.status}: ${source.advanced.verdict}`);
+                    if (options.ci) for (const check of source.advanced.checks) this.log(`${check.status} ${check.id} [${check.path}]: ${check.message} ${JSON.stringify(check.evidence ?? {})}`);
                 }
                 if (options.ci) {
-                    for (const issue of source.diagnostics) console.log(`${issue.severity} ${issue.code} ${issue.path}: ${issue.message}`);
-                    for (const limit of source.limits) console.log(`Limit: ${limit}`);
+                    for (const issue of source.diagnostics) this.log(`${issue.severity} ${issue.code} ${issue.path}: ${issue.message}`);
+                    for (const limit of source.limits) this.log(`Limit: ${limit}`);
                 }
             }
         }
         if (options.ci) return mathDefinitionDiffCiExitCode(diff);
         return ["identical", "different"].includes(diff.status) ? 0 : 1;
+    }
+
+    private log(...args: unknown[]): void {
+        if (!this.quiet) console.log(...args);
     }
 
     private parseArgs(args: string[]): DiffOptions {
@@ -460,74 +471,74 @@ export class DiffCommand implements CliCommandHandling {
 
     private printSetSummary(setDiff: SimulationReportSetDiff): void {
         if (!setDiff.game.changed) {
-            console.log(`Statistical Diff (all modes): ${setDiff.game.right.name} (id: "${setDiff.game.right.id}")`);
+            this.log(`Statistical Diff (all modes): ${setDiff.game.right.name} (id: "${setDiff.game.right.id}")`);
         } else {
-            console.log(
+            this.log(
                 `Statistical Diff (all modes): ${setDiff.game.left.name} (id: "${setDiff.game.left.id}") -> ` +
                     `${setDiff.game.right.name} (id: "${setDiff.game.right.id}")`,
             );
         }
         if (setDiff.game.left.version !== setDiff.game.right.version) {
-            console.log(`  version         ${setDiff.game.left.version} -> ${setDiff.game.right.version}`);
+            this.log(`  version         ${setDiff.game.left.version} -> ${setDiff.game.right.version}`);
         }
         if (!setDiff.changed) {
-            console.log("  No changes detected.");
+            this.log("  No changes detected.");
         }
 
         Object.entries(setDiff.perMode).forEach(([modeId, diff]) => {
-            console.log(`\n=== Mode: ${modeId} ===`);
+            this.log(`\n=== Mode: ${modeId} ===`);
             this.printSummary(diff);
         });
 
         if (setDiff.onlyInLeft.length > 0) {
-            console.log(`\nModes only in the left report: ${setDiff.onlyInLeft.join(", ")}`);
+            this.log(`\nModes only in the left report: ${setDiff.onlyInLeft.join(", ")}`);
         }
         if (setDiff.onlyInRight.length > 0) {
-            console.log(`Modes only in the right report: ${setDiff.onlyInRight.join(", ")}`);
+            this.log(`Modes only in the right report: ${setDiff.onlyInRight.join(", ")}`);
         }
     }
 
     private printSummary(diff: SimulationReportDiff): void {
         if (!diff.game.changed) {
-            console.log(`Statistical Diff: ${diff.game.right.name} (id: "${diff.game.right.id}")`);
+            this.log(`Statistical Diff: ${diff.game.right.name} (id: "${diff.game.right.id}")`);
         } else {
-            console.log(`Statistical Diff: ${diff.game.left.name} (id: "${diff.game.left.id}") -> ${diff.game.right.name} (id: "${diff.game.right.id}")`);
+            this.log(`Statistical Diff: ${diff.game.left.name} (id: "${diff.game.left.id}") -> ${diff.game.right.name} (id: "${diff.game.right.id}")`);
         }
         if (diff.game.left.version !== diff.game.right.version) {
-            console.log(`  version         ${diff.game.left.version} -> ${diff.game.right.version}`);
+            this.log(`  version         ${diff.game.left.version} -> ${diff.game.right.version}`);
         }
         if (diff.seed.changed) {
-            console.log(`  seed            ${diff.seed.left ?? "none"} -> ${diff.seed.right ?? "none"}`);
+            this.log(`  seed            ${diff.seed.left ?? "none"} -> ${diff.seed.right ?? "none"}`);
         }
         if (!diff.changed) {
-            console.log("  No changes detected.");
+            this.log("  No changes detected.");
         }
-        console.log(`  requested rounds ${this.formatMetric(diff.requestedRounds, 0)}`);
-        console.log(`  rounds          ${this.formatMetric(diff.rounds, 0)}`);
-        console.log(`  total bet       ${this.formatMetric(diff.totalBet, 2)}`);
-        console.log(`  total win       ${this.formatMetric(diff.totalWin, 2)}`);
-        console.log(`  rtp             ${this.formatPercentMetric(diff.rtp)}`);
-        console.log(`  hit frequency   ${this.formatPercentMetric(diff.hitFrequency)}`);
-        console.log(`  max win         ${this.formatMetric(diff.maxWin, 2)}`);
-        console.log(`  duration        ${this.formatMetric(diff.durationMs, 0, "ms")}`);
-        console.log(`  spins/s         ${this.formatMetric(diff.spinsPerSecond, 0)}`);
+        this.log(`  requested rounds ${this.formatMetric(diff.requestedRounds, 0)}`);
+        this.log(`  rounds          ${this.formatMetric(diff.rounds, 0)}`);
+        this.log(`  total bet       ${this.formatMetric(diff.totalBet, 2)}`);
+        this.log(`  total win       ${this.formatMetric(diff.totalWin, 2)}`);
+        this.log(`  rtp             ${this.formatPercentMetric(diff.rtp)}`);
+        this.log(`  hit frequency   ${this.formatPercentMetric(diff.hitFrequency)}`);
+        this.log(`  max win         ${this.formatMetric(diff.maxWin, 2)}`);
+        this.log(`  duration        ${this.formatMetric(diff.durationMs, 0, "ms")}`);
+        this.log(`  spins/s         ${this.formatMetric(diff.spinsPerSecond, 0)}`);
 
         if (diff.breakdown) {
-            console.log("\nBreakdown:");
+            this.log("\nBreakdown:");
             Object.entries(diff.breakdown.components).forEach(([category, componentDiff]) => {
-                console.log(`  ${category}`);
-                console.log(`    rounds          ${this.formatMetric(componentDiff.rounds, 0)}`);
-                console.log(`    total win       ${this.formatMetric(componentDiff.totalWin, 2)}`);
-                console.log(`    rtp             ${this.formatPercentMetric(componentDiff.rtp)}`);
-                console.log(`    contribution    ${this.formatPercentMetric(componentDiff.contribution)}`);
-                console.log(`    hit frequency   ${this.formatPercentMetric(componentDiff.hitFrequency)}`);
+                this.log(`  ${category}`);
+                this.log(`    rounds          ${this.formatMetric(componentDiff.rounds, 0)}`);
+                this.log(`    total win       ${this.formatMetric(componentDiff.totalWin, 2)}`);
+                this.log(`    rtp             ${this.formatPercentMetric(componentDiff.rtp)}`);
+                this.log(`    contribution    ${this.formatPercentMetric(componentDiff.contribution)}`);
+                this.log(`    hit frequency   ${this.formatPercentMetric(componentDiff.hitFrequency)}`);
             });
         }
 
         if (diff.warnings.length > 0) {
-            console.log("\nWarnings:");
+            this.log("\nWarnings:");
             for (const warning of diff.warnings) {
-                console.log(`  - ${warning}`);
+                this.log(`  - ${warning}`);
             }
         }
     }

@@ -256,7 +256,7 @@ export class BuildCommand implements CliCommandHandling {
         });
 
         if (options.target === "tsPackage" && project.type === "blueprint") {
-            return this.buildTsPackageFromBlueprint(project, out, options.dryRun ?? false, conversionPlan);
+            return this.buildTsPackageFromBlueprint(project, out, options.dryRun ?? false, conversionPlan, options.portable === true);
         }
 
         return this.buildArtifact(options.target, project, out, options.dryRun ?? false, generation, conversionPlan);
@@ -362,7 +362,7 @@ export class BuildCommand implements CliCommandHandling {
     // load -> validate -> materialize reels -> generate sequence, so the CLI must not run a second, subtly
     // different copy before calling the registry. Dry runs are intentionally read-only previews and therefore
     // retain their own validation/materialization probe without producing an artifact.
-    private async buildTsPackageFromBlueprint(project: PokieProject, out: string, dryRun: boolean, plan: FormatConversionPlan): Promise<number> {
+    private async buildTsPackageFromBlueprint(project: PokieProject, out: string, dryRun: boolean, plan: FormatConversionPlan, portable = false): Promise<number> {
         if (dryRun) {
             const blueprint = this.loadBlueprint(project.rootPath);
             const issues = this.validator.validate(blueprint);
@@ -441,6 +441,10 @@ export class BuildCommand implements CliCommandHandling {
         console.log(`  pokie report sim.json`);
         console.log(`  pokie replay ${quotedOutputPath} --seed demo --round 1`);
         console.log(`  pokie dev ${quotedOutputPath}`);
+        if (!portable) {
+            console.log(`\nDependency note: package.json links to this POKIE checkout through a relative "file:" dependency, so the package is immediately loadable here.`);
+            console.log(`  If this package will be copied or installed without the checkout, rebuild with --portable (or install the fromstan-pokie tarball) before handing it off.`);
+        }
 
         return 0;
     }

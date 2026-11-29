@@ -94,4 +94,28 @@ describe("DiffCommand", () => {
             fs.rmSync(directory, {recursive: true, force: true});
         }
     });
+
+    it("--quiet writes the diff without printing it and requires --out", async () => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-diff-quiet-"));
+        const left = path.join(directory, "left.json");
+        const right = path.join(directory, "right.json");
+        const out = path.join(directory, "diff.json");
+        fs.writeFileSync(left, JSON.stringify(simulationReport()));
+        fs.writeFileSync(right, JSON.stringify(simulationReport()));
+        const writeFile = jest.fn();
+        const command = new DiffCommand(undefined, writeFile);
+        const logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
+        try {
+            await expect(command.run([left, right, "--quiet"])).rejects.toThrow(/--quiet requires --out/);
+            expect(writeFile).not.toHaveBeenCalled();
+
+            await command.run([left, right, "--out", out, "--quiet"]);
+            expect(writeFile).toHaveBeenCalledTimes(1);
+            expect(writeFile.mock.calls[0][0]).toBe(out);
+            expect(logSpy).not.toHaveBeenCalled();
+        } finally {
+            logSpy.mockRestore();
+            fs.rmSync(directory, {recursive: true, force: true});
+        }
+    });
 });

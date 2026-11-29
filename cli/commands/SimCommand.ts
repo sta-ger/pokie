@@ -53,6 +53,7 @@ type SimOptions = {
     format: SimFormat;
     workers: number;
     mode?: string;
+    quiet?: boolean;
     // Opt-in adaptive early stop (see --min-rounds/--rtp-tolerance/--check-interval/--stable-checks) --
     // undefined unless the caller supplied all three required flags, in which case `rounds` becomes a
     // maximum rather than a fixed target.
@@ -76,6 +77,7 @@ type SimCliOptions = {
     checkInterval?: number;
     stableChecks?: number;
     brief?: boolean;
+    quiet?: boolean;
 };
 
 // Deliberately the non-generic (T = string) instantiation of simulateOutcomeSourceProject's own signature --
@@ -97,7 +99,7 @@ const ALL_MODES = "all";
 
 const USAGE =
     "Usage: pokie sim <packageRoot> [--plays <number>|--rounds <number>] [--seed <string>] [--workers <number>] " +
-    `[--mode <betModeId>|${ALL_MODES}] [--out <file>] [--format json] [--brief] ` +
+    `[--mode <betModeId>|${ALL_MODES}] [--out <file>] [--format json] [--brief] [--quiet] ` +
     "[--min-rounds <number> --rtp-tolerance <number> --check-interval <number> [--stable-checks <number>]]\n" +
     "   or: pokie sim <game.wasm> --rounds <number> --workers 1 --seed <string> [--format json]";
 
@@ -138,6 +140,7 @@ export class SimCommand implements CliCommandHandling {
     // command directly, but never invent a version from the target package: reproducibility must
     // identify the POKIE runtime which performed the run.
     private readonly pokieVersion: string | undefined;
+    private quiet = false;
 
     constructor(
         loadGame: (packageRoot: string) => Promise<PokieGame> = loadPokieGame,
@@ -272,6 +275,7 @@ export class SimCommand implements CliCommandHandling {
                 "summary" as SimFormat,
             )
             .option("--brief", "print headline metrics only; omit per-line/symbol analytics and breakdown sections")
+            .option("--quiet", "suppress normal output; requires --out so the report is still available")
             .option("--mode <betModeId>", `bet mode to simulate (default: the game's own default bet mode; or "${ALL_MODES}" for every declared mode)`)
             .option("--min-rounds <number>", "adaptive convergence: minimum rounds before checking for stability (requires --rtp-tolerance/--check-interval)", (value: string): number => {
                 const parsed = Number(value);
@@ -320,6 +324,11 @@ export class SimCommand implements CliCommandHandling {
                     rawOptions.stableChecks,
                 );
 
+                if (rawOptions.quiet && rawOptions.out === undefined) {
+                    throw new Error(`--quiet requires --out <file> so the report is still available. ${USAGE}`);
+                }
+                this.quiet = rawOptions.quiet ?? false;
+
                 await this.execute({
                     packageRoot,
                     rounds: rawOptions.plays ?? rawOptions.rounds,
@@ -330,8 +339,13 @@ export class SimCommand implements CliCommandHandling {
                     mode: rawOptions.mode,
                     convergence,
                     brief: rawOptions.brief,
+                    quiet: rawOptions.quiet,
                 });
             });
+    }
+
+    private log(...args: unknown[]): void {
+        if (!this.quiet) console.log(...args);
     }
 
     // The original run()'s own business logic, unchanged -- only its entry point moved, from directly
@@ -409,7 +423,7 @@ export class SimCommand implements CliCommandHandling {
             }));
             const report = options.mode === "all" ? {game: reports[0].game, requestedRounds: options.rounds, seed, workers: 1, modes: Object.fromEntries(results.map((result, index) => [result.mode!, reports[index]]))} : reports[0];
             if (options.out) this.writeReport(options.out, JSON.stringify(report, null, 4));
-            if (options.format === "json") console.log(JSON.stringify(report, null, 4));
+            if (options.format === "json") this.log(JSON.stringify(report, null, 4));
             else for (const item of reports) this.printSummary(item, options.brief === true);
             if (options.out) this.printReportDestination(options.out, options.format === "json");
         } finally {
@@ -444,9 +458,9 @@ export class SimCommand implements CliCommandHandling {
         }
 
         if (options.format === "json") {
-            console.log(JSON.stringify(report, null, 4));
+            this.log(JSON.stringify(report, null, 4));
         } else {
-            console.log(`Simulated outcome library "${report.libraryId}" (hash "${report.libraryHash}"), mode "${report.modeName}"`);
+            this.log(`Simulated outcome library "${report.libraryId}" (hash "${report.libraryHash}"), mode "${report.modeName}"`);
             this.printSummary(report, options.brief === true);
         }
         if (options.out) {
@@ -482,7 +496,7 @@ export class SimCommand implements CliCommandHandling {
         }
 
         if (options.format === "json") {
-            console.log(JSON.stringify(report, null, 4));
+            this.log(JSON.stringify(report, null, 4));
         } else {
             this.printSummary(report, options.brief === true);
         }
@@ -562,10 +576,10 @@ export class SimCommand implements CliCommandHandling {
         }
 
         if (options.format === "json") {
-            console.log(JSON.stringify(reportSet, null, 4));
+            this.log(JSON.stringify(reportSet, null, 4));
         } else {
             Object.entries(modes).forEach(([modeId, report]) => {
-                console.log(`\n=== Mode: ${modeId} ===`);
+                this.log(`\n=== Mode: ${modeId} ===`);
                 this.printSummary(report, options.brief === true);
             });
         }
@@ -586,8 +600,9 @@ export class SimCommand implements CliCommandHandling {
     }
 
     private printReportDestination(file: string, machineReadable: boolean): void {
+        if (this.quiet) return;
         // A caller can pipe `pokie sim --format json` to JSON.parse even when it also persists --out.
-        (machineReadable ? console.error : console.log)(`\nReport written to "${file}".`);
+        (machineReadable ? console.error : this.log.bind(this))(`\nReport written to "${file}".`);
     }
 
     // --min-rounds/--rtp-tolerance/--check-interval must all be given together to enable adaptive
@@ -626,9 +641,9 @@ export class SimCommand implements CliCommandHandling {
     }
 
     private printSummary(report: SimulationReport, brief = false): void {
-        for (const line of describeSimulationDiagnostics(report)) console.log(`  ${line}`);
-        if (!brief) for (const line of describeFeatureAnalytics(report.analytics)) console.log(`  ${line}`);
-        console.log(`Simulated "${report.game.name}" (id: "${report.game.id}", v${report.game.version})`);
+        for (const line of describeSimulationDiagnostics(report)) this.log(`  ${line}`);
+        if (!brief) for (const line of describeFeatureAnalytics(report.analytics)) this.log(`  ${line}`);
+        this.log(`Simulated "${report.game.name}" (id: "${report.game.id}", v${report.game.version})`);
         const accepted = report.sampling?.acceptedSubrounds;
         let roundsSuffix = "";
         if (accepted !== undefined) {
@@ -636,84 +651,84 @@ export class SimCommand implements CliCommandHandling {
         } else if (report.rounds !== report.requestedRounds) {
             roundsSuffix = ` (play budget ${report.requestedRounds})`;
         }
-        console.log(`  rounds          ${report.rounds}${roundsSuffix}`);
+        this.log(`  rounds          ${report.rounds}${roundsSuffix}`);
         if (report.seed !== null) {
-            console.log(`  seed            ${report.seed}`);
+            this.log(`  seed            ${report.seed}`);
         }
         if (report.betMode !== undefined) {
-            console.log(`  bet mode        ${report.betMode}`);
+            this.log(`  bet mode        ${report.betMode}`);
         }
-        console.log(`  workers         ${report.workers ?? 1}`);
-        console.log(`  total bet       ${report.totalBet.toFixed(2)}`);
-        console.log(`  total win       ${report.totalWin.toFixed(2)}`);
+        this.log(`  workers         ${report.workers ?? 1}`);
+        this.log(`  total bet       ${report.totalBet.toFixed(2)}`);
+        this.log(`  total win       ${report.totalWin.toFixed(2)}`);
         if (report.rtpUnavailable !== undefined) {
-            console.log("  rtp             n/a — insufficient completed paid-round sample");
+            this.log("  rtp             n/a — insufficient completed paid-round sample");
         } else {
-            console.log(`  rtp             ${(report.rtp * 100).toFixed(2)}%`);
+            this.log(`  rtp             ${(report.rtp * 100).toFixed(2)}%`);
             if (report.rtpConfidenceInterval95 !== undefined) {
-                console.log(`  rtp 95% ci      ${(report.rtpConfidenceInterval95.low * 100).toFixed(2)}% – ${(report.rtpConfidenceInterval95.high * 100).toFixed(2)}%`);
+                this.log(`  rtp 95% ci      ${(report.rtpConfidenceInterval95.low * 100).toFixed(2)}% – ${(report.rtpConfidenceInterval95.high * 100).toFixed(2)}%`);
             }
             if (report.targetRtp !== undefined) {
-                console.log(`  target rtp      ${(report.targetRtp * 100).toFixed(2)}%`);
-                console.log(`  rtp deviation   ${((report.rtpDeviation as number) * 100).toFixed(2)} pp`);
+                this.log(`  target rtp      ${(report.targetRtp * 100).toFixed(2)}%`);
+                this.log(`  rtp deviation   ${((report.rtpDeviation as number) * 100).toFixed(2)} pp`);
             }
         }
-        console.log(`  hit frequency   ${(report.hitFrequency * 100).toFixed(2)}%`);
-        console.log(`  average payout  ${(report.averagePayout ?? 0).toFixed(2)}`);
+        this.log(`  hit frequency   ${(report.hitFrequency * 100).toFixed(2)}%`);
+        this.log(`  average payout  ${(report.averagePayout ?? 0).toFixed(2)}`);
         if (report.averagePayoutConfidenceInterval95 !== undefined) {
-            console.log(`  payout 95% ci   ${report.averagePayoutConfidenceInterval95.low.toFixed(2)} – ${report.averagePayoutConfidenceInterval95.high.toFixed(2)}`);
+            this.log(`  payout 95% ci   ${report.averagePayoutConfidenceInterval95.low.toFixed(2)} – ${report.averagePayoutConfidenceInterval95.high.toFixed(2)}`);
         }
-        console.log(`  max win         ${report.maxWin.toFixed(2)}`);
+        this.log(`  max win         ${report.maxWin.toFixed(2)}`);
         if (report.volatility !== undefined) {
-            console.log(`  volatility      ${report.volatility.toFixed(2)}`);
+            this.log(`  volatility      ${report.volatility.toFixed(2)}`);
         }
         if (report.maxWinFrequency !== undefined) {
-            console.log(`  max win freq.   ${(report.maxWinFrequency * 100).toFixed(4)}%`);
+            this.log(`  max win freq.   ${(report.maxWinFrequency * 100).toFixed(4)}%`);
         }
-        console.log(`  duration        ${report.durationMs}ms (${report.spinsPerSecond} spins/s)`);
+        this.log(`  duration        ${report.durationMs}ms (${report.spinsPerSecond} spins/s)`);
         if (report.stopReason && report.stopReason !== "maxRounds") {
-            console.log(`  stop reason     ${report.stopReason}`);
+            this.log(`  stop reason     ${report.stopReason}`);
         }
         if (report.convergence) {
             const c = report.convergence;
-            console.log(
+            this.log(
                 `  convergence     minRounds ${c.minRounds}, rtpTolerance ${(c.rtpTolerance * 100).toFixed(2)}pp, ` +
                     `checkInterval ${c.checkIntervalRounds}, checks ${c.checksPerformed}, ` +
                     `stable ${c.consecutiveStableChecks}/${c.stableChecks}, achieved half-width ${c.achievedRtpHalfWidth === null ? "unavailable" : (c.achievedRtpHalfWidth * 100).toFixed(3)}pp`,
             );
         }
         if (report.reproducibility?.configHash !== undefined) {
-            console.log(`  config hash     ${report.reproducibility.configHash}`);
+            this.log(`  config hash     ${report.reproducibility.configHash}`);
         }
         if (report.reproducibility?.pokieVersion !== undefined) {
-            console.log(`  pokie version   ${report.reproducibility.pokieVersion}`);
+            this.log(`  pokie version   ${report.reproducibility.pokieVersion}`);
         }
 
         if (!brief && report.breakdown) {
-            console.log("\nBreakdown:");
+            this.log("\nBreakdown:");
             Object.entries(report.breakdown.components).forEach(([category, component]) => {
                 const ownStakeRtp = component.totalBet === 0 ? "n/a" : `${(component.rtp * 100).toFixed(2)}%`;
                 const contribution = report.rtpUnavailable === undefined
                     ? `${(component.contribution * 100).toFixed(2)} pp`
                     : "n/a (no completed paid round)";
-                console.log(
+                this.log(
                     `  ${category.padEnd(14)}rounds ${component.rounds}, RTP on own stake ${ownStakeRtp}, ` +
                         `contribution ${contribution}, ` +
                         `hit frequency ${(component.hitFrequency * 100).toFixed(2)}%, max win ${component.maxWin.toFixed(2)}`,
                 );
             });
             if (Object.values(report.breakdown.components).some((component) => component.totalBet === 0)) {
-                console.log("  RTP on own stake is n/a when a category charges no stake; contribution is relative to the report's total charged stake.");
+                this.log("  RTP on own stake is n/a when a category charges no stake; contribution is relative to the report's total charged stake.");
             }
         }
 
         if (!brief && report.jackpot) {
-            console.log(
+            this.log(
                 `\nJackpot: awards ${report.jackpot.awardCount}, total awarded ${report.jackpot.totalAwarded.toFixed(2)}, ` +
                     `total contributed ${report.jackpot.totalContributed.toFixed(2)}, contribution ${(report.jackpot.contribution * 100).toFixed(4)}pp`,
             );
             Object.entries(report.jackpot.pools).forEach(([poolId, pool]) => {
-                console.log(
+                this.log(
                     `  ${poolId.padEnd(14)}awards ${pool.awardCount}, total awarded ${pool.totalAwarded.toFixed(2)}, ` +
                         `contribution ${(pool.contribution * 100).toFixed(4)}pp`,
                 );
@@ -725,9 +740,9 @@ export class SimCommand implements CliCommandHandling {
         // completed command look more conclusive than its report actually is. Keep the exact
         // persisted messages visible, rather than attempting to maintain a second warning policy.
         if (report.warnings && report.warnings.length > 0) {
-            console.log("\nWarnings:");
-            report.warnings.forEach((warning) => console.log(`  - ${warning}`));
+            this.log("\nWarnings:");
+            report.warnings.forEach((warning) => this.log(`  - ${warning}`));
         }
-        if (brief) console.log('\nBrief summary: rerun without --brief, or use "pokie report <report.json> --format markdown" for the full appendix.');
+        if (brief) this.log('\nBrief summary: rerun without --brief, or use "pokie report <report.json> --format markdown" for the full appendix.');
     }
 }
