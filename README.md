@@ -21,6 +21,8 @@ npm run build-cli
 npm run studio
 ```
 
+`dist/` is generated and ignored by Git: after pulling or changing the checkout, run `npm run build-cli` again rather than relying on an older local build.
+
 ### Start without terminal commands
 
 Double-click the launcher for this computer: `Start POKIE Studio.sh` on Linux, `Start POKIE
@@ -143,7 +145,7 @@ The `pokie` executable has three main entry points:
 
 ```bash
 pokie # open Studio Home
-pokie. # open the current project in Studio
+pokie . # open the current project in Studio
 pokie <project> # open a specific project in Studio
 ```
 

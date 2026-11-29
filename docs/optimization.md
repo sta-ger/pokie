@@ -100,7 +100,9 @@ to retain native uint64 weights and books without reconstruction.
 
 Targets and exactness:
 
-- RTP is a return **ratio**, not a percentage. Hit frequency is the probability
+- RTP requests accept `unit: "ratio"` (`0.96`) or the slot-author-friendly `unit: "percent"` (`96`); validation
+  normalizes percent and an absolute percentage-point tolerance to ratios before execution (`96`/`1` becomes
+  `0.96`/`0.01`) and evidence records the canonical ratio. Hit frequency is the probability
  of positive payout. Volatility requires `variance` or `standardDeviation`, in
  payout-multiple units squared or payout-multiple units respectively.
 - Feature frequency is the probability that a selected outcome contains at

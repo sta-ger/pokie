@@ -9,7 +9,7 @@ starting a server, use `npx --package @fromstan/pokie pokie --help`.
 
 ```
 npx --package @fromstan/pokie pokie # Studio Home
-npx --package @fromstan/pokie pokie. # Studio for the current project
+npx --package @fromstan/pokie pokie . # Studio for the current project
 npx --package @fromstan/pokie pokie ./my-game # Studio for a specified project
 npx --package @fromstan/pokie pokie --help # CLI help; no server
 npx --package @fromstan/pokie pokie --version # Installed version; no server
@@ -128,8 +128,10 @@ Run in a terminal, `pokie create [name]` launches an interactive wizard that ask
 version; reels/rows; symbols; wild symbols; scatter symbols; available bets; paylines; paytable; reel weighting
 (symbol weights or explicit reel strips); scatter-triggered free games (only asked at all if a scatter symbol was
 declared); and the destination file. A given `<name>` *pre-fills* the id/name questions' own default instead of
-requiring it to be typed. Once every question is answered, it prints a preview of the resulting blueprint and asks
-for confirmation before writing anything:
+requiring it to be typed. Once every question is answered, it runs a real math preview and prints the resulting
+blueprint for confirmation before writing anything. Designs within the 25,000-outcome preview cap
+show exact paid-spin/total RTP; larger designs show a deterministic 5,000-spin sampled estimate,
+explicitly marked `not exact`.
 
 ```
 Preview:
@@ -139,6 +141,9 @@ Preview:
  Paytable: 4 symbol(s) with payouts
  Bets: 1, 2, 5
  Mechanics: (none)
+ Math:        sampled RTP estimate 56.04% (95% CI 52.27%–59.81%) over 5,000 accepted spin(s)
+              hit 22.30% · volatility 1.3585 · not exact
+              run "pokie sim ./sample-slot.blueprint.json --plays 10000" for a reproducible report
  Destination:./sample-slot.blueprint.json
 
 Save this blueprint? [Y/n]: y
@@ -1865,6 +1870,9 @@ Options:
 - `--out <file>` — write the JSON report to `<file>`.
 - `--format json` — print the JSON report to stdout instead of the default human-readable summary. Independent of
  `--out`: combine both to see the report and save it in the same run.
+- `--brief` — keep the default human-readable summary to headline metrics (RTP, interval, hit frequency,
+ volatility, max win, warnings) and omit the per-line/symbol analytics and breakdown sections. Use
+ `pokie report <report.json> --format markdown` when the full appendix is wanted.
 - `--min-rounds <number>`, `--rtp-tolerance <number>`, `--check-interval <number>`, `--stable-checks <number>` —
  opt-in adaptive early stop. See [Adaptive early stop (convergence)](#adaptive-early-stop-convergence) below.
 
@@ -3344,7 +3352,7 @@ behavior is exactly what's documented below, unchanged from the sections that fo
 Several invocations launch it, resolved by `resolveCliInvocation` (`cli/resolveCliInvocation.ts`):
 
 - `pokie` — global Home, independent of the working directory.
-- `pokie.` — Project mode for the current directory.
+- `pokie .` — Project mode for the current directory.
 - `pokie <projectRoot>` — Project mode for the supplied project root, as long as that path isn't itself one of the command
  names below and actually exists (a typo'd command name is never silently treated as a path — see below).
 
@@ -3368,7 +3376,7 @@ is never sent to the server), so `#/` asks `GET /api/context` once at startup an
 replacing the entry, so Back doesn't return to it.
 
 ```
-pokie.
+pokie .
 ```
 
 ```
@@ -3461,7 +3469,7 @@ Options:
 
 ### Project Dashboard
 
-Opening or creating a project — or launching Studio directly with `pokie.`/`pokie [projectRoot]`
+Opening or creating a project — or launching Studio directly with `pokie .`/`pokie [projectRoot]`
 — switches Studio into the **Project** mode/route, identified by that project's `projectRoot`, and shows the
 **Project Dashboard**.
 
@@ -3509,7 +3517,7 @@ subprocess, and never duplicates their logic.
 The Dashboard itself has four states, all handled explicitly by the frontend:
 
 - **empty** — Studio is in Home mode; there's no project to show a dashboard for.
-- **loading** — only right after Studio starts directly into Project mode (`pokie.`/`pokie [projectRoot]`); the entry
+- **loading** — only right after Studio starts directly into Project mode (`pokie .`/`pokie [projectRoot]`); the entry
  module hasn't finished loading yet. Design Game's Build and Projects' Open both already have the game info in
  hand by the time they switch Studio into Project mode, so they go straight to **loaded**.
 - **loaded** — the game's info (id/name/version) loaded successfully.

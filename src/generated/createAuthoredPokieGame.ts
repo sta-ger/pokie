@@ -6,6 +6,7 @@ import type {PokieGame} from "../gamepackage/PokieGame.js";
 import {SeededRandomNumberGenerator} from "../session/videoslot/combinations/SeededRandomNumberGenerator.js";
 import {SharedSlotMathPool} from "../wasm/math/internal/SharedSlotMathPool.js";
 import {resolveSharedSlotMathModel} from "./resolveSharedSlotMathModel.js";
+import {materializeAuthoredBlueprint} from "./materializeAuthoredBlueprint.js";
 
 /**
  * Executable, data-backed game surface for an authored GameBlueprint -- the unrestricted counterpart to
@@ -23,6 +24,9 @@ import {resolveSharedSlotMathModel} from "./resolveSharedSlotMathModel.js";
 export function createAuthoredPokieGame(blueprint: GameBlueprint): PokieGame {
     const errors = new GameBlueprintValidator().validate(blueprint).filter((issue) => issue.severity === "error");
     if (errors.length) throw new Error(errors.map((issue) => issue.message).join("; "));
+    // Node-hosted authored surfaces materialize generated/symbol-weighted reels once. Do not put this
+    // import in the portable/browser chain: it derives stable reel seeds with node:crypto.
+    blueprint = materializeAuthoredBlueprint(blueprint);
 
     const sharedMathPool = new SharedSlotMathPool();
     // The blueprint is immutable for this game surface. Resolving/validating its shared-math image

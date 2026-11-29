@@ -1,13 +1,20 @@
 import {Command} from "commander";
 import fs from "fs";
 import {
+    AggregateSimulationRunner,
+    analyzeBlueprintMath,
+    createAuthoredPokieGame,
+    DEFAULT_BLUEPRINT_MATH_OUTCOME_CAP,
     GameBlueprint,
     GameBlueprintValidating,
     GameBlueprintValidator,
+    PlayFreeGamesStrategy,
     RandomGameBlueprintGenerating,
     RandomGameBlueprintGenerator,
     RandomGameBlueprintVariantStrategy,
     SlotGameNameGenerator,
+    type NextSessionRoundPlayableDetermining,
+    type PokieGame,
 } from "@fromstan/pokie";
 import {applyBlueprintNameOverride} from "../build/applyBlueprintNameOverride.js";
 import {buildRandomReelStripGeneration} from "../build/buildRandomReelStripGeneration.js";
@@ -48,9 +55,10 @@ export class CreateCommand implements CliCommandHandling {
     private readonly wizard: GameBlueprintWizarding;
     private readonly createPrompt: () => PromptAdapting;
     private readonly isInteractiveTerminal: () => boolean;
+    private readonly pokieVersion: string;
 
     constructor(
-        _pokieVersion: string,
+        pokieVersion: string,
         createStarterBlueprint: () => GameBlueprint = createStarterGameBlueprint,
         createBlankBlueprint: () => GameBlueprint = createBlankGameBlueprint,
         validator: GameBlueprintValidating = new GameBlueprintValidator(),
@@ -77,6 +85,7 @@ export class CreateCommand implements CliCommandHandling {
             (Boolean(process.stdin.isTTY) && Boolean(process.stdout.isTTY)) ||
             (!process.stdin.isTTY && standardInputLooksScripted()),
     ) {
+        this.pokieVersion = pokieVersion;
         this.createStarterBlueprint = createStarterBlueprint;
         this.createBlankBlueprint = createBlankBlueprint;
         this.validator = validator;
@@ -276,7 +285,7 @@ export class CreateCommand implements CliCommandHandling {
                 return 1;
             }
 
-            this.printPreview(blueprint, filePath);
+            await this.printPreview(blueprint, filePath);
             const confirmed = await this.confirmSave(prompt);
             if (!confirmed) {
                 console.log("\nCreate cancelled.");
@@ -299,7 +308,9 @@ export class CreateCommand implements CliCommandHandling {
         }
     }
 
-    private printPreview(blueprint: GameBlueprint, filePath: string): void {
+    private async printPreview(blueprint: GameBlueprint, filePath: string): Promise<void> {
+        console.log("Calculating math preview…");
+        const mathLines = await this.previewMath(blueprint, filePath);
         const roles: string[] = [];
         if (blueprint.wilds && blueprint.wilds.length > 0) {
             roles.push(`wild: ${blueprint.wilds.join(", ")}`);
@@ -315,8 +326,87 @@ export class CreateCommand implements CliCommandHandling {
         console.log(`  Paytable:    ${Object.keys(blueprint.paytable).length} symbol(s) with payouts`);
         console.log(`  Bets:        ${blueprint.availableBets && blueprint.availableBets.length > 0 ? blueprint.availableBets.join(", ") : "(engine default)"}`);
         console.log(`  Mechanics:   ${blueprint.mechanics?.freeGames ? `free games via "${blueprint.mechanics.freeGames.scatterSymbol}"` : "(none)"}`);
+        console.log(`  Math:        ${mathLines[0]}`);
+        for (const line of mathLines.slice(1)) console.log(`               ${line}`);
         console.log(`  Destination: ${filePath}`);
         console.log("");
+    }
+
+    private async previewMath(blueprint: GameBlueprint, filePath: string): Promise<string[]> {
+        const exact = await analyzeBlueprintMath(blueprint, {
+            pokieVersion: this.pokieVersion,
+            maxOutcomes: DEFAULT_BLUEPRINT_MATH_OUTCOME_CAP,
+        });
+        if (exact.status === "ok") {
+            const hasFreeGames = blueprint.mechanics?.freeGames !== undefined;
+            const percent = (value: number): string => `${(value * 100).toFixed(2)}%`;
+            const lines: string[] = [];
+            if (hasFreeGames && exact.freeGamesRtp.status === "available") {
+                lines.push(`exact — total RTP ${percent(exact.freeGamesRtp.totalRtp)} (paid-spin ${percent(exact.freeGamesRtp.baseRtp)} + free games ${percent(exact.freeGamesRtp.featureRtp)})`);
+            } else if (hasFreeGames && exact.freeGamesRtp.status === "infinite") {
+                lines.push(`exact paid-spin RTP ${percent(exact.analysis.rtp)}; free-games total RTP is unbounded without maxFreeGames`);
+            } else if (hasFreeGames) {
+                lines.push(`exact paid-spin RTP ${percent(exact.analysis.rtp)}; total RTP is unavailable`);
+            } else {
+                lines.push(`exact RTP ${percent(exact.analysis.rtp)}`);
+            }
+            lines.push(
+                `${exact.outcomeCount.toLocaleString("en-US")} paid-spin outcome(s) · ` +
+                    `${hasFreeGames ? "paid-spin " : ""}hit ${percent(exact.analysis.hitFrequency)} · ` +
+                    `${hasFreeGames ? "paid-spin " : ""}volatility ${exact.analysis.standardDeviation.toFixed(4)}`,
+            );
+            lines.push(`exact preview only; not certification — run "pokie sim ${quoteShellArgument(filePath)} --plays 10000" for a reproducible report`);
+            return lines;
+        }
+
+        const sampled = await this.sampleMathPreview(blueprint);
+        if (sampled !== undefined) {
+            const percent = (value: number): string => `${(value * 100).toFixed(2)}%`;
+            return [
+                `sampled RTP estimate ${percent(sampled.rtp)} (95% CI ${percent(sampled.ci.low)}–${percent(sampled.ci.high)}) over ${sampled.rounds.toLocaleString("en-US")} accepted spin(s)`,
+                `hit ${percent(sampled.hitFrequency)} · volatility ${sampled.volatility.toFixed(4)} · not exact`,
+                `run "pokie sim ${quoteShellArgument(filePath)} --plays 10000" for a reproducible report`,
+            ];
+        }
+        return [
+            `not available — ${exact.reason}`,
+            `run "pokie sim ${quoteShellArgument(filePath)} --plays 10000" before treating this as balanced`,
+        ];
+    }
+
+    private async sampleMathPreview(blueprint: GameBlueprint): Promise<{
+        readonly rtp: number;
+        readonly ci: {readonly low: number; readonly high: number};
+        readonly rounds: number;
+        readonly hitFrequency: number;
+        readonly volatility: number;
+    } | undefined> {
+        let game: PokieGame;
+        try {
+            game = createAuthoredPokieGame(blueprint);
+        } catch {
+            return undefined;
+        }
+        try {
+            const session = game.createSession?.({seed: "create-preview"});
+            if (session === undefined) return undefined;
+            const supportsFreeGames = typeof (session as {getWonFreeGamesNumber?: unknown}).getWonFreeGamesNumber === "function";
+            const strategy = supportsFreeGames
+                ? new PlayFreeGamesStrategy() as unknown as NextSessionRoundPlayableDetermining
+                : undefined;
+            const statistics = new AggregateSimulationRunner(session, 5_000, strategy).run().getStatistics();
+            return {
+                rtp: statistics.rtp,
+                ci: statistics.rtpConfidenceInterval95,
+                rounds: statistics.rounds,
+                hitFrequency: statistics.rounds === 0 ? 0 : statistics.hitCount / statistics.rounds,
+                volatility: statistics.volatility,
+            };
+        } catch {
+            return undefined;
+        } finally {
+            await game.release?.();
+        }
     }
 
     private async confirmSave(prompt: PromptAdapting): Promise<boolean> {

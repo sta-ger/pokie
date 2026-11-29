@@ -955,8 +955,10 @@ export class BuildOutputBuilderRegistry {
         // rule here: a tsPackage's canonical outcomelibrary sidecar is an
         // intentional, planner-approved generated child of that package.
         const outcomeLibrary = await this.generatePlannedManagedOutcome(plan, source, options, destinationPath);
+        const manifest = JSON.parse(fs.readFileSync(path.join(outcomeLibrary.project.rootPath, "index.json"), "utf8")) as import("../weightedoutcome/folder/OutcomeLibraryFolderIndex.js").OutcomeLibraryFolderIndex;
         return {
             outputPath: outcomeLibrary.project.rootPath,
+            outcomeLibraryManifest: manifest,
             ...(outcomeLibrary.reused
                 ? {requestedDestinationPath: destinationPath, reusedCompatibleProject: true}
                 : {}),

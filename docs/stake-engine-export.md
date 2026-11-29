@@ -61,7 +61,18 @@ these, all sharing the same game/config/`pokieVersion` but differing in `betMode
 a "bonus buy" mode, say). It's always supplied explicitly by the caller — POKIE never derives it from a stake
 ratio, since there's no general way to know what "relative to base" should mean for an arbitrary game.
 
-## Stake unit conversion — explicit, never rounded
+## Feature scope and whole-round RTP
+
+A Stake export is one weighted library per bet mode and describes one paid entry spin. When the
+source Blueprint declares later-settling mechanics (for example `mechanics.freeGames`), or a `tsPackage`
+exposes a free-games session/entry module, the paid-entry library does not contain the free spins or their payouts. POKIE records those authored feature names in
+`pokie-info.json` (`modes[].generator.sourceFeatures`), prints a **feature scope** warning in the CLI
+build summary, and `pokie report <stake-dir>` adds the same warning. It never presents the exported
+paid-spin RTP as the game's whole-round RTP. Use Studio's exact feature derivation or Simulation when
+the whole-round number is the one you need, and do not treat a Stake export as a complete feature-game
+delivery without the surrounding integration.
+
+## Stake unit conversion — explicit, representation-safe
 
 Stake's own CSV/JSONL `payoutMultiplier` columns are `uint64`, and their actual meaning is scaled by a mode's own
 `cost`: converting one of POKIE's own ratios (an `record.payoutMultiplier`, or a raw win amount divided by the
@@ -72,12 +83,13 @@ stakeUnits = ratio * cost * 100
 ```
 
 — e.g. a POKIE `0.1x` `payoutMultiplier` at `cost: 1` exports as `10`; a `1.2x` `payoutMultiplier` at `cost: 100`
-exports as `12000`. This is never rounded: `convertRatioToStakeUnits` (the one function every Stake amount in
-this package goes through) returns the exact result only when it's already a non-negative safe integer, and the
-export is rejected otherwise (see Validation below) — silently scaling-and-rounding would be a second, lossy
-calculation path. If your math model produces a `payoutMultiplier` that doesn't convert to an exact integer at
-the mode's own `cost`, that's a real modeling mismatch to fix upstream (e.g. by choosing a currency/`stake`
-denomination that makes it exact), not something this exporter papers over.
+exports as `12000`. A decimal authoring value such as `8.97x` at `cost: 1` should become `897`; binary64
+computes `896.9999999999999`, so `convertRatioToStakeUnits` (the one function every Stake amount in this package
+goes through) accepts an integer result or a result within a small representation tolerance (eight ulps) of one.
+It never applies arbitrary rounding: a genuine fractional Stake value such as `0.1` units is rejected, and the
+export fails rather than silently losing precision (see Validation below). If your math model produces a
+`payoutMultiplier` outside that tolerance at the mode's own `cost`, fix the decimal value or the `stake`
+denomination upstream; the exporter does not invent a second lossy conversion.
 
 The same reasoning applies to `WeightedOutcome.id`: Stake's own "id" column is an integer, but a `WeightedOutcome`'s
 `id` is always a caller-supplied string (see [Weighted Outcome Library](weighted-outcome-library.md)). Rather than
@@ -335,7 +347,9 @@ are read. A recognized export created by another caller during that preparation
 is a conflict, rather than permission to rebuild it. Cancellation or a failure
 removes only an output owned by the current conversion; foreign replacements survive.
 
-Stake unit conversion never clamps or rounds a non-integral result, and rejects a
-positive native ratio that underflows to zero. Native fractional ratios/amounts
-remain binary64 values; the round-trip guarantee concerns the exact raw Stake
-integer, with equivalent inverse orders tried and forward-checked on import.
+Stake unit conversion never clamps or applies arbitrary rounding: it accepts an
+integer result or representation noise within eight binary64 ulps of one, and
+rejects a genuine non-integral result or a positive native ratio that underflows
+to zero. Native fractional ratios/amounts remain binary64 values; the round-trip
+guarantee concerns the exact raw Stake integer, with equivalent inverse orders
+tried and forward-checked on import.

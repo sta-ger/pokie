@@ -35,6 +35,9 @@ export function isOutcomeLibraryGeneratorDiagnostics(value: unknown): value is O
     if (!isNonEmptyString(manifest.id) || !isNonEmptyString(manifest.name) || !isNonEmptyString(manifest.version)) return false;
     if (candidate.configHash !== undefined && !isNonEmptyString(candidate.configHash)) return false;
     if (candidate.compatibilityPolicyVersion !== undefined && !isNonEmptyString(candidate.compatibilityPolicyVersion)) return false;
+    if (candidate.sourceFeatures !== undefined &&
+        (!Array.isArray(candidate.sourceFeatures) || !candidate.sourceFeatures.every(isNonEmptyString) ||
+            new Set(candidate.sourceFeatures).size !== candidate.sourceFeatures.length)) return false;
     // Bounded coverage is reproducible only with its sampling seed. Exact
     // enumeration has no sampling seed and retaining one would misstate its
     // generation semantics.
@@ -213,7 +216,8 @@ export class StakeEngineExportValidator<T extends string | number = string> impl
                     message:
                         `mode "${mode.modeName}": outcome "${outcome.id}"'s record.payoutMultiplier (${outcome.record.payoutMultiplier}) is not representable as a ` +
                         `non-negative safe integer once converted to Stake units (payoutMultiplier * cost (${mode.cost}) * 100), and Stake Engine requires an exact ` +
-                        "integer — POKIE never rounds this conversion.",
+                        "integer. The conversion accepts binary64 representation noise around an integer but never applies arbitrary rounding; " +
+                        "change the payout or the stake denomination so the decimal value lands on an exact Stake unit.",
                     details: {modeName: mode.modeName, id: outcome.id, payoutMultiplier: outcome.record.payoutMultiplier, cost: mode.cost},
                 });
             }

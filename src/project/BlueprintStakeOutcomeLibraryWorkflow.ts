@@ -1,6 +1,7 @@
 import fs from "fs";
 import vm from "vm";
 import type {GameBlueprint} from "../generated/GameBlueprint.js";
+import {detectSourceFeatureScope} from "./detectSourceFeatureScope.js";
 import {GameBlueprintValidator} from "../generated/GameBlueprintValidator.js";
 import {writeReelStrips} from "../generated/writeReelStrips.js";
 import {renderBuiltGameModule} from "../generated/renderBuiltGameModule.js";
@@ -176,7 +177,7 @@ export class BlueprintStakeOutcomeLibraryWorkflow {
         options?: BuildOutputOptions,
         allowPlannedSourceSidecar = false,
     ): Promise<{readonly project: PokieProject; readonly reused: false}> {
-        const {game, configHash, generation, compatibility} = prepared;
+        const {game, configHash, generation, compatibility, sourceFeatures} = prepared;
         try {
             assertBuildNotCancelled(options);
             // Preparation owns the loaded configuration assertion, selected
@@ -228,6 +229,7 @@ export class BlueprintStakeOutcomeLibraryWorkflow {
                     options,
                     preflight,
                     generation,
+                    sourceFeatures,
                     publication,
                 );
                 assertBuildNotCancelled(options);
@@ -279,8 +281,16 @@ export class BlueprintStakeOutcomeLibraryWorkflow {
         readonly configHash: string;
         readonly generation: ManagedOutcomeGeneration;
         readonly compatibility: OutcomeProjectCompatibility;
+        readonly sourceFeatures?: readonly string[];
     }> {
-        const game = source.type === "blueprint" ? this.loadMaterializedGame(this.validateAndMaterialize(source.rootPath)) : await this.loadGame(source.rootPath);
+        const materialized = source.type === "blueprint" ? this.validateAndMaterialize(source.rootPath) : undefined;
+        const game = materialized === undefined ? await this.loadGame(source.rootPath) : this.loadMaterializedGame(materialized);
+        const laterSettling = new Set(["freeGames"]);
+        const sourceFeatures = materialized === undefined
+            ? detectSourceFeatureScope(game, source.rootPath)
+            : Object.keys(materialized.mechanics ?? {})
+                .filter((key) => laterSettling.has(key) && Reflect.get(materialized.mechanics as object, key) !== undefined)
+                .sort();
         try {
             const configHash = game.getConfigHash?.();
             if (configHash === undefined) {
@@ -291,6 +301,7 @@ export class BlueprintStakeOutcomeLibraryWorkflow {
                 game,
                 configHash,
                 generation,
+                ...(sourceFeatures === undefined || sourceFeatures.length === 0 ? {} : {sourceFeatures}),
                 compatibility: {
                     gameId: game.getInfo().id,
                     gameVersion: game.getInfo().version,
@@ -339,6 +350,7 @@ export class BlueprintStakeOutcomeLibraryWorkflow {
         options: BuildOutputOptions | undefined,
         preflight: BuildCheck,
         generation: ManagedOutcomeGeneration,
+        sourceFeatures: readonly string[] | undefined,
         publication: {started: boolean; ownership?: PublishedDirectoryOwnership},
     ): Promise<void> {
         // destinationPath is already the immutable publication identity bound
@@ -395,7 +407,12 @@ export class BlueprintStakeOutcomeLibraryWorkflow {
                 modeName: mode.id,
                 libraryId: `${game.getInfo().id}-${mode.id}`,
                 outcomes: stream.outcomes,
-                getGenerator: stream.getDiagnostics,
+                getGenerator: () => {
+                    const diagnostics = stream.getDiagnostics();
+                    return diagnostics === undefined || sourceFeatures === undefined
+                        ? diagnostics
+                        : {...diagnostics, sourceFeatures: [...sourceFeatures]};
+                },
             })),
             boundDestination,
             {

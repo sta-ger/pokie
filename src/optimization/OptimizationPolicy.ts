@@ -6,7 +6,8 @@ import type {
 /** All numeric metrics use IEEE-754 binary64 over the explicitly selected population. */
 export type MathTarget = {
     metric: "rtp" | "volatility" | "hitFrequency" | "featureFrequency" | "distribution" | "maxWin";
-    unit: "ratio" | "variance" | "standardDeviation" | "currency" | "betMultiple";
+    /** RTP accepts "percent" in requests; validation normalizes it to "ratio" before execution. */
+    unit: "ratio" | "percent" | "variance" | "standardDeviation" | "currency" | "betMultiple";
     value: number;
     tolerance?: {kind: "absolute" | "relative"; value: number};
     /** Feature identity: at least one matching event per selected outcome. */

@@ -12,6 +12,8 @@ import path from "path";
 import type {GameBlueprint} from "../../generated/GameBlueprint.js";
 import {GameBlueprintValidator} from "../../generated/GameBlueprintValidator.js";
 import {computeGameBlueprintHash} from "../../generated/computeGameBlueprintHash.js";
+import {resolveReelStripGeneration} from "../../generated/resolveReelStripGeneration.js";
+import {writeReelStrips} from "../../generated/writeReelStrips.js";
 import {createPokieGameDependencyOverlay} from "../../gamepackage/resolvePokieGameEntryModule.js";
 import {OptimizationInputError} from "../validateOptimizationRequest.js";
 import {loadPokieGame, loadPokieGameRuntime} from "../../gamepackage/loadPokieGame.js";
@@ -101,10 +103,28 @@ function encode(value: string): string {
 function assertBlueprint(model: unknown): asserts model is GameBlueprint {
     errors(new GameBlueprintValidator().validate(model));
 }
+// Optimization is a source-preserving search over the effective finite model. Authored symbol weights and
+// per-reel generation are deterministic model inputs (their seeds are derived from the authored hash), not
+// per-round entropy, so resolve them to the exact literal reels every runtime/export already uses. The
+// candidate then carries representation changes alongside the tuned paytable values; the ordinary diff and
+// explicit review show both, and nothing is written until Apply/Save.
+function materializeGeneratedReels(blueprint: GameBlueprint): GameBlueprint {
+    if (blueprint.reelStrips !== undefined || blueprint.reelSequences !== undefined) return blueprint;
+    const resolution = resolveReelStripGeneration(blueprint);
+    if (!resolution.success) {
+        const detail = resolution.reels
+            .filter((reel) => !reel.success)
+            .map((reel) => `reel ${reel.reelIndex}: ${(reel.diagnostics[reel.diagnostics.length - 1]?.violations ?? []).map((violation) => `${violation.constraintId}: ${violation.message}`).join(", ")}`)
+            .join("; ");
+        throw new OptimizationUnsupportedError(`Generated reels cannot be resolved for optimization: ${detail}`);
+    }
+    return writeReelStrips(blueprint, resolution.reelStripGeneration);
+}
+
 function assertFiniteBlueprint(blueprint: GameBlueprint, policy: OptimizationPolicy): void {
     assertBlueprint(blueprint);
     if (!blueprint.reelStrips && !blueprint.reelSequences) throw new OptimizationUnsupportedError(
-        "This workflow requires authored literal reels or whole-sequence variants. Generated per-reel strips (and their stacks) are not tunable here — author literal reels in Game Model → Reels, or use Simulation to explore the draft.",
+        "This workflow requires authored literal reels or whole-sequence variants after the effective model is resolved.",
     );
     const mechanics = Object.entries(blueprint.mechanics ?? {}).filter(([, value]) => value !== undefined);
     if (mechanics.some(([key]) => key !== "freeGames")) throw new OptimizationUnsupportedError(
@@ -445,14 +465,14 @@ export async function acquireOptimizationAdapter(
     let contract: DeclaredPackageTuningContract | undefined;
     let wasmContract: CanonicalWasmTuningContract | undefined;
     let wasmManifest: PokieWasmComponentInfo | undefined;
-    if (project.type === "blueprint") blueprint = readJson(project.rootPath) as GameBlueprint;
+    if (project.type === "blueprint") blueprint = materializeGeneratedReels(readJson(project.rootPath) as GameBlueprint);
     else if (project.type === "parWorkbook") {
         const imported = await new ParSheetImporter().importFromFile(project.rootPath);
         errors(imported.issues);
         if (!imported.conversionEvidence?.losslessEligible) throw new OptimizationUnsupportedError(
             "PAR tuning requires a lossless canonical workbook without ignored/defaulted/formula features.",
         );
-        blueprint = imported.blueprint;
+        blueprint = materializeGeneratedReels(imported.blueprint);
     } else if (project.type === "tsPackage") {
         if (!fs.existsSync(path.join(project.rootPath, "pokie-tuning.json"))) throw new OptimizationUnsupportedError(
             "Opaque TS package: missing pokie-tuning.json source/tuning authority.",

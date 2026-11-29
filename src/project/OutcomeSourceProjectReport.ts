@@ -12,7 +12,7 @@ import type {OutcomeLibraryGeneratorDiagnostics} from "../weightedoutcome/genera
 export type OutcomeSourceProjectModeAnalysis = {
     readonly modeName: string;
     readonly analysis: WeightedOutcomeLibraryAnalysis | StakeEngineStandaloneModeAnalysis;
-    /** Present on POKIE-generated native bundles; absent for older bundles and Stake exports. */
+    /** Present on POKIE-generated native bundles and POKIE-produced Stake exports; absent for older or foreign sources. */
     readonly generator?: OutcomeLibraryGeneratorDiagnostics;
 };
 

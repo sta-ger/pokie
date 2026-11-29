@@ -260,6 +260,7 @@ export * from "./pregenerated/buildPreGeneratedRoundResult.js";
 export * from "./project/BlueprintOutputBuilder.js";
 export * from "./project/BlueprintProjectTargetAdapter.js";
 export * from "./project/BlueprintStakeOutcomeLibraryWorkflow.js";
+export * from "./project/detectSourceFeatureScope.js";
 export * from "./project/BuildConflictError.js";
 export * from "./project/BuildOperationDiagnostic.js";
 export * from "./project/BuildOutputBuilder.js";

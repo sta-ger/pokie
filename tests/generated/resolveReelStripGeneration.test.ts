@@ -1,4 +1,5 @@
 import {GameBlueprint, resolveReelStripGeneration} from "@fromstan/pokie";
+import {materializeAuthoredBlueprint} from "../../src/generated/materializeAuthoredBlueprint.js";
 
 function baseBlueprint(overrides: Partial<GameBlueprint> = {}): GameBlueprint {
     return {
@@ -185,5 +186,16 @@ describe("resolveReelStripGeneration", () => {
         expect(resolution.reels[0].reelIndex).toBe(0);
         expect(resolution.reels[0].diagnostics[0].violations[0]).toMatchObject({constraintId: "reelStripGeneration.constraints"});
         expect(resolution.reels[0].diagnostics[0].violations[0].message).toContain("minimumDistance must be a positive integer");
+    });
+});
+
+describe("materializeAuthoredBlueprint", () => {
+    it("materializes authored symbol weights into deterministic literal reels", () => {
+        const blueprint = baseBlueprint({symbolWeights: {A: 4, B: 3, W: 1}});
+        const materialized = materializeAuthoredBlueprint(blueprint);
+        expect(materialized.reelStrips).toHaveLength(blueprint.reels);
+        expect(materialized.reelStrips!.every(strip => strip.length > 0)).toBe(true);
+        expect(materialized.reelStrips!.every(strip => strip.every(symbol => blueprint.symbols.includes(symbol)))).toBe(true);
+        expect(materialized.symbolWeights).toBeUndefined();
     });
 });

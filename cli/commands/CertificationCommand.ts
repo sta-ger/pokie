@@ -77,7 +77,7 @@ export class CertificationCommand implements CliCommandHandling {
     public getDescription(): string {
         return (
             "Build a certification pack from an outcome library, or verify one " +
-            '("pokie certification build <libraryDir> <config.json>" / "pokie certification verify <certDir>").'
+            '("pokie certification build <libraryDir> <config.json>" / "pokie certification verify <certDir> --source <folder>").'
         );
     }
 

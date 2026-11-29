@@ -215,6 +215,8 @@ export class ReplayCommand implements CliCommandHandling {
             const json = JSON.stringify(descriptor, null, 4);
             if (options.out) this.writeFile(options.out, json);
             console.log(json);
+            // Keep stdout valid JSON (including for scripts) while naming the two different totals a reader sees.
+            console.error(`Totals are cumulative through round ${options.round}; artifact.totalWin is round ${options.round} only.`);
             if (options.out) console.log(`\nReplay written to "${options.out}".`);
         } finally {
             runtime.dispose();

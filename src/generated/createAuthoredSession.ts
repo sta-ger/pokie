@@ -45,6 +45,9 @@ export function createAuthoredSession(
     precomputedSharedMathModel?: SharedSlotMathModel,
     exact?: boolean,
 ) {
+    if (blueprint.reelStrips === undefined && blueprint.reelSequences === undefined) {
+        throw new Error("createAuthoredSession requires materialized literal reels. Use createAuthoredPokieGame(blueprint) or resolve authored reel generation with the Node-only materializeAuthoredBlueprint() first.");
+    }
     if (forcedGenerator && Object.entries(blueprint.mechanics ?? {}).some(([key, value]) => value !== undefined && key !== "freeGames")) throw new Error("Forced exact enumeration is unavailable for stateful authored mechanics.");
     const config = new VideoSlotConfig();
     config.setAvailableBets(blueprint.availableBets ?? [1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 100]);
@@ -67,7 +70,13 @@ export function createAuthoredSession(
         ?? blueprint.reelStrips!.map(strip => new SymbolsSequence().fromArray(strip)));
     const free = blueprint.mechanics?.freeGames;
     const resolved = free ? new VideoSlotWithFreeGamesConfig(config, {}) : config;
-    if (free && resolved instanceof VideoSlotWithFreeGamesConfig) for (const [count, grant] of Object.entries(free.awardsByCount)) resolved.setFreeGamesForScatters(free.scatterSymbol, Number(count), grant);
+    if (free && resolved instanceof VideoSlotWithFreeGamesConfig) {
+        for (const [count, grant] of Object.entries(free.awardsByCount)) resolved.setFreeGamesForScatters(free.scatterSymbol, Number(count), grant);
+        // The generated package path already carries this cap (see renderBuiltGameModule).
+        // Keep the in-process authored session used by WASM/replay/optimization byte-for-byte
+        // equivalent to that executable package instead of silently dropping the authored cap.
+        if (free.maxFreeGames !== undefined) resolved.setMaxFreeGames(free.maxFreeGames);
+    }
     const generator = new SymbolsCombinationsGenerator(resolved, random);
     const calculator = new VideoSlotWinCalculator(resolved, undefined, undefined, undefined, undefined, undefined, {
         sharedMathModel: model,

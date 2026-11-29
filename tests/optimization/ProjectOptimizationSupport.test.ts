@@ -78,6 +78,43 @@ describe("ProjectOptimizationService.support", () => {
         expect(result.evidence?.contributions?.truncated).toBe(false);
     });
 
+    it("supports an authored symbolWeights blueprint by resolving its effective literal reels", async () => {
+        const source = path.join(directory, "weighted.blueprint.json");
+        fs.writeFileSync(source, JSON.stringify({
+            info: {id: "opt-weighted", name: "Optimization Weighted", version: "1.0.0"},
+            reels: 3,
+            rows: 3,
+            symbols: ["A", "K", "Q"],
+            symbolWeights: {A: 4, K: 6, Q: 8},
+            paytable: {A: {3: 5}, K: {3: 3}, Q: {3: 1}},
+            paylines: [[0, 0, 0], [1, 1, 1], [2, 2, 2]],
+            availableBets: [1],
+        }));
+        const project = await new ProjectTargetResolver().resolve(source);
+        if (project === undefined) throw new Error("Failed to resolve the weighted fixture project.");
+        const request = {
+            targets: [{metric: "rtp" as const, unit: "ratio" as const, value: 0.6, tolerance: {kind: "absolute" as const, value: 0.5}}],
+            policy: {
+                strategy: "exact-finite-v1" as const,
+                seed: "weighted",
+                budget: 3,
+                maxOutcomes: 10_000,
+                mode: "base",
+                stake: 1,
+                scope: "paid-entry" as const,
+                tunables: [{path: "/paytable/A/3", values: [5, 6, 7]}],
+                locks: [],
+            },
+        };
+
+        const support = await service.support(project, request);
+        expect(support.supported).toBe(true);
+        expect(support.reason).not.toMatch(/literal reels|generated per-reel/i);
+        const result = await service.optimize(project, request);
+        expect(result.status).toBe("success");
+        expect(result.candidate).toBeDefined();
+    });
+
     it("offers free-game awards as writable fields and tunes total RTP on a whole paid round", async () => {
         const source = path.join(directory, "free-games.blueprint.json");
         fs.writeFileSync(source, JSON.stringify(freeGamesOptimizationBlueprint()));

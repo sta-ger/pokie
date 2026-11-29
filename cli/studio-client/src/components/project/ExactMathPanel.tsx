@@ -1000,15 +1000,19 @@ export function ExactMathPanel({
                                 design. {durationHint}
                             </Text>
                         )}
-                        <Group>
-                            <Button onClick={start} loading={starting || active}>
-                                {stale ? "Rebuild exact outcome table" : "Compute exact outcome table"}
-                            </Button>
-                        </Group>
+                        {error === undefined && !(/above the exact limit|outcome space is too large/i).test(view.message) && (
+                            <Group>
+                                <Button onClick={start} loading={starting || active}>
+                                    {stale ? "Rebuild exact outcome table" : "Compute exact outcome table"}
+                                </Button>
+                            </Group>
+                        )}
                         <Text size="xs" c="dimmed">
-                            This writes the exact outcome table into the project&apos;s outcome-table folder
+                            This writes the outcome table into the project&apos;s outcome-table folder
                             (<code>outcomelibrary</code>, or a per-game sibling when another design in the same folder already
-                            owns that name). It can take a while for a large game; progress is shown below.
+                            owns that name). It can take a while for a large game; progress is shown below. The Game design
+                            Math preview is capped at 25,000 outcomes for responsiveness; this saved-table action uses the
+                            managed exact/sampled path and labels the resulting coverage.
                         </Text>
                     </>
                 )}
@@ -1028,10 +1032,17 @@ export function ExactMathPanel({
                     <Button variant="default" size="xs" onClick={load} loading={loading}>
                         Retry exact-math read
                     </Button>
-                    <Button variant="default" size="xs" onClick={start} loading={starting || active}>
-                        Compute exact outcome table
-                    </Button>
+                    {!(/above the exact limit|outcome space is too large/i).test(view.message) && (
+                        <Button variant="default" size="xs" onClick={start} loading={starting || active}>
+                            Compute exact outcome table
+                        </Button>
+                    )}
                 </Group>
+                {(/above the exact limit|outcome space is too large/i).test(view.message) && (
+                    <Text size="xs" c="dimmed">
+                        A sampled outcome table is still available from Build/Export; this button only runs full exact enumeration.
+                    </Text>
+                )}
             </Stack>
         );
     } else {
