@@ -66,4 +66,19 @@ describe("simulation metric scope labels", () => {
         expect(simulationHasFeatures(withFreeGames)).toBe(true);
         expect(simulationScopeSuffix(withFreeGames)).toBe(" — whole paid round, incl. features");
     });
+
+    it("does not treat an all-zero feature analytics envelope as a configured free-games mechanic", async () => {
+        const {simulationSupportsFreeGames} = await import("../../../cli/studio-client/src/domain/interpret/Simulation.js");
+        const withoutFreeGames = {
+            game: {id: "g", name: "G", version: "1"}, rounds: 1, requestedRounds: 1, seed: null,
+            totalBet: 1, totalWin: 1, rtp: 1, hitFrequency: 1, maxWin: 1, durationMs: 1, spinsPerSecond: 1,
+            workers: 1, warnings: [], recommendations: [],
+            analytics: {
+                envelope: {supportedFeatures: []},
+                lifecycle: {freeGames: {entryPerPaidRound: {value: 0}, averageWin: {value: 0}}},
+            },
+        } as never;
+        expect(simulationSupportsFreeGames(withoutFreeGames)).toBe(false);
+        expect(simulationSupportsFreeGames({...withoutFreeGames, analytics: {envelope: {supportedFeatures: ["freeGames"]}}} as never)).toBe(true);
+    });
 });

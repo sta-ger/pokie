@@ -23,6 +23,7 @@ import {VideoSlotConfig} from "../session/videoslot/VideoSlotConfig.js";
 import {VideoSlotSession} from "../session/videoslot/VideoSlotSession.js";
 import {VideoSlotWithFreeGamesConfig} from "../session/videoslot/VideoSlotWithFreeGamesConfig.js";
 import {VideoSlotWithFreeGamesSession} from "../session/videoslot/VideoSlotWithFreeGamesSession.js";
+import {VideoSlotWithMaxWinSession} from "../session/videoslot/maxwin/VideoSlotWithMaxWinSession.js";
 import {BetModeDefinition} from "../session/videoslot/betmode/BetModeDefinition.js";
 import {BetModesConfig} from "../session/videoslot/betmode/BetModesConfig.js";
 import {FreeGamesForcedFeatureEntryHandler} from "../session/videoslot/betmode/FreeGamesForcedFeatureEntryHandler.js";
@@ -105,6 +106,7 @@ const GENERATED_RUNTIME = {
     VideoSlotWithBetModesSession,
     VideoSlotWithFreeGamesConfig,
     VideoSlotWithFreeGamesSession,
+    VideoSlotWithMaxWinSession,
     WaysWinCalculator,
 };
 

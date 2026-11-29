@@ -194,3 +194,9 @@ export function describeSimulationReport(
         pokieVersion: report.reproducibility?.pokieVersion,
     };
 }
+
+/** Feature analytics always carries a zero row for every built-in feature. A report without
+ * free games must not render that row as if the mechanic were configured but never triggered. */
+export function simulationSupportsFreeGames(view: Pick<SingleSimulationReportView, "analytics">): boolean {
+    return view.analytics?.envelope.supportedFeatures.includes("freeGames") ?? false;
+}

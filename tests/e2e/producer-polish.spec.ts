@@ -25,6 +25,43 @@ test("standard 6×5 ways shape updates the layout and drops the line table", asy
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
 });
 
+test("standard 5×3 ways shape drops the dormant line table", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "5×3 · 243 ways"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    await expect(page.getByRole("button", {name: "Add payline"})).toHaveCount(0);
+    await expect(page.getByText(/paylines.*has no effect/i)).toHaveCount(0);
+});
+
+test("a large optimization search is disclosed and needs acknowledgement", async ({page}) => {
+    test.setTimeout(180_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill(`optimizer-large-${Date.now()}`);
+    await page.getByLabel("Game name").fill("Optimizer Large Search");
+    await page.getByRole("button", {name: "Create game design"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+    const run = page.getByRole("button", {name: "Run optimization"});
+    await expect(run).toBeEnabled({timeout: 30_000});
+    await page.getByText("Show field list", {exact: true}).click();
+    for (const label of [
+        "Tune A, 3 symbols payout",
+        "Tune A, 4 symbols payout",
+        "Tune A, 5 symbols payout",
+        "Tune K, 3 symbols payout",
+        "Tune K, 4 symbols payout",
+        "Tune K, 5 symbols payout",
+    ]) {
+        const checkbox = page.getByLabel(label);
+        if (!(await checkbox.isChecked())) await checkbox.check();
+    }
+    await expect(page.getByText(/Large search space:/)).toBeVisible();
+    await expect(page.getByText(/This run evaluates at most 1,000/)).toBeVisible();
+    await expect(run).toBeDisabled();
+    await page.getByLabel("I understand this large exact search may take a long time.").check();
+    await expect(run).toBeEnabled();
+});
+
 test("an exact table is reused across tabs and can suggest optimization candidates", async ({page}) => {
     test.setTimeout(240_000);
     await page.goto("/#/home/design");
@@ -134,6 +171,12 @@ test("an authored max-win cap is saved and used by exact math", async ({page}) =
     await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 180_000});
     await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("Max win (× bet)");
     await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("10.0000");
+
+    // The generated runtime must load the max-win decorator, not just cap exact math. Before that
+    // export/outcome inspection failed with "VideoSlotWithMaxWinSession is not a constructor".
+    await page.getByRole("button", {name: "Build/Export", exact: true}).click();
+    await expect(page.getByText("Outcome table", {exact: true}).first()).toBeVisible({timeout: 60_000});
+    await expect(page.getByText("Unavailable for this project", {exact: true})).toHaveCount(0);
 });
 
 test("unsaved changes are visible in the Design Game action bar", async ({page}) => {

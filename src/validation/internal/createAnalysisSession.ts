@@ -28,6 +28,7 @@ import {PercentageOfBetJackpotContributor} from "../../session/videoslot/jackpot
 import {SymbolCountJackpotTrigger} from "../../session/videoslot/jackpot/SymbolCountJackpotTrigger.js";
 import {SingleTierJackpotAwarding} from "../../session/videoslot/jackpot/SingleTierJackpotAwarding.js";
 import {VideoSlotWithBetModesSession} from "../../session/videoslot/betmode/VideoSlotWithBetModesSession.js";
+import {VideoSlotWithMaxWinSession} from "../../session/videoslot/maxwin/VideoSlotWithMaxWinSession.js";
 import {BetModeDefinition} from "../../session/videoslot/betmode/BetModeDefinition.js";
 import {BetModesConfig} from "../../session/videoslot/betmode/BetModesConfig.js";
 import {FreeGamesForcedFeatureEntryHandler} from "../../session/videoslot/betmode/FreeGamesForcedFeatureEntryHandler.js";
@@ -94,6 +95,10 @@ export function createAnalysisSession(model: GameBlueprint, strips: string[][], 
         new PerModeForcedFeatureEntryHandler(new Map(wiring.buyFeatureModes.map(mode => [mode.id, new FreeGamesForcedFeatureEntryHandler(mode.forcedFreeGames)]))));
     const jackpot = model.mechanics?.jackpot;
     if (jackpot) session = new VideoSlotWithJackpotSession(session, [jackpot.pool.type === "fixed" ? new FixedJackpotPool(jackpot.pool.id, jackpot.pool.amount) : new AccumulatingJackpotPool(jackpot.pool.id, jackpot.pool.seedValue)], new PercentageOfBetJackpotContributor(jackpot.contribution.percentage), new SymbolCountJackpotTrigger(jackpot.trigger.symbolId, jackpot.trigger.minimumCount), new SingleTierJackpotAwarding());
+    // The authored max-win cap is a logical-round decorator in the generated runtime. Apply it at
+    // the same outermost boundary here so the validator exercises the payout the runtime actually
+    // installs instead of reporting a cap-less model it never runs.
+    if (model.maxWin !== undefined) session = new VideoSlotWithMaxWinSession(session, model.maxWin.value);
     return {session, start: () => {
         started = true;
     }};

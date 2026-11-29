@@ -54,7 +54,9 @@ export function StartingPointPanel({
                 </Group>
                 <Text size="xs" c="dimmed">
                     These reuse this draft&apos;s symbols and paytable; the 20-line option is a separate standard shape,
-                    not the three-line starter above.
+                    not the three-line starter above. Only the three-line starter has demo-balanced math: every
+                    standard shape is a structure-only demo, and its RTP is expected to be far above 100% until you
+                    retune the paytable or reel weights.
                 </Text>
             </Stack>
             <Group gap="xs" wrap="wrap" mt="xs" data-pokie-starting-point-actions>

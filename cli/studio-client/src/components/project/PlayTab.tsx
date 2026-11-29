@@ -695,7 +695,7 @@ export function PlayTab({
                             pendingRound
                                 ? "Finish the current paid round before starting a scenario search."
                                 : findFreeGamesReason ??
-                                  "Plays real spins at the selected bet until free games trigger; up to 2,000 spins are charged."
+                                  "Plays real spins at the selected bet until free games trigger; up to 2,000 spins are charged. The first trigger can settle at 0.00 — use Finish whole round to inspect the feature."
                         }
                         onClick={() => {
                             setPendingAction("findFreeGames");
@@ -708,6 +708,12 @@ export function PlayTab({
                 {pendingRound && (
                     <Text size="xs" c="dimmed" mt="xs">
                         Finish the current paid round before starting a scenario search.
+                    </Text>
+                )}
+                {findFreeGamesReason === undefined && (
+                    <Text size="xs" c="dimmed" mt="xs">
+                        Find free games stops at the first trigger. A trigger round can pay 0.00; use Finish
+                        whole round to inspect the complete feature.
                     </Text>
                 )}
                 {findSymbolWinReason === undefined && selectedSymbol === null && (availableSymbols?.length ?? 0) > 0 && (

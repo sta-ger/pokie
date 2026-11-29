@@ -13,7 +13,7 @@ import type {SessionStateSchema} from "../session/SessionStateRestoring.js";
 export function validateExecutableState(value: unknown, schema?: SessionStateSchema, customValidator?: (state: unknown) => void, partial?: boolean, live?: LiveSnapshotPolicy): void {
     partial = live?.partial ?? partial ?? false;
     if (schema !== undefined && (typeof schema !== "object" || schema === null ||
-        !["base", "seeded-video-slot", "free-games", "bet-modes", "hold-and-win", "jackpot", "feature-chains", "custom"].includes(schema.kind))) throw new Error("Unknown executable state schema.");
+        !["base", "seeded-video-slot", "free-games", "bet-modes", "hold-and-win", "jackpot", "feature-chains", "max-win", "custom"].includes(schema.kind))) throw new Error("Unknown executable state schema.");
     if (schema?.kind === "seeded-video-slot" && schema.rngCodec !== undefined && schema.rngCodec !== "portable-host") throw new Error("Unknown RNG state codec.");
     if (schema?.kind === "seeded-video-slot" && schema.screenGeometry) new ScreenProjection(schema.screenGeometry).getGeometry();
     if (schema?.kind === "custom") {
@@ -38,6 +38,11 @@ export function validateExecutableState(value: unknown, schema?: SessionStateSch
         else if (state.modifierState !== undefined) throw new Error("Unexpected modifier state.");
     }
     if (schema?.kind === "base" && Object.keys(state).length !== 0) throw new Error("Base-game state must be empty.");
+    if (schema?.kind === "max-win") {
+        if (!Number.isFinite(schema.maxWinMultiple) || schema.maxWinMultiple <= 0) throw new Error("Invalid max-win multiplier.");
+        if (typeof state.roundPaid !== "number" || !Number.isFinite(state.roundPaid) || state.roundPaid < 0 ||
+            typeof state.roundWin !== "number" || !Number.isFinite(state.roundWin) || state.roundWin < 0) throw new Error("Invalid max-win round accounting.");
+    }
     if (partial && schema?.kind === "seeded-video-slot" && (state.rngState === undefined) !== (state.reelStrips === undefined)) throw new Error("Partial seeded state must omit RNG and reels together.");
     if (!partial && schema?.kind === "seeded-video-slot" && state.rngState === undefined) throw new Error("Required seeded RNG snapshot is missing.");
     if (schema?.kind === "seeded-video-slot" && (!partial || state.reelStrips !== undefined) && (!Array.isArray(state.reelStrips) || state.reelStrips.length === 0 ||

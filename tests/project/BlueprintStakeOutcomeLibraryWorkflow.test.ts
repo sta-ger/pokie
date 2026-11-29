@@ -5,6 +5,7 @@ import {BlueprintStakeOutcomeLibraryWorkflow} from "../../src/project/BlueprintS
 import type {PokieGame} from "../../src/gamepackage/PokieGame.js";
 import type {PokieProject} from "../../src/project/PokieProject.js";
 import {PROJECT_TYPE_CAPABILITIES} from "../../src/project/ProjectCapabilities.js";
+import {createStarterGameBlueprint} from "../../cli/build/createStarterGameBlueprint.js";
 
 function tsPackageProject(rootPath: string): PokieProject {
     return {
@@ -61,5 +62,30 @@ describe("BlueprintStakeOutcomeLibraryWorkflow feature scope", () => {
         const prepared = await workflow.prepare(tsPackageProject(directory), {outcomeLibraryGeneration: {exact: true}});
 
         expect(prepared.sourceFeatures).toEqual(["freeGames"]);
+    });
+
+    it("loads a Blueprint with an authored max-win cap through the generated runtime", async () => {
+        const blueprint = createStarterGameBlueprint();
+        blueprint.info.id = "maxwin-outcome-library";
+        blueprint.info.name = "Max Win Outcome Library";
+        blueprint.maxWin = {value: 10, unit: "betMultiple"};
+        const blueprintPath = path.join(directory, "blueprint.json");
+        fs.writeFileSync(blueprintPath, JSON.stringify(blueprint));
+        const workflow = new BlueprintStakeOutcomeLibraryWorkflow(
+            "2.0.0",
+            (filePath) => JSON.parse(fs.readFileSync(filePath, "utf8")),
+        );
+        const prepared = await workflow.prepare(
+            {type: "blueprint", rootPath: blueprintPath, capabilities: PROJECT_TYPE_CAPABILITIES.blueprint, provenance: "test fixture"} as PokieProject,
+            {outcomeLibraryGeneration: {exact: true}},
+        );
+
+        // Before the generated-runtime namespace exposed VideoSlotWithMaxWinSession, loading this
+        // same Blueprint threw "VideoSlotWithMaxWinSession is not a constructor" and the Studio
+        // Outcome-table target became unavailable even though exact math and Simulation honored the cap.
+        expect(prepared.game.getConfigHash?.()).toMatch(/^sha256:/);
+        expect(prepared.game.getInfo().id).toBe("maxwin-outcome-library");
+        const session = prepared.game.createSession?.();
+        expect(session).toBeDefined();
     });
 });

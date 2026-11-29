@@ -1277,10 +1277,11 @@ function KeyNumbersCard({
                     )}
                     {wholeRoundMaxLabel !== undefined && (
                         <Text size="xs" c="dimmed" mt="sm" data-pokie-no-payout-cap="true">
-                            Studio does not apply a separate max-win payout cap.{" "}
+                            Studio does not add a market-wide payout cap beyond an authored Max win cap in Game
+                            basics.{" "}
                             {uncapped
-                                ? "The whole-round maximum is unbounded because free games have no hard cap. If your market requires a payout cap, apply it in the game integration and re-check the math."
-                                : "The whole-round figure above is a theoretical upper bound from the free-games cap, not a market max-win cap; apply a payout cap in the game integration if your market requires one."}
+                                ? "The whole-round maximum is unbounded because free games have no hard cap. If your market requires a payout cap, author one in Game basics or apply it in the game integration and re-check the math."
+                                : "The whole-round figure above is a theoretical upper bound from the free-games cap, not a market max-win cap; author a Max win cap in Game basics or apply a stricter market cap in the game integration and re-check the math."}
                         </Text>
                     )}
                     <Group gap="xs" mt="sm">

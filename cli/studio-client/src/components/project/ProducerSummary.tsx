@@ -7,7 +7,7 @@ import {errorMessage} from "../../domain/errorMessage";
 import type {ExactMathSummary} from "../../domain/exactMathSummary";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
 import {formatOneIn} from "../../domain/formatOneIn";
-import {describeSimulationReport, formatSimulationRtp, type SingleSimulationReportView} from "../../domain/interpret/Simulation";
+import {describeSimulationReport, formatSimulationRtp, simulationSupportsFreeGames, type SingleSimulationReportView} from "../../domain/interpret/Simulation";
 import {formatAnalysisNumber} from "../../../../../src/internal/formatAnalysisNumber";
 import type {SimulationReport} from "../../../../../src/reporting/SimulationReport.js";
 import type {SimulationReportSet} from "../../../../../src/reporting/SimulationReportSet.js";
@@ -135,12 +135,13 @@ export function ProducerSummary({
 
     const exactWholeRound = exact?.wholeRound === true;
     const sampleFreeGames = state.status === "ready" ? state.report.analytics?.lifecycle.freeGames : undefined;
+    const sampleFreeGamesSupported = state.status === "ready" && simulationSupportsFreeGames(state.report);
     const sampleTrigger = sampleFreeGames?.entryPerPaidRound.value;
     const sampleAverageWin = sampleFreeGames?.averageWin.value;
     const sampleAverageBet = state.status === "ready"
         ? state.report.averageBet ?? (state.report.rounds > 0 ? state.report.totalBet / state.report.rounds : undefined)
         : undefined;
-    const sampleAverageBonusWin = sampleAverageWin !== undefined && sampleAverageBet !== undefined && sampleAverageBet > 0
+    const sampleAverageBonusWin = sampleFreeGamesSupported && sampleAverageWin !== undefined && sampleAverageBet !== undefined && sampleAverageBet > 0
         ? sampleAverageWin / sampleAverageBet
         : undefined;
     const sampleBody = (
@@ -204,9 +205,9 @@ export function ProducerSummary({
                             value={`${state.report.maxWin.toFixed(2)}× bet`}
                         />
                     </SimpleGrid>
-                    {(sampleAverageBonusWin !== undefined || (exact?.freeGames === undefined && sampleTrigger !== undefined)) && (
+                    {(sampleAverageBonusWin !== undefined || (exact?.freeGames === undefined && sampleFreeGamesSupported && sampleTrigger !== undefined)) && (
                         <Group gap="lg" mt="sm" wrap="wrap" data-pokie-producer-sample-bonus="true">
-                            {exact?.freeGames === undefined && sampleTrigger !== undefined && (
+                            {exact?.freeGames === undefined && sampleFreeGamesSupported && sampleTrigger !== undefined && (
                                 <ProducerMetric
                                     label="Bonus frequency (sample)"
                                     value={`${(sampleTrigger * 100).toFixed(4)}% · 1 in ${formatOneIn(sampleTrigger)}`}

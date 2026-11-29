@@ -1548,6 +1548,11 @@ export function BlueprintEditorPage({
                                     setStarterModeNotice("ways");
                                     setStartingPointDismissed(true);
                                     mutateBlueprint((draft) => {
+                                        // Ways do not read the line table. Remove the dormant authored
+                                        // table here exactly as the 6×5 ways template does, so this
+                                        // standard shape starts without a "paylines ... has no effect"
+                                        // validation warning.
+                                        Reflect.deleteProperty(draft, "paylines");
                                         draft.winModel = {type: "ways"};
                                     });
                                     window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
@@ -1556,6 +1561,7 @@ export function BlueprintEditorPage({
                                     setStarterModeNotice("clusters");
                                     setStartingPointDismissed(true);
                                     mutateBlueprint((draft) => {
+                                        Reflect.deleteProperty(draft, "paylines");
                                         draft.winModel = {type: "clusters", minimumClusterSize: 5};
                                     });
                                     window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
@@ -1594,7 +1600,7 @@ export function BlueprintEditorPage({
                     {starterModeNotice !== undefined && (
                         <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} starter is a structural demo`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
                             {starterModeNotice === "lines20"
-                                ? "This applies the classic 20-line pattern to the 5×3 starter. It reuses the demo paytable and reel weights, so exact RTP is a starting point, not a market-ready result."
+                                ? "This applies the classic 20-line pattern to the 5×3 starter. It reuses the demo paytable and reel weights, and 20 lines pay many more combinations than the 3-line starter: exact RTP is expected to be far above 100% until you retune the paytable or reel weights. It is a starting point, not a market-ready result."
                                 : `This starter keeps the demo paytable and changes the layout/win model. Ways and clusters can pay far more combinations, so exact RTP will look unusual (often far above 100%) until you retune the paytable or reel weights.`}
                             {" "}Use <strong>Preview exact math</strong> below and treat this as a starting point, not a balanced game.
                             <Text size="xs" mt={4}>

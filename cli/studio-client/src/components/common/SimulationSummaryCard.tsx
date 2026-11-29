@@ -6,7 +6,7 @@ import {ErrorState} from "./ErrorState";
 import {AdvancedDisclosure} from "./AdvancedDisclosure";
 import {SimulationAssessment} from "./SimulationAssessment";
 import {VolatilityBandBadge} from "./VolatilityBandsControl";
-import {simulationScopeSuffix, type SingleSimulationReportView, type SimulationReportView} from "../../domain/interpret/Simulation";
+import {simulationScopeSuffix, simulationSupportsFreeGames, type SingleSimulationReportView, type SimulationReportView} from "../../domain/interpret/Simulation";
 import {formatOneIn} from "../../domain/formatOneIn";
 
 // Shared by the Run step's live elapsed-time readout and this card's duration readout -- one
@@ -28,7 +28,13 @@ export function formatElapsedMs(ms: number): string {
 export function SimulationFeatureSummary({view}: {view: SingleSimulationReportView}) {
     const freeGamesRow = view.breakdown?.find((row) => row.category === "freeGames");
     const freeGames = view.analytics?.lifecycle.freeGames;
-    if (freeGamesRow === undefined && freeGames === undefined) return null;
+    // The analytics envelope always carries a zero-valued freeGames lifecycle row. Showing it for
+    // a game that never declared the mechanic reads as "configured but never triggering", which is
+    // a different and much more alarming claim. Only render when the runtime supports the feature
+    // or the sample actually observed a free-games component.
+    const freeGamesSupported = simulationSupportsFreeGames(view);
+    if (freeGames === undefined && freeGamesRow === undefined) return null;
+    if (!freeGamesSupported && freeGamesRow === undefined) return null;
     const trigger = freeGames?.entryPerPaidRound.value;
     const averageWin = freeGames?.averageWin.value;
     const averageDuration = freeGames?.averageDuration.value;

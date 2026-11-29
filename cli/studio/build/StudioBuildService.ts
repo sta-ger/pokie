@@ -707,7 +707,11 @@ export class StudioBuildService {
         } else if (status === "cancelled") {
             this.jobService?.cancelled(record.id, {summary: "Build cancelled after staging cleanup.", detail: {result}}, {action: "rebuild", reason: "Rebuild the output from its captured target and destination."});
         } else {
-            this.jobService?.fail(record.id, result.status !== "ok" ? result.message : "Artifact build failed.", {action: "rebuild", reason: "Resolve the reported build problem and refresh the preview before rebuilding."}, {summary: "Artifact build failed.", detail: {result}});
+            // Keep the job card useful: "Artifact build failed" alone hid actionable destination
+            // conflicts (for example an existing PAR workbook) behind the technical detail disclosure.
+            const failureSummary = result.status !== "ok" ? result.message : "Artifact build failed.";
+            const recovery = result.status !== "ok" ? result.plan.diagnostic?.recovery : undefined;
+            this.jobService?.fail(record.id, failureSummary, {action: "rebuild", reason: recovery ?? "Resolve the reported build problem and refresh the preview before rebuilding."}, {summary: failureSummary, detail: {result}});
         }
     }
 
