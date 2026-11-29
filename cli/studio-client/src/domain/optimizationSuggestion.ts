@@ -5,6 +5,14 @@ type Evaluation = {
     measured?: number[];
 };
 
+// Paytable payouts may be decimal (the field itself says so), unlike counts such as free games or
+// match counts. When every evaluated payout happened to be an integer, rounding the interpolated
+// value back to an integer can land on a value that was already measured and hide the actually
+// reachable decimal between two candidates (for example 95% between payout 7 and 8).
+function allowsDecimalValue(path: string): boolean {
+    return (/^\/paytable\/[^/]+\/\d+$/).test(path);
+}
+
 /**
  * Estimate the next value of a single tunable field that would hit an exact target, using the
  * candidate evaluations the caller already has. This is deliberately only a hint: the estimate is
@@ -46,13 +54,26 @@ export function suggestNextTunableValue(
     const rawValue = left.x + (target - left.y) / slope;
     if (!Number.isFinite(rawValue) || rawValue <= 0) return undefined;
 
-    const integer = rounding === undefined ? unique.every((point) => Number.isInteger(point.x)) : rounding === 1;
-    let value: number;
-    if (rounding === undefined) {
-        value = integer ? Math.round(rawValue) : Math.round(rawValue * 100) / 100;
-    } else {
-        value = roundCandidateValue(rawValue, rounding);
+    const evaluated = (value: number): boolean => unique.some((point) => point.x === value);
+    if (rounding !== undefined) {
+        const value = roundCandidateValue(rawValue, rounding);
+        if (!evaluated(value)) return {value, integer: rounding === 1};
+        // A whole-number paytable candidate was already measured. The payout can still be a
+        // reachable decimal between two integer candidates; only paytable fields get that fallback.
+        if (rounding === 1 && allowsDecimalValue(path)) {
+            const decimal = Math.round(rawValue * 100) / 100;
+            if (!evaluated(decimal)) return {value: decimal, integer: false};
+        }
+        return undefined;
     }
-    if (unique.some((point) => point.x === value)) return undefined;
+
+    const integer = unique.every((point) => Number.isInteger(point.x));
+    let value = integer ? Math.round(rawValue) : Math.round(rawValue * 100) / 100;
+    if (evaluated(value)) {
+        if (!integer || !allowsDecimalValue(path)) return undefined;
+        value = Math.round(rawValue * 100) / 100;
+        if (evaluated(value)) return undefined;
+        return {value, integer: false};
+    }
     return {value, integer};
 }

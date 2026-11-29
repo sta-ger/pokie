@@ -34,6 +34,8 @@ export function BlueprintMathPreviewPanel({
     onRetryDisabled,
     onStatusChange,
     onOpenOverview,
+    onSaveAndTune,
+    saveAndTuneDisabledReason,
     onBalancePaytable,
     balancePaytablePending = false,
     balancePaytableNotice,
@@ -49,6 +51,10 @@ export function BlueprintMathPreviewPanel({
     /** Offered only for a failed saved-design load, never while the first read is still in flight. */
     onRetryDisabled?: () => void;
     onStatusChange?: (status: BlueprintMathPreviewStatus) => void;
+    /** Save the current design, then open Overview with Optimize math in view. */
+    onSaveAndTune?: () => void;
+    /** Why the save-and-tune action is unavailable in the current editor state. */
+    saveAndTuneDisabledReason?: string;
     /** Optional featureless-draft action: uniformly scale the paytable to a ~96% exact RTP. */
     onBalancePaytable?: () => void;
     balancePaytablePending?: boolean;
@@ -316,6 +322,24 @@ export function BlueprintMathPreviewPanel({
                         )}
                         <Metric label={freeGamesTotal !== undefined ? "Outcomes (paid spins)" : "Outcomes"} value={state.view.outcomeCount.toLocaleString("en-US")} />
                     </SimpleGrid>
+                    {onSaveAndTune !== undefined && (
+                        <QuickActions>
+                            <Button
+                                variant="default"
+                                onClick={onSaveAndTune}
+                                disabled={saveAndTuneDisabledReason !== undefined}
+                                data-pokie-save-and-tune="true"
+                            >
+                                Save and tune RTP
+                            </Button>
+                        </QuickActions>
+                    )}
+                    {onSaveAndTune !== undefined && (
+                        <Text size="xs" c="dimmed" mt={4}>
+                            Saves this design and opens Optimize math on Overview, where you can search for a target
+                            RTP.{saveAndTuneDisabledReason === undefined ? "" : ` ${saveAndTuneDisabledReason}`}
+                        </Text>
+                    )}
                     <Text size="xs" c="dimmed" mt="xs">
                         {mode === "saved"
                             ? "Preview only — this does not write the project's saved exact table. Use “Save exact outcome table” on Overview to keep these figures for Simulation, Replay and PAR."
