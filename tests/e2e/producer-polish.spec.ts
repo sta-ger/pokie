@@ -31,7 +31,7 @@ test("an exact table is reused across tabs and can suggest optimization candidat
     await page.getByRole("button", {name: "Use the starter"}).click();
     await page.getByLabel("Game id").fill("polish-cache-e2e");
     await page.getByLabel("Game name").fill("Polish Cache E2E");
-    await page.getByRole("button", {name: "Calculate exact math"}).click();
+    await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
     await page.getByRole("button", {name: "Create game design"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -130,7 +130,7 @@ test("an authored max-win cap is saved and used by exact math", async ({page}) =
     await expect(page.getByLabel("Max win cap")).toHaveValue("10");
     await page.getByRole("button", {name: "Create game design"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
-    await page.getByRole("button", {name: "Compute exact outcome table"}).click();
+    await page.getByRole("button", {name: "Save exact outcome table"}).click();
     await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 180_000});
     await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("Max win (× bet)");
     await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("10.0000");

@@ -186,7 +186,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                                             variant="default"
                                             mb={4}
                                             onClick={() => confirm(
-                                                `Make "${symbolId}" a wild and add one ${symbolId} stop to every literal reel? This changes the reel strips and RTP (and skips reels that already contain it). Use Calculate exact math afterwards.`,
+                                                `Make "${symbolId}" a wild and add one ${symbolId} stop to every literal reel? This changes the reel strips and RTP (and skips reels that already contain it). Use Preview exact math afterwards.`,
                                                 () => {
                                                     let result: ReturnType<typeof placeWildOnEveryReel> | undefined;
                                                     mutate((b) => {

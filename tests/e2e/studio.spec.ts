@@ -202,7 +202,7 @@ test("Glossary opens the bundled local documentation inside Studio", async ({pag
 
 test("Design Game previews exact math from the draft without saving a project", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Calculate exact math"}).click();
+    await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("Exact RTP", {exact: true})).toBeVisible({timeout: 60_000});
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible();
     await expect(page.getByText(/Draft only — nothing was saved/)).toBeVisible();
@@ -245,7 +245,7 @@ test("a transient exact-math preview failure retries once", async ({page}) => {
         await route.continue();
     });
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Calculate exact math"}).click();
+    await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
     expect(failedOnce).toBe(true);
 });
@@ -254,14 +254,14 @@ test("Create game design carries a draft exact-math preview into the saved proje
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
     await page.getByLabel("Game id").fill("auto-exact-e2e");
-    await page.getByRole("button", {name: "Calculate exact math"}).click();
+    await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeVisible({timeout: 60_000});
     await expect(page.getByText(/the project will compute its own exact outcome table/i)).toBeVisible();
     await page.getByRole("button", {name: "Create game design"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     // The generation progress and the missing-table empty state must never be shown at the same time.
     await expect(page.getByText(/No exact outcome table exists for this saved design yet/)).toHaveCount(0);
-    // No second "Compute exact outcome table" click: the saved project continues the draft preview itself.
+    // No second "Save exact outcome table" click: the saved project continues the draft preview itself.
     await expect(page.getByText("Exact outcome table generated", {exact: false}).first()).toBeVisible({
         timeout: 120_000,
     });
@@ -278,7 +278,7 @@ test("Game design previews exact math from the saved design, not an empty draft"
 
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await expect(page.getByText("Exact math preview for the saved design", {exact: true})).toBeVisible();
-    await page.getByRole("button", {name: "Calculate exact math", exact: true}).click();
+    await page.getByRole("button", {name: "Preview exact math", exact: true}).click();
 
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
     await expect(page.getByText(/must be a non-empty string/)).toHaveCount(0);
@@ -292,7 +292,7 @@ test("Overview exact math shows a planning estimate, live progress and a measure
     let polls = 0;
     try {
         await page.goto(`/#/project/${encodeURIComponent(file)}/overview`);
-        const compute = page.getByRole("button", {name: "Compute exact outcome table"});
+        const compute = page.getByRole("button", {name: "Save exact outcome table"});
         await expect(compute).toBeVisible({timeout: 90_000});
         await page.route("**/api/project/outcome-libraries/generate/estimate", (route) => route.fulfill({
             status: 200,
@@ -360,7 +360,7 @@ test("Overview exact math refuses an unsafe one-click enumeration and points to 
     const file = writeExactMathProject("large", 4, 28, 7);
     try {
         await page.goto(`/#/project/${encodeURIComponent(file)}/overview`);
-        await page.getByRole("button", {name: "Compute exact outcome table"}).click();
+        await page.getByRole("button", {name: "Save exact outcome table"}).click();
         await expect(page.getByText(/above Studio's one-click exact limit of 100,000/)).toBeVisible({timeout: 30_000});
         await expect(page.getByText(/Build\/Export → Outcome tables/)).toBeVisible();
         await expect(page.locator("[data-pokie-exact-progress]")).toHaveCount(0);
@@ -476,7 +476,7 @@ test("Design readiness checklist tracks every section and the remaining math ste
     await expect(simulation).toContainText("After creating the game design");
     await expect(par).toContainText("After creating the game design");
 
-    await page.getByRole("button", {name: "Calculate exact math"}).click();
+    await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(exactMath).toContainText("Ready", {timeout: 60_000});
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible();
 });
@@ -884,7 +884,7 @@ test.describe.serial("managed project labels", () => {
         await page.goto("/");
         await page.getByRole("button", {name: "Game design", exact: true}).click();
         await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
-        await page.getByRole("button", {name: "Calculate exact math"}).click();
+        await page.getByRole("button", {name: "Preview exact math"}).click();
         await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
 
         const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
@@ -893,7 +893,7 @@ test.describe.serial("managed project labels", () => {
         await payout.fill("10");
         await expect(page.getByText("Exact RTP", {exact: true})).toHaveCount(0);
 
-        await page.getByRole("button", {name: "Calculate exact math"}).click();
+        await page.getByRole("button", {name: "Preview exact math"}).click();
         await expect(page.getByText("100.6080%", {exact: true}).first()).toBeVisible({timeout: 60_000});
         await page.getByRole("button", {name: "Cancel", exact: true}).click();
     });
@@ -1243,7 +1243,7 @@ test.describe.serial("managed project labels", () => {
         await expect(exactHeading).toBeVisible({
             timeout: 90_000,
         });
-        await page.getByRole("button", {name: /^Compute exact outcome table$/}).click();
+        await page.getByRole("button", {name: /^Save exact outcome table$/}).click();
         // A small table can finish before the progress card is observable. The durable invariant is
         // the completed outcome count: Studio must never describe it as "unknown outcome records".
         await expect(page.getByText(/Exact · 3,125 distinct payout outcomes/)).toBeVisible({timeout: 120_000});
@@ -1358,7 +1358,7 @@ test.describe.serial("managed project labels", () => {
         // This test needs an exact table so the later Save can make it stale; when run alone (a
         // filtered invocation), compute one first instead of depending on a previous test's table.
         if (await page.getByText(/No exact outcome table exists for this saved design yet/).isVisible().catch(() => false)) {
-            await page.getByRole("button", {name: /^Compute exact outcome table$/}).click();
+            await page.getByRole("button", {name: /^Save exact outcome table$/}).click();
             await expect(page.getByText("At a glance", {exact: true}).first()).toBeVisible({timeout: 120_000});
         }
         await page.getByRole("button", {name: "Game design", exact: true}).click();
@@ -1379,7 +1379,7 @@ test.describe.serial("managed project labels", () => {
         await expect(firstChoice).toBeVisible({timeout: 60_000});
         await expect(firstChoice).toContainText(/last exact rebuild took|Typical rebuilds/);
         await firstChoice.getByRole("button", {name: "Later"}).click();
-        await expect(page.getByRole("button", {name: "Rebuild exact outcome table"})).toBeVisible({timeout: 30_000});
+        await expect(page.getByRole("button", {name: "Rebuild saved exact table"})).toBeVisible({timeout: 30_000});
 
         await page.getByRole("button", {name: "Game design", exact: true}).click();
         await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
@@ -1425,7 +1425,7 @@ test.describe.serial("managed project labels", () => {
         await page.goto("/");
         // The exact card may still be loading when the page first paints; wait for whichever action it
         // settles on instead of sampling visibility once and guessing wrong.
-        const exactAction = page.getByRole("button", {name: /^(Compute|Recompute|Rebuild) exact outcome table$/}).first();
+        const exactAction = page.getByRole("button", {name: /^(Save|Rebuild) (exact outcome table|saved exact table)$/}).first();
         await expect(exactAction).toBeVisible({timeout: 30_000});
         await exactAction.click();
         await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 120_000});
@@ -1478,7 +1478,7 @@ test.describe.serial("managed project labels", () => {
         await expect(summary.getByText(/Largest observed whole-round win/)).toBeVisible();
         await expect(summary.getByRole("link", {name: "Glossary: Hit frequency"})).toBeVisible();
         await expect(summary.getByRole("button", {name: "Open Simulation"})).toBeVisible();
-        const compute = page.getByRole("button", {name: /^(Compute|Recompute|Rebuild) exact outcome table$/}).first();
+        const compute = page.getByRole("button", {name: /^(Save|Rebuild) (exact outcome table|saved exact table)$/}).first();
         if (await compute.isVisible().catch(() => false)) await compute.click();
         const exactHeadline = page.locator('[data-pokie-exact-headline="true"]');
         await expect(exactHeadline).toBeVisible({timeout: 180_000});
@@ -1523,7 +1523,7 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
         .not.toBe("waiting");
     await expect(overview).toBeVisible({timeout: 90_000});
 
-    await page.getByRole("button", {name: "Compute exact outcome table"}).click();
+    await page.getByRole("button", {name: "Save exact outcome table"}).click();
     await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 240_000});
     await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("Hit frequency (paid spins)");
     await expect(page.locator('[data-pokie-exact-whole-round-column="true"]')).toContainText("Free-games trigger");
@@ -1615,7 +1615,7 @@ test("a hard free-games cap makes termination and total RTP explicit", async ({p
     await expect(page.getByText("Capped at 100 free games per feature", {exact: true})).toBeVisible();
     await page.getByRole("button", {name: "Create game design"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
-    await page.getByRole("button", {name: "Compute exact outcome table"}).click();
+    await page.getByRole("button", {name: "Save exact outcome table"}).click();
     await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Show free-games and RTP caveats", exact: true}).click();
     await expect(page.getByText("Free-games RTP included (capped)", {exact: true})).toBeVisible();
@@ -1903,7 +1903,7 @@ test("a featureless design reports whole-round exact math without uncapped free 
     await create.click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
-    const compute = page.getByRole("button", {name: "Compute exact outcome table"});
+    const compute = page.getByRole("button", {name: "Save exact outcome table"});
     await expect(compute).toBeVisible({timeout: 60_000});
     await compute.click();
     await expect(page.locator('[data-pokie-exact-scope="whole-round"]')).toBeVisible({timeout: 120_000});

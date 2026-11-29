@@ -97,7 +97,7 @@ export function WinModelFieldset({blueprint, mutate}: {blueprint: Record<string,
                     <Text size="sm">
                         This design still has the line-game paytable. {winModel.type === "ways" ? "Ways" : "Clusters"} can
                         pay that same symbol value on many more combinations, so exact total RTP can jump far above the
-                        line-game number. Calculate exact math, then retune the paytable or reels before treating this as
+                        line-game number. Preview exact math, then retune the paytable or reels before treating this as
                         a balanced game.
                     </Text>
                 </Alert>

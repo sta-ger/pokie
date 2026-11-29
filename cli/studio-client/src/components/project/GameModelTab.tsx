@@ -122,7 +122,7 @@ export function GameModelTab({
     const refreshRequestIdRef = useRef(0);
     const refreshControllerRef = useRef<AbortController | undefined>(undefined);
     // The view-mode exact-math panel needs the raw saved design, not the editable draft, which starts
-    // empty until an Edit click loads it. Keep a separate, read-only copy so "Calculate exact math"
+    // empty until an Edit click loads it. Keep a separate, read-only copy so "Preview exact math"
     // never sends a placeholder draft to the server.
     const [previewBlueprint, setPreviewBlueprint] = useState<unknown>();
     const [previewBlueprintError, setPreviewBlueprintError] = useState<string>();

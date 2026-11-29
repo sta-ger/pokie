@@ -185,7 +185,7 @@ export function BlueprintMathPreviewPanel({
             </Text>
             <QuickActions>
                 <Button onClick={calculate} loading={state.status === "loading"} disabled={disabledReason !== undefined}>
-                    Calculate exact math
+                    Preview exact math
                 </Button>
             </QuickActions>
             {disabledReason !== undefined && (
@@ -282,7 +282,7 @@ export function BlueprintMathPreviewPanel({
                     </SimpleGrid>
                     <Text size="xs" c="dimmed" mt="xs">
                         {mode === "saved"
-                            ? "Preview only — this does not write the project's saved exact table. Use “Compute exact outcome table” on Overview; it also saves the table for Simulation, Replay and PAR."
+                            ? "Preview only — this does not write the project's saved exact table. Use “Save exact outcome table” on Overview to keep these figures for Simulation, Replay and PAR."
                             : "Draft only — nothing was saved. Exact for the values currently applied to this draft."}
                     </Text>
                     {mode === "saved" && onOpenOverview !== undefined && (

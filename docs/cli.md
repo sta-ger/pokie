@@ -3411,11 +3411,11 @@ Home offers one editable design path, including loading an existing Blueprint. P
  rather than clearing the editor; any top-level field the Form doesn't know about survives every round trip
  unchanged. Studio automatically validates the current revision with the same `GameBlueprintValidator`
  used everywhere else, without touching disk.
- **Calculate exact math** in the **Draft exact math preview** section runs one complete enumeration of the current
+ **Preview exact math** in the **Draft exact math preview** section runs one complete enumeration of the current
  draft and reports exact RTP, hit frequency, volatility, max win, and outcome count without saving a project; a
  draft above the 25,000-combination preview cap gets an actionable explanation instead of a sampled number. Save
  keeps that preview visible for the saved design, but it is still a preview. The saved project's Overview
- **Exact math** card, generated with **Compute exact outcome table**, writes the stored table and also exposes
+ **Exact math** card, generated with **Save exact outcome table**, writes the stored table and also exposes
  event-level probabilities (for example `A × 5` or a scatter count), not only the total-payout distribution. Exact math enumerates paid entry spins: a free-game trigger is recorded, but
  the later free-game wins are outside that paid-spin RTP, and the card labels that scope and points to Simulation
  for total RTP. Load/Save-by-path, the raw JSON view, and PAR import are tucked behind **Show advanced options (file

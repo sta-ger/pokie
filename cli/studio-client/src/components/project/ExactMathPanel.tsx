@@ -945,7 +945,7 @@ export function ExactMathPanel({
                 )}
                 <Group>
                     <Button variant="default" size="xs" onClick={start} loading={starting || active}>
-                        Recompute exact outcome table
+                        Rebuild saved exact table
                     </Button>
                 </Group>
             </Stack>
@@ -988,7 +988,7 @@ export function ExactMathPanel({
                             </Button>
                         </Group>
                         <Text size="xs" c="dimmed" mt={4}>
-                            Later leaves the old table unavailable until you choose Rebuild exact outcome table.
+                            Later leaves the old table unavailable until you choose Rebuild saved exact table.
                         </Text>
                     </Alert>
                 ) : (
@@ -1004,11 +1004,11 @@ export function ExactMathPanel({
                             <>
                                 <Group>
                                     <Button onClick={start} loading={starting || active}>
-                                        {stale ? "Rebuild exact outcome table" : "Compute exact outcome table"}
+                                        {stale ? "Rebuild saved exact table" : "Save exact outcome table"}
                                     </Button>
                                 </Group>
                                 <Text size="xs" c="dimmed">
-                                    Computing also saves the table, so Simulation, Replay and PAR can use it.
+                                    Saving computes the table and stores it, so Simulation, Replay and PAR can use it.
                                 </Text>
                             </>
                         )}
@@ -1038,7 +1038,7 @@ export function ExactMathPanel({
                     </Button>
                     {!(/above the exact limit|outcome space is too large/i).test(view.message) && (
                         <Button variant="default" size="xs" onClick={start} loading={starting || active}>
-                            Compute exact outcome table
+                            Save exact outcome table
                         </Button>
                     )}
                 </Group>

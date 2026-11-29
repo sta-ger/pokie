@@ -1595,7 +1595,7 @@ export function BlueprintEditorPage({
                             {starterModeNotice === "lines20"
                                 ? "This applies the classic 20-line pattern to the 5×3 starter. It reuses the demo paytable and reel weights, so exact RTP is a starting point, not a market-ready result."
                                 : `This starter keeps the demo paytable and changes the layout/win model. Ways and clusters can pay far more combinations, so exact RTP will look unusual (often far above 100%) until you retune the paytable or reel weights.`}
-                            {" "}Use <strong>Calculate exact math</strong> below and treat this as a starting point, not a balanced game.
+                            {" "}Use <strong>Preview exact math</strong> below and treat this as a starting point, not a balanced game.
                             <Text size="xs" mt={4}>
                                 <Anchor component="button" type="button" onClick={() => setStarterModeNotice(undefined)}>Dismiss</Anchor>
                             </Text>

@@ -660,9 +660,9 @@ export function ReplayTab({
             {savedExactMathStale && (
                 <Alert color="yellow" variant="light" title="The saved design changed after its exact outcome table was generated" mb="md">
                     <Text size="sm">
-                        A round recorded before that change may not reproduce against the current design. Recompute exact
-                        math on Overview, or record a new round against the current design. Inspection of recorded
-                        rounds below still works.
+                        A round recorded before that change may not reproduce against the current design. Save the exact
+                        outcome table again on Overview, or record a new round against the current design. Inspection of
+                        recorded rounds below still works.
                     </Text>
                 </Alert>
             )}

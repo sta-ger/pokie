@@ -933,7 +933,7 @@ export function SimulationTab({
                             {outcome.kind === "completed" && !historicalResult && (exactMathView?.status === "missing" || exactMathView?.status === "stale") && (
                                 <Text size="xs" c="dimmed" mt="sm">
                                     {exactMathView.status === "stale" ? "The exact library is stale for this saved design." : "No exact library exists for this saved design yet."}{" "}
-                                    Compute exact outcome table on Overview to compare it with this sample.
+                                    Save exact outcome table on Overview to compare it with this sample.
                                 </Text>
                             )}
                             <QuickActions>

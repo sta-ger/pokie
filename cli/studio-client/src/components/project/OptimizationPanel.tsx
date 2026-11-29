@@ -1199,7 +1199,7 @@ export function OptimizationPanel({
                                             ? ` Current exact values: paid-spin ${(exactPaidRtp * 100).toFixed(
                                                 4,
                                             )}%, whole-round ${(exactTotalRtp * 100).toFixed(4)}%.`
-                                            : " Compute exact outcome table on Overview to see both current values here."}
+                                            : " Save exact outcome table on Overview to see both current values here."}
                                     </Text>
                                     {paidScopeAfterFeatures && (
                                         <Button

@@ -72,7 +72,7 @@ function blueprintMathBadge(
         scope: "math",
         label: "Math: draft not checked",
         color: "gray",
-        detail: "This editable draft has no exact preview yet. A saved project's exact table (if any) does not apply to these edits. Use Calculate exact math to check the draft.",
+        detail: "This editable draft has no exact preview yet. A saved project's exact table (if any) does not apply to these edits. Use Preview exact math to check the draft.",
     };
 }
 
@@ -150,7 +150,7 @@ export function describeProjectValidationScopes(
             scope: "math",
             label: "Math: not checked",
             color: "gray",
-            detail: "No exact outcome table exists for this saved design yet. Use Compute exact outcome table on Overview, or Simulation for a sampled estimate. The structural check does not establish RTP or payout balance.",
+            detail: "No exact outcome table exists for this saved design yet. Use Save exact outcome table on Overview, or Simulation for a sampled estimate. The structural check does not establish RTP or payout balance.",
         };
     }
     return [structure, math];
