@@ -121,6 +121,9 @@ describe("CLI workflow (integration): first-class random game generation", () =>
             const blueprint = JSON.parse(fs.readFileSync(blueprintPath, "utf-8")) as GameBlueprint;
             expect(blueprint.winModel?.type).toBe("clusters");
             expect(blueprint.info.description).toContain("variant RTP calibrated");
+            const printed = (console.log as jest.Mock).mock.calls.map((call) => call[0]).join("\n");
+            expect(printed).toContain("two-pass 1,000 + 5,000-spin preview");
+            expect(printed).toContain("generous entry-tier warnings are expected after RTP calibration");
             const rtp = await simulateRtp(blueprint, 10_000);
             expect(rtp).toBeGreaterThanOrEqual(0.85);
             expect(rtp).toBeLessThanOrEqual(1.1);

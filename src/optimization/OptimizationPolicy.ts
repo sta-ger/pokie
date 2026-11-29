@@ -52,11 +52,11 @@ export type OptimizationStatus =
 export type OptimizationDiagnostic = {path: string; message: string};
 /** Live exact-evaluation telemetry; never authority for a candidate or publication. */
 export type OptimizationWorkProgress = {
-    stage: "Enumerating reel stops" | "Generating outcomes" | "Verifying executable";
+    stage: "Enumerating reel stops" | "Generating outcomes" | "Evaluating cached screens" | "Verifying executable";
     current: string;
     /** Absent when deduplicated outcome population is not yet known. */
     total?: string;
-    unit: "raw draws" | "outcomes" | "checks";
+    unit: "raw draws" | "outcomes" | "screens" | "checks";
 };
 /** Exact paid-entry attribution for one measured population; feature RTP remains in `measured`. */
 export type OptimizationContributionEvidence = {

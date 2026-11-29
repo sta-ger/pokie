@@ -84,6 +84,7 @@ describe("OptimizeCommand progress", () => {
         expect(printed).toContain("2 candidate(s) at most");
         expect(printed).toContain("Optimize: 1/2 candidate(s) measured");
         expect(printed).toContain("remaining");
+        expect(printed).not.toContain("Optimize warning");
     });
 
     it("keeps stderr machine-readable with --progress", async () => {

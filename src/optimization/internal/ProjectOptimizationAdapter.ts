@@ -57,6 +57,8 @@ import type {
 import {analyzeWeightedOutcomeWins} from "../../weightedoutcome/WeightedOutcomeWinAnalysis.js";
 import {copyPackage, digest, inventory, jsonHash, paytablePaths, readJson, tunablePaths, writeJson} from "./optimizationData.js";
 import {computeFreeGamesExactRtp} from "../../weightedoutcome/computeFreeGamesExactRtp.js";
+import {ForcedSymbolsCombinationsGenerator} from "../../weightedoutcome/generate/internal/ForcedSymbolsCombinationsGenerator.js";
+import type {WinEvaluationResult} from "../../session/videoslot/winevaluation/WinEvaluationResult.js";
 
 type NativeOutcome = {
     weight: OptimizationScalar;
@@ -74,6 +76,27 @@ type OptimizationSamplingOptions = {signal?: AbortSignal; workerEntryUrl?: URL; 
 export type OptimizationMeasurement = {
     metrics: number[];
     contributions?: OptimizationContributionEvidence;
+};
+type ExactScreenEntry = {
+    readonly screen: readonly (readonly string[])[];
+    readonly weight: number;
+};
+type ExactScreenCache = {
+    readonly key: string;
+    readonly entries: readonly ExactScreenEntry[];
+};
+type ContributionTally = {
+    symbolId?: string;
+    weightedWin: number;
+    hitWeight: number;
+    outcomeCount: number;
+};
+type EventTally = ContributionTally & {
+    label: string;
+    winType: string;
+    winId: string;
+    kind: "line" | "scatter" | "other";
+    matchCount?: number;
 };
 export interface ProjectOptimizationAdapting {
     model: unknown;
@@ -241,6 +264,7 @@ async function measureGame(
     signal?: AbortSignal,
     onValidationWork?: (count: number) => void,
     onProgress?: (progress: OptimizationWorkProgress) => void,
+    captureScreens?: (entries: readonly ExactScreenEntry[]) => void,
 ): Promise<OptimizationMeasurement> {
     try {
         cancelled(signal);
@@ -270,11 +294,268 @@ async function measureGame(
         });
         if (result.diagnostics.strategy !== "exact") throw new OptimizationUnsupportedError("Sampled analysis cannot prove an exact target.");
         onProgress?.({stage: "Generating outcomes", current: String(result.library.outcomes.length), total: String(result.library.outcomes.length), unit: "outcomes"});
+        captureScreens?.(result.library.outcomes.map((outcome) => ({
+            screen: outcome.record.generatedScreen ?? outcome.record.screen,
+            weight: outcome.weight,
+        })));
         return measureLibrary([...result.library.outcomes], "optimization", targets, policy, blueprint.mechanics?.freeGames?.maxFreeGames);
     } finally {
         if (game.release) await releaseOwnedRuntime(() => game.release!());
     }
 }
+function exactScreenCacheKey(model: GameBlueprint): string {
+    return JSON.stringify({
+        reels: model.reels,
+        rows: model.rows,
+        symbols: model.symbols,
+        reelStrips: model.reelStrips,
+        winModel: model.winModel,
+        screenGeometry: model.screenGeometry,
+    });
+}
+
+/**
+ * The exact paytable-tuning fast path. Reel screens and their weights do not depend on the paytable, so
+ * the first candidate's full exact library seeds a cache; subsequent paytable candidates are evaluated
+ * over the same screens through one reused session. Metrics and contribution rows are computed from that
+ * exact population, without rebuilding a RoundRecord and outcome library for every candidate.
+ */
+async function measureCachedScreens(
+    model: GameBlueprint,
+    entries: readonly ExactScreenEntry[],
+    targets: MathTarget[],
+    policy: OptimizationPolicy,
+    signal?: AbortSignal,
+    onProgress?: (progress: OptimizationWorkProgress) => void,
+): Promise<OptimizationMeasurement> {
+    cancelled(signal);
+    if (entries.length === 0) throw new OptimizationUnsupportedError("Exact screen cache is empty.");
+    const game = createTunableBlueprintGame(model);
+    try {
+        const forced = new ForcedSymbolsCombinationsGenerator<string>([]);
+        const session = game.createExactEnumerationSession!(forced);
+        session.setBet(policy.stake);
+        const initialCredits = session.getCreditsAmount();
+        const totalWeight = entries.reduce((sum, entry) => sum + entry.weight, 0);
+        if (!(totalWeight > 0)) throw new OptimizationUnsupportedError("Exact screen cache has no positive weight.");
+        let weightedPayout = 0;
+        let weightedSquare = 0;
+        let hitWeight = 0;
+        let maxMultiplier = 0;
+        const payoutWeights = new Map<number, number>();
+        const lineTallies = new Map<string, ContributionTally>();
+        const symbolTallies = new Map<string, ContributionTally>();
+        const eventTallies = new Map<string, EventTally>();
+        const total = entries.length;
+        onProgress?.({stage: "Evaluating cached screens", current: "0", total: String(total), unit: "screens"});
+        for (let index = 0; index < total; index++) {
+            if ((index & 1023) === 0) cancelled(signal);
+            const entry = entries[index]!;
+            forced.setGrid(entry.screen as string[][]);
+            session.setCreditsAmount(initialCredits);
+            session.play();
+            const multiplier = session.getWinAmount() / policy.stake;
+            weightedPayout += entry.weight * multiplier;
+            weightedSquare += entry.weight * multiplier * multiplier;
+            if (multiplier > 0) hitWeight += entry.weight;
+            if (multiplier > maxMultiplier) maxMultiplier = multiplier;
+            payoutWeights.set(multiplier, (payoutWeights.get(multiplier) ?? 0) + entry.weight);
+            accumulateExactContributions(session.getWinEvaluationResult(), entry.weight, lineTallies, symbolTallies, eventTallies);
+            if ((index & 2047) === 0 || index + 1 === total) {
+                onProgress?.({stage: "Evaluating cached screens", current: String(index + 1), total: String(total), unit: "screens"});
+            }
+        }
+        const rtp = weightedPayout / totalWeight;
+        const variance = Math.max(0, weightedSquare / totalWeight - rtp * rtp);
+        const standardDeviation = Math.sqrt(variance);
+        const hitFrequency = hitWeight / totalWeight;
+        const metrics = targets.map((target) => {
+            switch (target.metric) {
+                case "rtp":
+                    return rtp;
+                case "volatility":
+                    return target.unit === "variance" ? variance : standardDeviation;
+                case "hitFrequency":
+                    return hitFrequency;
+                case "featureFrequency":
+                    return 0;
+                case "distribution":
+                    return [...payoutWeights.entries()].reduce((sum, [multiplier, weight]) => {
+                        if (multiplier < target.bucket!.min) return sum;
+                        if (target.bucket!.max !== null && multiplier >= target.bucket!.max) return sum;
+                        return sum + weight / totalWeight;
+                    }, 0);
+                case "maxWin":
+                    return target.unit === "currency" ? maxMultiplier * policy.stake : maxMultiplier;
+                default:
+                    throw new OptimizationUnsupportedError("Unknown metric.");
+            }
+        });
+        // Distribution needs the per-screen multipliers, which the main loop above did not retain. A second
+        // pass would defeat the fast path's purpose, so retain only the bucket totals while looping.
+        return {
+            metrics,
+            contributions: buildExactContributionEvidence(lineTallies, symbolTallies, eventTallies, totalWeight, policy.stake, rtp),
+        };
+    } finally {
+        await releaseOwnedRuntime(() => game.release!());
+    }
+}
+
+function accumulateExactContributions(
+    evaluation: WinEvaluationResult<string>,
+    weight: number,
+    lineTallies: Map<string, ContributionTally>,
+    symbolTallies: Map<string, ContributionTally>,
+    eventTallies: Map<string, EventTally>,
+): void {
+    const seenLines = new Set<string>();
+    const seenSymbols = new Set<string>();
+    const seenEvents = new Set<string>();
+    for (const component of evaluation.getWinComponents()) {
+        const type = component.getType();
+        const id = component.getId();
+        const symbolId = component.getSymbolId();
+        const winAmount = component.getWinAmount();
+        const metadata = component.getMetadata();
+        const winningPositions = component.getWinningPositions();
+        const metadataCount = typeof metadata.count === "number" ? metadata.count : undefined;
+        const matchCount = metadataCount ?? (Array.isArray(metadata.symbolsPositions)
+            ? metadata.symbolsPositions.length
+            : winningPositions.length);
+        if (type === "line") {
+            const key = `line:${id}:${symbolId ?? ""}`;
+            const tally = lineTallies.get(key) ?? {symbolId, weightedWin: 0, hitWeight: 0, outcomeCount: 0};
+            tally.weightedWin += weight * winAmount;
+            if (!seenLines.has(key)) {
+                tally.hitWeight += weight;
+                tally.outcomeCount++;
+                seenLines.add(key);
+            }
+            lineTallies.set(key, tally);
+        }
+        let symbolKey: string | undefined;
+        if (symbolId !== undefined) {
+            symbolKey = `symbol:${symbolId}`;
+        } else if (type !== "line") {
+            symbolKey = `symbol:${type}:${id}`;
+        }
+        if (symbolKey !== undefined) {
+            const tally = symbolTallies.get(symbolKey) ?? {symbolId, weightedWin: 0, hitWeight: 0, outcomeCount: 0};
+            tally.weightedWin += weight * winAmount;
+            if (!seenSymbols.has(symbolKey)) {
+                tally.hitWeight += weight;
+                tally.outcomeCount++;
+                seenSymbols.add(symbolKey);
+            }
+            symbolTallies.set(symbolKey, tally);
+        }
+        const event = describeExactEvent(type, id, symbolId, matchCount ?? undefined);
+        const eventTally = eventTallies.get(event.key) ?? {
+            label: event.label,
+            winType: type,
+            winId: id,
+            kind: event.kind,
+            ...(symbolId === undefined ? {} : {symbolId}),
+            ...(matchCount === undefined ? {} : {matchCount}),
+            weightedWin: 0,
+            hitWeight: 0,
+            outcomeCount: 0,
+        };
+        eventTally.weightedWin += weight * winAmount;
+        if (!seenEvents.has(event.key)) {
+            eventTally.hitWeight += weight;
+            eventTally.outcomeCount++;
+            seenEvents.add(event.key);
+        }
+        eventTallies.set(event.key, eventTally);
+    }
+}
+
+function describeExactEvent(type: string, id: string, symbolId: string | undefined, matchCount: number | undefined): {key: string; label: string; kind: "line" | "scatter" | "other"} {
+    if (type === "line") {
+        const identity = symbolId ?? id;
+        return {key: `line:${identity}:${matchCount ?? ""}`, label: matchCount === undefined ? `${identity} line win` : `${identity} × ${matchCount}`, kind: "line"};
+    }
+    if (type === "scatter") {
+        const identity = symbolId ?? id;
+        return {key: `scatter:${identity}:${matchCount ?? ""}`, label: matchCount === undefined ? `Scatter ${identity}` : `Scatter ${identity} × ${matchCount}`, kind: "scatter"};
+    }
+    return {key: `other:${type}:${id}`, label: humanizeExactIdentifier(type), kind: "other"};
+}
+
+function humanizeExactIdentifier(value: string): string {
+    const spaced = value.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim();
+    if (spaced.length === 0) return value;
+    return spaced[0]!.toUpperCase() + spaced.slice(1).toLowerCase();
+}
+
+function buildExactContributionEvidence(
+    lineTallies: Map<string, ContributionTally>,
+    symbolTallies: Map<string, ContributionTally>,
+    eventTallies: Map<string, EventTally>,
+    totalWeight: number,
+    stake: number,
+    rtp: number,
+): OptimizationContributionEvidence {
+    const line = contributionTable(lineTallies, totalWeight, stake, "line", 12);
+    const symbol = contributionTable(symbolTallies, totalWeight, stake, "symbol", 12);
+    const events = eventTable(eventTallies, totalWeight, stake, 12);
+    return {scope: "paid-entry", paidEntryRtp: rtp, line, symbol, events, truncated: line.truncated || symbol.truncated || events.truncated};
+}
+
+function contributionTable(
+    tallies: Map<string, ContributionTally>,
+    totalWeight: number,
+    stake: number,
+    kind: "line" | "symbol",
+    maxRows: number,
+): {entries: {kind: "line" | "symbol"; key: string; label: string; symbolId?: string; rtpContribution: number; hitFrequency: number; outcomeCount: number}[]; truncated: boolean} {
+    const entries = [...tallies.entries()].map(([key, tally]) => {
+        let label: string;
+        if (kind === "line") {
+            const lineId = key.split(":")[1] ?? key;
+            const lineNumber = Number.isInteger(Number(lineId)) && lineId.length > 0 ? String(Number(lineId) + 1) : lineId;
+            label = tally.symbolId === undefined ? `Line ${lineNumber}` : `Line ${lineNumber} · ${tally.symbolId}`;
+        } else {
+            label = tally.symbolId ?? key.replace(/^symbol:/, "");
+        }
+        return {
+            kind,
+            key,
+            label,
+            ...(tally.symbolId === undefined ? {} : {symbolId: tally.symbolId}),
+            rtpContribution: tally.weightedWin / totalWeight / stake,
+            hitFrequency: tally.hitWeight / totalWeight,
+            outcomeCount: tally.outcomeCount,
+        };
+    });
+    entries.sort((left, right) => right.rtpContribution - left.rtpContribution || left.key.localeCompare(right.key));
+    return {entries: entries.slice(0, maxRows), truncated: entries.length > maxRows};
+}
+
+function eventTable(
+    tallies: Map<string, EventTally>,
+    totalWeight: number,
+    stake: number,
+    maxRows: number,
+): {entries: {kind: "line" | "scatter" | "other"; key: string; label: string; winType: string; winId: string; symbolId?: string; matchCount?: number; probability: number; rtpContribution: number; outcomeCount: number}[]; truncated: boolean} {
+    const entries = [...tallies.entries()].map(([key, tally]) => ({
+        kind: tally.kind,
+        key,
+        label: tally.label,
+        winType: tally.winType,
+        winId: tally.winId,
+        ...(tally.symbolId === undefined ? {} : {symbolId: tally.symbolId}),
+        ...(tally.matchCount === undefined ? {} : {matchCount: tally.matchCount}),
+        probability: tally.hitWeight / totalWeight,
+        rtpContribution: tally.weightedWin / totalWeight / stake,
+        outcomeCount: tally.outcomeCount,
+    }));
+    entries.sort((left, right) => right.rtpContribution - left.rtpContribution || left.key.localeCompare(right.key));
+    return {entries: entries.slice(0, maxRows), truncated: entries.length > maxRows};
+}
+
 function assertContract(contract: DeclaredPackageTuningContract): void {
     if (
         contract?.version !== "pokie.tuning.v1" ||
@@ -522,6 +803,7 @@ export async function acquireOptimizationAdapter(
     const writable = contract?.paths ?? wasmContract?.paths ?? allowedPaths;
     if (writable.some((field) => !allowedPaths.includes(field))) throw new OptimizationUnsupportedError("Tuning contract grants an unsupported writable field.");
     if (policy.tunables.some((field) => field.values.some((value) => typeof value !== "number"))) throw new OptimizationUnsupportedError("Tunable values must be numbers.");
+    const exactScreenCacheHolder: {value?: ExactScreenCache} = {};
     return {
         model: blueprint,
         writable,
@@ -651,6 +933,32 @@ export async function acquireOptimizationAdapter(
                 }
             }
             if (project.type === "wasm") await verifyWasmExecutable(file, model, requested, signal, undefined, onProgress);
+            const fastExact = (project.type === "blueprint" || project.type === "parWorkbook") &&
+                model.reelStrips !== undefined &&
+                model.reelSequences === undefined &&
+                !Object.values(model.mechanics ?? {}).some((mechanic) => mechanic !== undefined);
+            if (fastExact) {
+                const key = exactScreenCacheKey(model);
+                if (exactScreenCacheHolder.value?.key === key) {
+                    return measureCachedScreens(model, exactScreenCacheHolder.value.entries, targets, requested, signal, onProgress);
+                }
+                const capture: ExactScreenEntry[] = [];
+                const measurement = await measureGame(
+                    createTunableBlueprintGame(model),
+                    model,
+                    targets,
+                    requested,
+                    signal,
+                    undefined,
+                    onProgress,
+                    (entries) => capture.push(...entries),
+                );
+                // Candidate measurement is sequential inside ProjectOptimizationService; this holder is the
+                // per-run cache shared by that sequence, not a cross-run or cross-project cache.
+                // eslint-disable-next-line require-atomic-updates
+                exactScreenCacheHolder.value = {key, entries: capture};
+                return measurement;
+            }
             return measureGame(createTunableBlueprintGame(model), model, targets, requested, signal, undefined, onProgress);
         },
     };
