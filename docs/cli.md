@@ -131,7 +131,9 @@ declared); and the destination file. A given `<name>` *pre-fills* the id/name qu
 requiring it to be typed. Once every question is answered, it runs a real math preview and prints the resulting
 blueprint for confirmation before writing anything. Designs within the 25,000-outcome preview cap
 show exact paid-spin/total RTP; larger designs show a deterministic 5,000-spin sampled estimate,
-explicitly marked `not exact`.
+explicitly marked `not exact`. The same preview also prints warnings before the Save prompt for RTP above 100%,
+hit frequency below 10%, a sampled 95% interval wider than ±10 percentage points, and free games that can
+retrigger without a `maxFreeGames` cap.
 
 ```
 Preview:
@@ -553,7 +555,9 @@ any generated/reused Outcome intermediate without writing it.
 
 A `blueprint` → `tsPackage` conversion is the classic "generate a game package from a `GameBlueprint`" path,
 described in full below. Blueprint → PAR Workbook freezes generated, weighted, or default reels as a deterministic
-literal snapshot in the workbook; the source Blueprint remains unchanged. Blueprint and package sources can also create or reuse their managed compatible Outcome
+literal snapshot in the workbook; the source Blueprint remains unchanged. Reimporting that workbook preserves each
+reel's symbol multiset and therefore its probability distribution, but not necessarily the generated strip order:
+a seeded trace may differ from the original Blueprint even when the math distribution is unchanged. Blueprint and package sources can also create or reuse their managed compatible Outcome
 Library before producing an Outcome Library or Stake Engine output. Small finite reel-stop spaces are enumerated
 exactly. To keep a newcomer-created large Blueprint usable on Node's normal memory limit, a larger managed
 Blueprint/package export automatically writes a deterministic, labelled capped-coverage library (5,000 draws;
@@ -1873,6 +1877,8 @@ Options:
 - `--brief` — keep the default human-readable summary to headline metrics (RTP, interval, hit frequency,
  volatility, max win, warnings) and omit the per-line/symbol analytics and breakdown sections. Use
  `pokie report <report.json> --format markdown` when the full appendix is wanted.
+- `--quiet` — suppress normal stdout and the destination notice. Requires `--out <file>`, so the report is still
+ written; intended for scripted runs that consume the saved JSON and the exit code.
 - `--min-rounds <number>`, `--rtp-tolerance <number>`, `--check-interval <number>`, `--stable-checks <number>` —
  opt-in adaptive early stop. See [Adaptive early stop (convergence)](#adaptive-early-stop-convergence) below.
 
@@ -2215,6 +2221,8 @@ Options:
  either input path. When an input is an Outcome library folder or Stake Engine export, it also refuses destinations
  inside that source directory (including symlink aliases), so choose a new unused path (or inspect and remove an old
  diff the round record yourself) before retrying.
+- `--quiet` — suppress normal stdout (summary or JSON) and the destination notice. Requires `--out <file>`, so the
+ result remains available; use it for scripted runs that only care about the exit code and the saved artifact.
 
 The human-readable summary looks like:
 

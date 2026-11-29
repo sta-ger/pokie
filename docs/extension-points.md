@@ -111,6 +111,28 @@ It holds no state of its own — just `protected readonly baseSession` and one d
 member — so overriding a method or two is all you need to write. Both `VideoSlotWithFreeGamesSession` and
 `VideoSlotWithResizableGridSession` are built this way — read either as a worked example.
 
+### Custom decorator state: live, network and durable are different promises
+
+A decorator that adds its own counters (a streak meter, a collection pot, a prize-wheel history) is ordinary
+consumer code. POKIE will run it for live play, simulation and an injected network serializer, but the base
+session's codec does **not** automatically cover the decorator's hidden state:
+
+- **Live and simulation only** — override `play()`, `getWinAmount()` and `getWinEvaluationResult()`, and inject
+  a serializer (for example a `VideoSlotSessionSerializer` subclass) if the client needs to see the extra state.
+  `LegacyWinComponent` makes the extra payout explainable to simulation, reports and replay.
+- **Rollback** — if you change decorator state during a round, override `createStepRollback()` (or restore it in
+  your own `play()` failure path) so a rejected step cannot leave a half-counted meter behind.
+- **Durable recovery** — the session must implement a complete codec, the package must declare
+  `getSessionStateSchema()`, restore validation must run in `validateLiveSessionState()` (or the custom schema
+  validator), and execution must go through `SessionRuntime`/`SpinCommandHandler`. Do not inherit the base schema
+  and claim durability for state it cannot encode. A package that omits the schema deliberately stays live-only.
+- **Simulation categories** — `getSimulationCategory()` is asked *before* the next `play()`. Return an empty
+  string when the decorator has no opinion for that round, and let the base/free-games fallback decide.
+
+See [Game Session & Configuration](game-session.md#headless-commands-and-repository-ownership) for the
+transactional boundary and [Network Serialization](serialization.md#executable-repository-records) for the
+capture/recovery interfaces.
+
 ## Headless runtime interface
 
 The public root exports `SessionRuntimeHandling`, `SessionRuntime`, `SessionCommand`, `SessionCommandResult`, `RepositoryCommandHandling`, `RepositoryCommand`, `GameSessionIdentity`, `SessionStateRestoring`, `SpinCommandHandler`, and the existing repository/codec interfaces. Compose these around `PokieGame` and injected `GameSessionHandling` collaborators; no private imports or new package subpath are required. Custom durable sessions explicitly promise a complete codec and validate opaque state before recovery; built-in subclasses do not inherit a completeness promise for added hidden state.

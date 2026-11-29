@@ -310,7 +310,7 @@ export class CreateCommand implements CliCommandHandling {
 
     private async printPreview(blueprint: GameBlueprint, filePath: string): Promise<void> {
         console.log("Calculating math preview…");
-        const mathLines = await this.previewMath(blueprint, filePath);
+        const math = await this.previewMath(blueprint, filePath);
         const roles: string[] = [];
         if (blueprint.wilds && blueprint.wilds.length > 0) {
             roles.push(`wild: ${blueprint.wilds.join(", ")}`);
@@ -326,13 +326,14 @@ export class CreateCommand implements CliCommandHandling {
         console.log(`  Paytable:    ${Object.keys(blueprint.paytable).length} symbol(s) with payouts`);
         console.log(`  Bets:        ${blueprint.availableBets && blueprint.availableBets.length > 0 ? blueprint.availableBets.join(", ") : "(engine default)"}`);
         console.log(`  Mechanics:   ${blueprint.mechanics?.freeGames ? `free games via "${blueprint.mechanics.freeGames.scatterSymbol}"` : "(none)"}`);
-        console.log(`  Math:        ${mathLines[0]}`);
-        for (const line of mathLines.slice(1)) console.log(`               ${line}`);
+        console.log(`  Math:        ${math.lines[0]}`);
+        for (const line of math.lines.slice(1)) console.log(`               ${line}`);
+        for (const warning of math.warnings) console.log(`  warning      ${warning}`);
         console.log(`  Destination: ${filePath}`);
         console.log("");
     }
 
-    private async previewMath(blueprint: GameBlueprint, filePath: string): Promise<string[]> {
+    private async previewMath(blueprint: GameBlueprint, filePath: string): Promise<{lines: string[]; warnings: string[]}> {
         const exact = await analyzeBlueprintMath(blueprint, {
             pokieVersion: this.pokieVersion,
             maxOutcomes: DEFAULT_BLUEPRINT_MATH_OUTCOME_CAP,
@@ -341,12 +342,18 @@ export class CreateCommand implements CliCommandHandling {
             const hasFreeGames = blueprint.mechanics?.freeGames !== undefined;
             const percent = (value: number): string => `${(value * 100).toFixed(2)}%`;
             const lines: string[] = [];
+            const warnings: string[] = [];
+            const totalRtp = hasFreeGames && exact.freeGamesRtp.status === "available"
+                ? exact.freeGamesRtp.totalRtp
+                : exact.analysis.rtp;
             if (hasFreeGames && exact.freeGamesRtp.status === "available") {
                 lines.push(`exact — total RTP ${percent(exact.freeGamesRtp.totalRtp)} (paid-spin ${percent(exact.freeGamesRtp.baseRtp)} + free games ${percent(exact.freeGamesRtp.featureRtp)})`);
             } else if (hasFreeGames && exact.freeGamesRtp.status === "infinite") {
                 lines.push(`exact paid-spin RTP ${percent(exact.analysis.rtp)}; free-games total RTP is unbounded without maxFreeGames`);
+                warnings.push("free games can retrigger without a maxFreeGames cap, so total RTP is unbounded in this preview; add a cap or verify the whole-round RTP by simulation before release.");
             } else if (hasFreeGames) {
                 lines.push(`exact paid-spin RTP ${percent(exact.analysis.rtp)}; total RTP is unavailable`);
+                warnings.push("whole-round RTP is unavailable because free-games settlement could not be derived exactly; use \"pokie sim\" before treating this design as balanced.");
             } else {
                 lines.push(`exact RTP ${percent(exact.analysis.rtp)}`);
             }
@@ -356,22 +363,45 @@ export class CreateCommand implements CliCommandHandling {
                     `${hasFreeGames ? "paid-spin " : ""}volatility ${exact.analysis.standardDeviation.toFixed(4)}`,
             );
             lines.push(`exact preview only; not certification — run "pokie sim ${quoteShellArgument(filePath)} --plays 10000" for a reproducible report`);
-            return lines;
+            if (totalRtp > 1) {
+                warnings.push(`RTP is above 100% (${percent(totalRtp)}) — over the long run players would profit. Lower payouts or feature awards before release.`);
+            }
+            if (exact.analysis.hitFrequency < 0.1) {
+                warnings.push(`hit frequency is below 10% (${percent(exact.analysis.hitFrequency)}) — verify this matches the intended play rhythm.`);
+            }
+            return {lines, warnings};
         }
 
         const sampled = await this.sampleMathPreview(blueprint);
         if (sampled !== undefined) {
             const percent = (value: number): string => `${(value * 100).toFixed(2)}%`;
-            return [
-                `sampled RTP estimate ${percent(sampled.rtp)} (95% CI ${percent(sampled.ci.low)}–${percent(sampled.ci.high)}) over ${sampled.rounds.toLocaleString("en-US")} accepted spin(s)`,
-                `hit ${percent(sampled.hitFrequency)} · volatility ${sampled.volatility.toFixed(4)} · not exact`,
-                `run "pokie sim ${quoteShellArgument(filePath)} --plays 10000" for a reproducible report`,
-            ];
+            const warnings: string[] = [];
+            const halfWidth = (sampled.ci.high - sampled.ci.low) / 2;
+            if (sampled.rtp > 1) {
+                warnings.push(`RTP is above 100% (${percent(sampled.rtp)}) — over the long run players would profit. Lower payouts or feature awards before release.`);
+            }
+            if (sampled.hitFrequency < 0.1) {
+                warnings.push(`hit frequency is below 10% (${percent(sampled.hitFrequency)}) — verify this matches the intended play rhythm.`);
+            }
+            if (halfWidth > 0.1) {
+                warnings.push(`the sampled 95% interval is wider than ±10 pp (${percent(sampled.ci.low)}–${percent(sampled.ci.high)}); run more spins or use exact math before treating this estimate as balanced.`);
+            }
+            return {
+                lines: [
+                    `sampled RTP estimate ${percent(sampled.rtp)} (95% CI ${percent(sampled.ci.low)}–${percent(sampled.ci.high)}) over ${sampled.rounds.toLocaleString("en-US")} accepted spin(s)`,
+                    `hit ${percent(sampled.hitFrequency)} · volatility ${sampled.volatility.toFixed(4)} · not exact`,
+                    `run "pokie sim ${quoteShellArgument(filePath)} --plays 10000" for a reproducible report`,
+                ],
+                warnings,
+            };
         }
-        return [
-            `not available — ${exact.reason}`,
-            `run "pokie sim ${quoteShellArgument(filePath)} --plays 10000" before treating this as balanced`,
-        ];
+        return {
+            lines: [
+                `not available — ${exact.reason}`,
+                `run "pokie sim ${quoteShellArgument(filePath)} --plays 10000" before treating this as balanced`,
+            ],
+            warnings: ["math preview is unavailable; treat this design as unverified until simulation or exact math succeeds."],
+        };
     }
 
     private async sampleMathPreview(blueprint: GameBlueprint): Promise<{
