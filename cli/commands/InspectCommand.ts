@@ -115,8 +115,9 @@ export class InspectCommand implements CliCommandHandling {
 
     private async print(project: PokieProject): Promise<void> {
         const presentation = describeProjectPresentation(project);
-        console.log(`Inspecting ${presentation.kind} at "${project.rootPath}"\n`);
-        console.log(`  kind             ${presentation.kind}`);
+        const kind = presentation.kind === "Game Blueprint" ? "Game design (Blueprint)" : presentation.kind;
+        console.log(`Inspecting ${kind} at "${project.rootPath}"\n`);
+        console.log(`  kind             ${kind}`);
         console.log(`  purpose          ${presentation.purpose}`);
 
         const wasmManifest = project.type === "wasm" ? await this.printWasmManifest(project) : undefined;

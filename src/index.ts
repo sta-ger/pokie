@@ -623,6 +623,7 @@ export * from "./session/videoslot/holdandwin/SymbolSetHoldAndWinCollector.js";
 export * from "./session/videoslot/holdandwin/VideoSlotWithHoldAndWinSession.js";
 export * from "./session/videoslot/holdandwin/VideoSlotWithHoldAndWinSessionHandling.js";
 export * from "./session/videoslot/holdandwin/VideoSlotWithHoldAndWinSessionState.js";
+export * from "./session/videoslot/isVideoSlotSession.js";
 export * from "./session/videoslot/jackpot/AccumulatingJackpotPool.js";
 export * from "./session/videoslot/jackpot/FixedJackpotPool.js";
 export * from "./session/videoslot/jackpot/JackpotAwardResult.js";

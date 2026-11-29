@@ -212,7 +212,7 @@ export class EditCommand implements CliCommandHandling {
                 : `${JSON.stringify(blueprint, null, this.detectIndent(originalText))}\n`;
             await this.writeFile(savePath, contents);
             console.log(`\n  saved  ${savePath}`);
-            console.log(`\nGame blueprint "${blueprint.info.name}" (id: "${blueprint.info.id}") saved at "${savePath}".`);
+            console.log(`\nGame design (Blueprint) "${blueprint.info.name}" (id: "${blueprint.info.id}") saved at "${savePath}".`);
             return 0;
         } finally {
             prompt.close();

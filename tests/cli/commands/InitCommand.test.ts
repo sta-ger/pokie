@@ -64,8 +64,9 @@ function createCommand(
     runCommand: PackageCommandRunning = createRecordingRunCommand(),
     validator = createStubValidator(),
     directoryNeedsConfirmation: (resolvedDir: string) => boolean = () => false,
+    pokiePackageRoot?: string,
 ) {
-    const command = new InitCommand("1.3.0", merger, runCommand, validator, directoryNeedsConfirmation);
+    const command = new InitCommand("1.3.0", merger, runCommand, validator, directoryNeedsConfirmation, pokiePackageRoot);
     return {command, merger, runCommand, validator};
 }
 
@@ -234,7 +235,18 @@ describe("InitCommand", () => {
             expect(exitCode).toBe(0);
             const printed = logSpy.mock.calls.map((call) => call[0]).join("\n");
             expect(printed).toContain("scaffolded in");
-            expect(printed).toContain('run "npm install" then "npm run build"');
+            expect(printed).toContain("again without --no-prepare");
+            expect(printed).toContain("npm run build");
+        });
+
+        it("uses the running POKIE installation in its manual next-step command", async () => {
+            const {command} = createCommand(undefined, undefined, undefined, undefined, "/opt/pokie checkout");
+            const exitCode = await command.run(["some-dir", "--no-prepare"]);
+
+            expect(exitCode).toBe(0);
+            const printed = logSpy.mock.calls.map((call) => call[0]).join("\n");
+            expect(printed).toContain("npm install '/opt/pokie checkout'");
+            expect(printed).toContain("not published at a matching version yet");
         });
     });
 
@@ -394,6 +406,15 @@ describe("InitCommand", () => {
             const {command} = createCommand(undefined, runCommand);
 
             await expect(command.run(["some-dir"])).rejects.toMatchObject({phase: "build"});
+        });
+
+        it("turns a --no-install exit 127 into an actionable install message", async () => {
+            const runCommand: PackageCommandRunning = (_command, args) =>
+                args[0] === "run" ? Promise.reject(new Error("npm run build exited with 127")) : Promise.resolve({stdout: "", stderr: ""});
+            const {command} = createCommand(undefined, runCommand);
+
+            await expect(command.run(["some-dir", "--no-install"])).rejects.toThrow(/development dependencies are not installed/);
+            await expect(command.run(["some-dir", "--no-install"])).rejects.toThrow(/without --no-install/);
         });
 
         it("rejects with a GamePackagePreparationError (phase 'verify') and reports issues when verification fails", async () => {

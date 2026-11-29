@@ -156,17 +156,23 @@ entry file was built for.
 `PokieGame`:
 
 ```ts
-import {loadPokieGame} from "@fromstan/pokie";
+import {isVideoSlotSession, loadPokieGame} from "@fromstan/pokie";
 
 const game = await loadPokieGame("/path/to/sample-slot");
 const session = game.createSession({seed: "regression-run-42"});
 
 session.play();
 session.getWinAmount();
+
+// The package contract is generic. For a video-slot package, narrow it before using slot helpers:
+if (!isVideoSlotSession(session)) throw new Error("expected a video-slot session");
+session.getSymbolsCombination().toMatrix();
 ```
 
 Each load uses an isolated runtime snapshot so rebuilding the same package path cannot reuse stale
-relative dependencies. If a long-lived host keeps the returned game/session, call `await game.release?.()`
+relative dependencies. For the host `@fromstan/pokie` runtime, that snapshot copies only executable
+files reachable through its public `exports`, not source, declarations, source maps, docs or CLI-only
+build assets; other package dependencies keep their published-file shape. If a long-lived host keeps the returned game/session, call `await game.release?.()`
 after its final session is destroyed (or use `loadPokieGameRuntime()` for an explicit `{game, release}` lease).
 
 It rejects if `package.json` has no `pokie.entry` field, or if the entry module's default export fails

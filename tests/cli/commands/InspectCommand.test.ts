@@ -150,7 +150,7 @@ describe("InspectCommand", () => {
     });
 
     it.each([
-        [blueprintProject, "Game Blueprint", "Build a POKIE game package", [
+        [blueprintProject, "Game design (Blueprint)", "Build a POKIE game package", [
             "Validation reads the Blueprint directly.",
             "Simulation, replay, and serving automatically prepare a disposable game package; building a standalone package is optional.",
         ]],
@@ -325,7 +325,7 @@ describe("InspectCommand (integration, real GamePackageInspector)", () => {
         try {
             const command = new InspectCommand();
             for (const [projectPath, kind] of [
-                [blueprintPath, "Game Blueprint"],
+                [blueprintPath, "Game design (Blueprint)"],
                 [packageDir, "POKIE game package"],
                 [outcomeDir, "Outcome Library"],
                 [stakeDir, "Stake Engine export"],

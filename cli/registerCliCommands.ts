@@ -67,7 +67,7 @@ export function registerCliCommands(options: RegisterCliCommandsOptions): CliCom
         // install" resolves "@fromstan/pokie" against this exact running installation instead of the registry, even
         // when its own version has never been published.
         new ImportCommand(version),
-        new InitCommand(version, undefined, withLocalPokieInstall(pokiePackageRoot)),
+        new InitCommand(version, undefined, withLocalPokieInstall(pokiePackageRoot), undefined, undefined, pokiePackageRoot),
         new InspectCommand(),
         new ParCommand(version),
         new OptimizeCommand(),

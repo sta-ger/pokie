@@ -104,7 +104,7 @@ export class CreateCommand implements CliCommandHandling {
 
     public getDescription(): string {
         return (
-            "Design a game in one JSON file (reels, symbols, paytable and reel weighting) that feeds into " +
+            "Design a game (a Game design/Blueprint) in one JSON file (reels, symbols, paytable and reel weighting) that feeds into " +
             '"pokie build". Run it in a terminal with no flags for the interactive wizard; use --blank for a ' +
             "bare-minimum starter or --random for an always-valid random design (--seed reproduces it, --preset " +
             'default|variant picks the generation strategy). For a ready-to-run package instead, use "pokie init".'
@@ -366,6 +366,9 @@ export class CreateCommand implements CliCommandHandling {
             if (totalRtp > 1) {
                 warnings.push(`RTP is above 100% (${percent(totalRtp)}) — over the long run players would profit. Lower payouts or feature awards before release.`);
             }
+            if ((!hasFreeGames || exact.freeGamesRtp.status === "available") && totalRtp < 0.9) {
+                warnings.push(`RTP is below 90% (${percent(totalRtp)}) — unusually low for a slot game. Check the paytable, reel weights and feature awards before release.`);
+            }
             if (exact.analysis.hitFrequency < 0.1) {
                 warnings.push(`hit frequency is below 10% (${percent(exact.analysis.hitFrequency)}) — verify this matches the intended play rhythm.`);
             }
@@ -379,6 +382,9 @@ export class CreateCommand implements CliCommandHandling {
             const halfWidth = (sampled.ci.high - sampled.ci.low) / 2;
             if (sampled.rtp > 1) {
                 warnings.push(`RTP is above 100% (${percent(sampled.rtp)}) — over the long run players would profit. Lower payouts or feature awards before release.`);
+            }
+            if (sampled.rtp < 0.9) {
+                warnings.push(`RTP is below 90% (${percent(sampled.rtp)}) — unusually low for a slot game. Check the paytable, reel weights and feature awards before release.`);
             }
             if (sampled.hitFrequency < 0.1) {
                 warnings.push(`hit frequency is below 10% (${percent(sampled.hitFrequency)}) — verify this matches the intended play rhythm.`);
@@ -459,7 +465,7 @@ export class CreateCommand implements CliCommandHandling {
     private printCreated(blueprint: GameBlueprint, filePath: string): void {
         const quotedFilePath = quoteShellArgument(filePath);
         console.log(`  created  ${filePath}`);
-        console.log(`\nGame blueprint "${blueprint.info.name}" (id: "${blueprint.info.id}") created at "${filePath}".`);
+        console.log(`\nGame design (Blueprint) "${blueprint.info.name}" (id: "${blueprint.info.id}") created at "${filePath}".`);
         console.log(`\nBuild it:`);
         console.log(`  pokie build ${quotedFilePath} --target tsPackage --out <dir> --dry-run`);
         console.log(`  pokie build ${quotedFilePath} --target tsPackage --out <dir>`);

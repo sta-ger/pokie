@@ -14,16 +14,21 @@ production-certified math; run \`pokie sim\` or the exact table before treating 
 
 ## Workflow
 
+When \`pokie init\` finishes its preparation step, this package's dependencies and \`dist/\` are already
+ready. If you scaffolded with \`--no-prepare\` or \`--no-install\`, run its printed next-step command or
+\`pokie init .\` now. A bare \`npm install\` is only a reinstall: it succeeds while \`@fromstan/pokie\`
+is published at a matching version, or when the existing \`node_modules\` travels with the package.
+Otherwise re-run \`pokie init .\` instead.
+
 \`\`\`
-npm install
 npm run build
 
-npx --package @fromstan/pokie pokie inspect .
-npx --package @fromstan/pokie pokie validate .
-npx --package @fromstan/pokie pokie sim . --rounds 10000 --seed demo --out sim.json
-npx --package @fromstan/pokie pokie report sim.json --format html --out report.html
-npx --package @fromstan/pokie pokie replay . --seed demo --round 1
-npx --package @fromstan/pokie pokie dev .
+npx --no-install pokie inspect .
+npx --no-install pokie validate .
+npx --no-install pokie sim . --rounds 10000 --seed demo --out sim.json
+npx --no-install pokie report sim.json --format html --out report.html
+npx --no-install pokie replay . --seed demo --round 1
+npx --no-install pokie dev .
 \`\`\`
 
 \`npm run build\` compiles \`src/index.ts\` to \`dist/index.js\` -- the same path \`package.json\`'s \`main\`,
@@ -38,8 +43,9 @@ source directly, so re-run \`npm run build\` after every source change before re
 Running \`npm install\` again afterward -- by hand, after deleting \`node_modules\`, or on another machine you copied this package to -- reads that version range like any other dependency: it succeeds immediately if \`node_modules\` travels along with it (no reinstall needed) or if \`@fromstan/pokie\` has since been published at a matching version; otherwise, re-run \`pokie init\` in this directory again (or against a \`pokie\` checkout you have available there) to re-resolve it locally.
 
 \`npm ci\` is stricter: it reads only \`package-lock.json\`, and the deliberate local link used during
-\`pokie init\` is not left in that portable lockfile. Until \`@fromstan/pokie 2.0.0\` is published, use
-\`npm install\`, copy \`node_modules\`, or re-run \`pokie init\` on the fresh copy instead of \`npm ci\`.
+\`pokie init\` is not left in that portable lockfile. Until \`@fromstan/pokie 2.0.0\` is published, copy
+\`node_modules\`, use a local tarball/path explicitly, or re-run \`pokie init\` on the fresh copy instead
+of a bare \`npm ci\`.
 
 See [\`pokie\`'s CLI docs](https://github.com/sta-ger/pokie/blob/develop/docs/cli.md) for what each
 command does and every available option.

@@ -354,6 +354,26 @@ describe("ReportCommand", () => {
         logSpy.mockRestore();
     });
 
+    it("--quiet with --out writes the report without echoing the rendered document", async () => {
+        const writeFile = jest.fn();
+        const command = new ReportCommand(createStubReadFile({"sim.json": JSON.stringify(report)}), writeFile);
+        const logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
+
+        await command.run(["sim.json", "--format", "html", "--out", "report.html", "--quiet"]);
+
+        expect(writeFile).toHaveBeenCalledTimes(1);
+        const printed = logSpy.mock.calls.map((call) => call[0]).join("\n");
+        expect(printed).not.toContain("<!DOCTYPE html>");
+        expect(printed).toContain('Report written to "report.html".');
+        logSpy.mockRestore();
+    });
+
+    it("rejects --quiet without --out", async () => {
+        const command = new ReportCommand(createStubReadFile({"sim.json": JSON.stringify(report)}));
+
+        await expect(command.run(["sim.json", "--quiet"])).rejects.toThrow(/--quiet requires --out/);
+    });
+
     it("puts the human summary first and keeps technical diagnostics in an opt-in appendix", async () => {
         const analyticsReport = {
             ...report,

@@ -175,7 +175,9 @@ export class ValidateCommand implements CliCommandHandling {
             restoreStdout();
             process.off("SIGINT", cancel);
         }
-        this.writeAndPrint(report, format, out, resultRef.details ?? false);
+        const advancedUnresolved = report.advanced !== undefined && report.advanced.verdict !== "proved-within-assumptions";
+        const strictFailure = (resultRef.strict ?? false) && advancedUnresolved;
+        this.writeAndPrint(report, format, out, resultRef.details ?? false, strictFailure);
         if (report.errors.some(issue => ["pokie-package-release-failed", "validate-lease-release-failed"].includes(issue.code))) return 1;
         if (report.advanced?.status === "cancelled") return 130;
         // A structural answer that could not be obtained at all remains inconclusive even in the
@@ -187,8 +189,7 @@ export class ValidateCommand implements CliCommandHandling {
         // the summary and the process exit code disagree.
         if (!report.valid) return 1;
         if (report.advanced?.status === "failed") return 3;
-        const advancedUnresolved = report.advanced !== undefined && report.advanced.verdict !== "proved-within-assumptions";
-        return resultRef.strict && advancedUnresolved ? 2 : 0;
+        return strictFailure ? 2 : 0;
     }
 
     private async validateProject(packageRoot: string, deep: boolean, signal?: AbortSignal): Promise<ValidateReport> {
@@ -262,13 +263,34 @@ export class ValidateCommand implements CliCommandHandling {
     }
 
     private notRecognizedReport(projectPath: string): ValidateReport {
+        const malformedJson = this.malformedJsonFileError(projectPath);
+        if (malformedJson !== undefined) {
+            return this.failedReport(
+                projectPath,
+                "unknown",
+                "json-file-malformed",
+                `The JSON file at "${projectPath}" could not be parsed: ${malformedJson}`,
+                "Fix the JSON syntax and save the file, then run validate again.",
+            );
+        }
         return this.failedReport(
             projectPath,
             "unknown",
             "project-not-recognized",
             `"${projectPath}" is not a supported POKIE project.`,
-            "Choose a Game Blueprint, POKIE game package, Outcome Library, Stake Engine export, PAR workbook, or compatible WASM component.",
+            "Choose a Game Blueprint (game design), POKIE game package, Outcome Library, Stake Engine export, PAR workbook, or compatible WASM component.",
         );
+    }
+
+    private malformedJsonFileError(projectPath: string): string | undefined {
+        try {
+            if (!fs.existsSync(projectPath) || !fs.statSync(projectPath).isFile()) return undefined;
+            if (path.extname(projectPath).toLowerCase() !== ".json") return undefined;
+            JSON.parse(fs.readFileSync(projectPath, "utf-8"));
+            return undefined;
+        } catch (error) {
+            return error instanceof Error ? error.message : String(error);
+        }
     }
 
     // True only for an explicit Blueprint-shaped path or an already parsed object carrying the
@@ -598,7 +620,7 @@ export class ValidateCommand implements CliCommandHandling {
         return "index.json";
     }
 
-    private writeAndPrint(report: ValidateReport, format: ValidateFormat, out: string | undefined, details: boolean): void {
+    private writeAndPrint(report: ValidateReport, format: ValidateFormat, out: string | undefined, details: boolean, strictFailure: boolean): void {
         const json = JSON.stringify(report, null, 4);
         if (out) {
             assertDestinationIsAFile(out);
@@ -608,11 +630,16 @@ export class ValidateCommand implements CliCommandHandling {
                 throw new Error(`Could not write the validation report to "${out}". Check the path and write permissions, then run validate again.`);
             }
         }
+        const strictReason = report.advanced === undefined ? "inconclusive" : this.describeAdvancedStatus(report.advanced.status);
         if (format === "json") {
             console.log(json);
+            if (strictFailure) console.error(`Strict check failed: the optional advanced declaration check did not reach a proof: ${strictReason}.`);
             return;
         }
         this.printSummary(report, details);
+        if (strictFailure) {
+            console.log(`\nStrict check failed: the optional advanced declaration check did not reach a proof: ${strictReason}.`);
+        }
         if (out) {
             console.log(`\nReport written to "${out}".`);
         }
@@ -680,7 +707,8 @@ export class ValidateCommand implements CliCommandHandling {
         if (report.game) {
             console.log(`Validating "${report.game.name}" (id: "${report.game.id}", v${report.game.version}) at "${report.project.path}"`);
         } else {
-            console.log(`Validating ${report.project.kind}${report.deep ? " (deep check)" : ""} at "${report.project.path}"`);
+            const kind = report.project.kind === "blueprint" ? "Game design (Blueprint)" : report.project.kind;
+            console.log(`Validating ${kind}${report.deep ? " (deep check)" : ""} at "${report.project.path}"`);
         }
         console.log(`  valid           ${report.valid ? "yes" : "no"} (structural/contract validation)`);
         if (report.advanced) {

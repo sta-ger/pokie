@@ -20,6 +20,11 @@ from an interactive terminal to design an editable Blueprint Project, or add `--
 non-interactive blueprint. Run `npx --package @fromstan/pokie pokie <command> --help` before a workflow for its required arguments and
 options.
 
+**Terminology.** A **Game design** (also called a **Blueprint**, or Game Blueprint in older output) is the
+JSON source. A **Project** is the folder CLI commands accept. A **Game package** is the built, runnable
+output. The commands keep those older names where they appear in existing scripts, but they all refer to
+the same three objects described in the [seven-object model](../README.md#the-seven-objects).
+
 ## WASM quick start
 
 WASM is a normal POKIE output format. Build a portable, self-describing component from a Blueprint (or a PAR workbook through its model-preserving import):
@@ -131,9 +136,9 @@ declared); and the destination file. A given `<name>` *pre-fills* the id/name qu
 requiring it to be typed. Once every question is answered, it runs a real math preview and prints the resulting
 blueprint for confirmation before writing anything. Designs within the 25,000-outcome preview cap
 show exact paid-spin/total RTP; larger designs show a deterministic 5,000-spin sampled estimate,
-explicitly marked `not exact`. The same preview also prints warnings before the Save prompt for RTP above 100%,
-hit frequency below 10%, a sampled 95% interval wider than ±10 percentage points, and free games that can
-retrigger without a `maxFreeGames` cap.
+explicitly marked `not exact`. The same preview also prints warnings before the Save prompt for RTP above 100%
+or below 90%, hit frequency below 10%, a sampled 95% interval wider than ±10 percentage points, and free games
+that can retrigger without a `maxFreeGames` cap.
 
 ```
 Preview:
@@ -151,7 +156,7 @@ Preview:
 Save this blueprint? [Y/n]: y
  created./sample-slot.blueprint.json
 
-Game blueprint "Sample Slot" (id: "sample-slot") created at "./sample-slot.blueprint.json".
+Game design (Blueprint) "Sample Slot" (id: "sample-slot") created at "./sample-slot.blueprint.json".
 
 Build it:
  pokie build ./sample-slot.blueprint.json --target tsPackage --out <dir> --dry-run
@@ -295,7 +300,7 @@ Reproduce this exact game with: pokie create --random --seed 1845220913 --preset
 Origin: generator 1.2.0, strategy "default-line-pay".
  created./blazing-riches.blueprint.json
 
-Game blueprint "Blazing Riches" (id: "blazing-riches") created at "./blazing-riches.blueprint.json".
+Game design (Blueprint) "Blazing Riches" (id: "blazing-riches") created at "./blazing-riches.blueprint.json".
 
 Build it:
  pokie build ./blazing-riches.blueprint.json --target tsPackage --out <dir> --dry-run
@@ -430,7 +435,7 @@ Save this blueprint? [Y/n]: y
 
  saved sample-slot.blueprint.json
 
-Game blueprint "Sample Slot" (id: "sample-slot") saved at "sample-slot.blueprint.json".
+Game design (Blueprint) "Sample Slot" (id: "sample-slot") saved at "sample-slot.blueprint.json".
 ```
 
 Nothing is written until that confirmation — declining it, cancelling (**Ctrl+C**), closing the input stream
@@ -1769,9 +1774,9 @@ Game package "sample-slot" (id: "sample-slot") prepared and verified in "/path/t
 Load it anywhere with: loadPokieGame("/path/to/sample-slot") from "@fromstan/pokie".
 
 Next:
- pokie validate /path/to/sample-slot
- pokie sim /path/to/sample-slot --rounds 10000 --seed demo --out sim.json
- pokie dev /path/to/sample-slot
+ npx --no-install pokie validate /path/to/sample-slot
+ npx --no-install pokie sim /path/to/sample-slot --rounds 10000 --seed demo --out sim.json
+ npx --no-install pokie dev /path/to/sample-slot
  npm start
 ```
 
@@ -1797,6 +1802,12 @@ coming from the target directory itself:
  same check [`pokie validate`](#pokie-validate-project) runs) — skipped, along with step 3, by `--no-prepare`.
  A validation error or a failed build/load exits non-zero with the printed issues instead of silently leaving a
  broken package on disk.
+
+While `@fromstan/pokie` has no published matching version, `pokie init` links the installation that ran it for
+that one install; `package.json` still keeps a portable version range afterward. A fresh manual `npm install`
+against the registry therefore fails until publication, and `--no-install`/`--no-prepare` cannot create a missing
+dependency tree. The command prints the exact local-install command to use instead, and re-running it without
+`--no-install`/`--no-prepare` prepares the package automatically.
 
 `--package-name <name>` overrides `package.json`'s own `name` field directly; short of that, an existing
 `package.json`'s own `name` is preserved untouched, and only with neither does the target directory's own
@@ -2141,6 +2152,8 @@ Options:
 - `--out <file>` — also write the complete printed output to `<file>`. The command writes atomically and only
  announces the destination after success; for a write error choose an existing writable directory and rerun the
  shown command.
+- `--quiet` — with `--out <file>`, write the report without echoing the rendered document to stdout. The command
+ still prints the destination notice. It is an error without `--out`.
 
 The rendered report includes, at minimum: game id/name/version, requested rounds, actual rounds, seed, total bet,
 total win, RTP, hit frequency, max win, duration, and spins per second. The HTML output is plain semantic HTML
@@ -2593,11 +2606,11 @@ remain available for CI to make its decision without filtering by severity itsel
 Exit code is `0` when `valid` is `true`, even if the optional advanced declaration check is inconclusive,
 unsupported or reports a counterexample (generated executables and feature-heavy games commonly cannot prove
 that check), and `1` when structural validation fails. `--strict` changes any advanced result other than
-`proved-within-assumptions` (including a counterexample) to exit `2`. `3` means the advanced check itself failed
-operationally after a structurally valid read, and `130` means cancellation. No thrown/printed error is added
-on top of the report, so scripting against `pokie validate` doesn't have to parse stderr. Only usage mistakes
-(missing `<project>`, an unknown option, `--out`/`--format` without a value) throw the usual
-`Usage: pokie validate...` error.
+`proved-within-assumptions` (including a counterexample) to exit `2`. In that case the human summary adds a
+single `Strict check failed: ...` line; `--format json` keeps stdout parseable and writes that note to stderr.
+`3` means the advanced check itself failed operationally after a structurally valid read, and `130` means
+cancellation. Only usage mistakes (missing `<project>`, an unknown option, `--out`/`--format` without a value)
+throw the usual `Usage: pokie validate...` error.
 
 ## `pokie inspect <packageRoot>`
 
