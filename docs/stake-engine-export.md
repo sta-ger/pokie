@@ -64,8 +64,8 @@ ratio, since there's no general way to know what "relative to base" should mean 
 ## Feature scope and whole-round RTP
 
 A Stake export is one weighted library per bet mode and describes one paid entry spin. When the
-source Blueprint declares later-settling mechanics (for example `mechanics.freeGames`), the paid-entry
-library does not contain the free spins or their payouts. POKIE records those authored feature names in
+source Blueprint declares later-settling mechanics (for example `mechanics.freeGames`), or a `tsPackage`
+exposes a free-games session/entry module, the paid-entry library does not contain the free spins or their payouts. POKIE records those authored feature names in
 `pokie-info.json` (`modes[].generator.sourceFeatures`), prints a **feature scope** warning in the CLI
 build summary, and `pokie report <stake-dir>` adds the same warning. It never presents the exported
 paid-spin RTP as the game's whole-round RTP. Use Studio's exact feature derivation or Simulation when

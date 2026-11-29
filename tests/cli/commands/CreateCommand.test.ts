@@ -91,6 +91,13 @@ const wizardBlueprint: GameBlueprint = {
     paytable: {A: {3: 5}},
 };
 
+// Small literal reels keep this preview inside the exact-analysis cap; the preview test asserts
+// the exact branch, while starterBlueprint below exercises the sampled branch.
+const exactPreviewBlueprint: GameBlueprint = {
+    ...wizardBlueprint,
+    reelStrips: [["A", "B"], ["A", "B"], ["A", "B"]],
+};
+
 // CreateCommand's own write seam never takes a plain "write these bytes" callback -- it commits via an
 // atomic, create-only abstraction (see writeBlueprintFileAtomically.ts) that reports whether the commit
 // actually landed or lost a race against an existing destination, instead of silently overwriting one.
@@ -172,19 +179,36 @@ describe("CreateCommand", () => {
         });
 
         it("runs the interactive wizard, shows a preview, and writes the confirmed blueprint", async () => {
-            const wizard = createStubWizard({blueprint: wizardBlueprint, outDir: "./wiz-slot.blueprint.json"});
+            const wizard = createStubWizard({blueprint: exactPreviewBlueprint, outDir: "./wiz-slot.blueprint.json"});
             const prompt = createControllablePrompt("y");
             const {command, writeFile} = createCommand(undefined, undefined, undefined, undefined, undefined, wizard, () => prompt, () => true);
 
             const exitCode = await command.run([]);
 
             expect(exitCode).toBe(0);
-            expect(writeFile).toHaveBeenCalledWith("./wiz-slot.blueprint.json", `${JSON.stringify(wizardBlueprint, null, 4)}\n`);
+            expect(writeFile).toHaveBeenCalledWith("./wiz-slot.blueprint.json", `${JSON.stringify(exactPreviewBlueprint, null, 4)}\n`);
             expect(prompt.closed).toBe(true);
             const printed = logSpy.mock.calls.map((call) => call[0]).join("\n");
             expect(printed).toContain("Preview:");
+            expect(printed).toContain("exact RTP");
+            expect(printed).toContain("exact preview only; not certification");
             expect(printed).toContain('Destination: ./wiz-slot.blueprint.json');
             expect(printed).toContain('created at "./wiz-slot.blueprint.json"');
+        });
+
+        it("shows a clearly labelled sampled RTP estimate when the design exceeds the exact preview cap", async () => {
+            const wizard = createStubWizard({blueprint: starterBlueprint, outDir: "./starter.blueprint.json"});
+            const prompt = createControllablePrompt("y");
+            const {command, writeFile} = createCommand(undefined, undefined, undefined, undefined, undefined, wizard, () => prompt, () => true);
+
+            const exitCode = await command.run([]);
+
+            expect(exitCode).toBe(0);
+            expect(writeFile).toHaveBeenCalled();
+            const printed = logSpy.mock.calls.map((call) => call[0]).join("\n");
+            expect(printed).toContain("sampled RTP estimate");
+            expect(printed).toContain("not exact");
+            expect(printed).toContain("95% CI");
         });
 
         it("accepts a blank Enter at the confirmation as yes", async () => {

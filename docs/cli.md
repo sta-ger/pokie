@@ -128,8 +128,10 @@ Run in a terminal, `pokie create [name]` launches an interactive wizard that ask
 version; reels/rows; symbols; wild symbols; scatter symbols; available bets; paylines; paytable; reel weighting
 (symbol weights or explicit reel strips); scatter-triggered free games (only asked at all if a scatter symbol was
 declared); and the destination file. A given `<name>` *pre-fills* the id/name questions' own default instead of
-requiring it to be typed. Once every question is answered, it prints a preview of the resulting blueprint and asks
-for confirmation before writing anything:
+requiring it to be typed. Once every question is answered, it runs a real math preview and prints the resulting
+blueprint for confirmation before writing anything. Designs within the 25,000-outcome preview cap
+show exact paid-spin/total RTP; larger designs show a deterministic 5,000-spin sampled estimate,
+explicitly marked `not exact`.
 
 ```
 Preview:
@@ -139,8 +141,9 @@ Preview:
  Paytable: 4 symbol(s) with payouts
  Bets: 1, 2, 5
  Mechanics: (none)
- Math:        not checked — structural validity is not RTP balance
-              run "pokie sim ./sample-slot.blueprint.json --plays 10000" before treating it as balanced
+ Math:        sampled RTP estimate 56.04% (95% CI 52.27%–59.81%) over 5,000 accepted spin(s)
+              hit 22.30% · volatility 1.3585 · not exact
+              run "pokie sim ./sample-slot.blueprint.json --plays 10000" for a reproducible report
  Destination:./sample-slot.blueprint.json
 
 Save this blueprint? [Y/n]: y
@@ -1867,6 +1870,9 @@ Options:
 - `--out <file>` — write the JSON report to `<file>`.
 - `--format json` — print the JSON report to stdout instead of the default human-readable summary. Independent of
  `--out`: combine both to see the report and save it in the same run.
+- `--brief` — keep the default human-readable summary to headline metrics (RTP, interval, hit frequency,
+ volatility, max win, warnings) and omit the per-line/symbol analytics and breakdown sections. Use
+ `pokie report <report.json> --format markdown` when the full appendix is wanted.
 - `--min-rounds <number>`, `--rtp-tolerance <number>`, `--check-interval <number>`, `--stable-checks <number>` —
  opt-in adaptive early stop. See [Adaptive early stop (convergence)](#adaptive-early-stop-convergence) below.
 

@@ -1,6 +1,7 @@
 import fs from "fs";
 import vm from "vm";
 import type {GameBlueprint} from "../generated/GameBlueprint.js";
+import {detectSourceFeatureScope} from "./detectSourceFeatureScope.js";
 import {GameBlueprintValidator} from "../generated/GameBlueprintValidator.js";
 import {writeReelStrips} from "../generated/writeReelStrips.js";
 import {renderBuiltGameModule} from "../generated/renderBuiltGameModule.js";
@@ -283,13 +284,13 @@ export class BlueprintStakeOutcomeLibraryWorkflow {
         readonly sourceFeatures?: readonly string[];
     }> {
         const materialized = source.type === "blueprint" ? this.validateAndMaterialize(source.rootPath) : undefined;
+        const game = materialized === undefined ? await this.loadGame(source.rootPath) : this.loadMaterializedGame(materialized);
         const laterSettling = new Set(["freeGames"]);
         const sourceFeatures = materialized === undefined
-            ? undefined
+            ? detectSourceFeatureScope(game, source.rootPath)
             : Object.keys(materialized.mechanics ?? {})
                 .filter((key) => laterSettling.has(key) && Reflect.get(materialized.mechanics as object, key) !== undefined)
                 .sort();
-        const game = materialized === undefined ? await this.loadGame(source.rootPath) : this.loadMaterializedGame(materialized);
         try {
             const configHash = game.getConfigHash?.();
             if (configHash === undefined) {

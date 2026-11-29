@@ -12,15 +12,18 @@ import {
     computeGameBlueprintHash,
     describeFormatConversionPlanDiagnostic,
     buildGameBuildInfo,
+    detectSourceFeatureScope,
     GameBlueprint,
     GameBlueprintValidating,
     GameBlueprintValidator,
     loadGameBlueprint,
+    loadPokieGame,
     ManagedOutcomeProjectService,
     ManagedOutcomeProjectServicing,
     PokieProject,
     ProjectResolving,
     ProjectTargetResolver,
+    releasePokieGame,
     resolveReelStripGeneration,
     StakeProjectionExportService,
 } from "@fromstan/pokie";
@@ -483,7 +486,7 @@ export class BuildCommand implements CliCommandHandling {
         const manifest = target === "outcomeLibrary"
             ? result.outcomeLibraryManifest ?? this.readOutcomeLibraryManifest(result.outputPath)
             : undefined;
-        this.printOutcomeScope({...result, ...(manifest === undefined ? {} : {outcomeLibraryManifest: manifest})}, this.sourceFeatureNames(project));
+        this.printOutcomeScope({...result, ...(manifest === undefined ? {} : {outcomeLibraryManifest: manifest})}, await this.sourceFeatureNames(project));
 
         if (result.reusedCompatibleProject) {
             console.log(`  requested root   ${result.requestedDestinationPath}`);
@@ -499,18 +502,31 @@ export class BuildCommand implements CliCommandHandling {
         return 0;
     }
 
-    private sourceFeatureNames(project: PokieProjectForBuild): readonly string[] | undefined {
-        if (project.type !== "blueprint") return undefined;
-        try {
-            const blueprint = this.loadBlueprint(project.rootPath) as GameBlueprint;
-            const laterSettling = new Set(["freeGames"]);
-            const features = Object.keys(blueprint.mechanics ?? {})
-                .filter((key) => laterSettling.has(key) && Reflect.get(blueprint.mechanics as object, key) !== undefined)
-                .sort();
-            return features.length === 0 ? undefined : features;
-        } catch {
-            return undefined;
+    private async sourceFeatureNames(project: PokieProjectForBuild): Promise<readonly string[] | undefined> {
+        if (project.type === "blueprint") {
+            try {
+                const blueprint = this.loadBlueprint(project.rootPath) as GameBlueprint;
+                const laterSettling = new Set(["freeGames"]);
+                const features = Object.keys(blueprint.mechanics ?? {})
+                    .filter((key) => laterSettling.has(key) && Reflect.get(blueprint.mechanics as object, key) !== undefined)
+                    .sort();
+                return features.length === 0 ? undefined : features;
+            } catch {
+                return undefined;
+            }
         }
+        if (project.type === "tsPackage") {
+            let game: Awaited<ReturnType<typeof loadPokieGame>> | undefined;
+            try {
+                game = await loadPokieGame(project.rootPath);
+                return detectSourceFeatureScope(game, project.rootPath);
+            } catch {
+                return undefined;
+            } finally {
+                if (game !== undefined) await releasePokieGame(game).catch(() => undefined);
+            }
+        }
+        return undefined;
     }
 
     private readOutcomeLibraryManifest(outputPath: string): ScopeManifestSummary | undefined {
