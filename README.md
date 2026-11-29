@@ -47,8 +47,10 @@ support.
 
 - **Game design** — one JSON file describes the symbols, reels, paytable, paylines and features.
   The built-in no-argument `VideoSlotSession()` demo is tuned to a normal ~94–97% RTP; the default
-  `pokie create --random` preset targets ~96% (the `variant` preset remains a structural demo) but still
-  needs a real simulation before release.
+  `pokie create --random` preset targets ~96%, and the CLI calibrates the `variant` preset with an exact
+  calculation where the shape permits or a deterministic two-pass 1,000 + 5,000-spin preview otherwise
+  (the standalone strategy remains a structural shape generator). None of these is a release guarantee
+  without a real simulation.
 - **Play and test** — run real rounds locally, or simulate millions of rounds and read RTP, hit
  frequency, volatility and confidence intervals.
 - **Exact math** — an outcome library can list every possible paid-spin outcome and its weight, so RTP and payout

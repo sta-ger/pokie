@@ -98,6 +98,18 @@ const exactPreviewBlueprint: GameBlueprint = {
     reelStrips: [["A", "B"], ["A", "B"], ["A", "B"]],
 };
 
+// A free-games design above the exact-preview cap: the sample must play the feature as zero-stake
+// continuations, not stop at the trigger and report the pre-trigger paid spins as the RTP sample.
+const freeGamesPreviewBlueprint: GameBlueprint = {
+    info: {id: "free-preview-slot", name: "Free Preview Slot", version: "0.1.0"},
+    reels: 5,
+    rows: 3,
+    symbols: ["A", "K", "Q", "J", "S"],
+    scatters: ["S"],
+    paytable: {A: {3: 5, 4: 10, 5: 20}, K: {3: 3, 4: 6, 5: 12}, Q: {3: 2, 4: 4, 5: 8}, J: {3: 1, 4: 2, 5: 4}, S: {3: 1, 4: 2, 5: 4}},
+    mechanics: {freeGames: {scatterSymbol: "S", awardsByCount: {"3": 8, "4": 15, "5": 20}}},
+};
+
 // CreateCommand's own write seam never takes a plain "write these bytes" callback -- it commits via an
 // atomic, create-only abstraction (see writeBlueprintFileAtomically.ts) that reports whether the commit
 // actually landed or lost a race against an existing destination, instead of silently overwriting one.
@@ -210,6 +222,20 @@ describe("CreateCommand", () => {
             expect(printed).toContain("not exact");
             expect(printed).toContain("95% CI");
             expect(printed).toContain("warning      RTP is below 90%");
+        });
+
+        it("plays free games inside the sampled preview instead of stopping at the trigger", async () => {
+            const wizard = createStubWizard({blueprint: freeGamesPreviewBlueprint, outDir: "./free-preview.blueprint.json"});
+            const prompt = createControllablePrompt("y");
+            const {command} = createCommand(undefined, undefined, undefined, undefined, undefined, wizard, () => prompt, () => true);
+
+            const exitCode = await command.run([]);
+
+            expect(exitCode).toBe(0);
+            const printed = logSpy.mock.calls.map((call) => call[0]).join("\n");
+            expect(printed).toContain("completed paid round(s)");
+            expect(printed).toContain("accepted spins incl. free");
+            expect(printed).not.toMatch(/over \d+ accepted spin\(s\)/);
         });
 
         it("warns before saving when the preview RTP is above 100%", async () => {
