@@ -723,6 +723,33 @@ describe("ValidateCommand (integration, real PokieGamePackageValidator + fixture
         expect((console.log as jest.Mock).mock.calls.map(call => call[0]).join("\n")).toContain("Strict check failed");
     });
 
+    it("--allow-budget-exhausted keeps a structurally valid budget-only strict check green", async () => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-validate-budget-"));
+        const file = path.join(directory, "large.blueprint.json");
+        const model = {...createStarterGameBlueprint()} as Record<string, unknown>;
+        Reflect.deleteProperty(model, "symbolWeights");
+        model.reelStripGeneration = Array.from({length: 5}, (_, reel) => ({
+            type: "generated",
+            length: 36,
+            symbolWeights: {A: 4, K: 6, Q: 8, J: 10},
+            seed: 1000 + reel,
+        }));
+        fs.writeFileSync(file, JSON.stringify(model));
+        try {
+            const command = new ValidateCommand(new PokieGamePackageValidator());
+            expect(await command.run([file, "--strict", "--allow-budget-exhausted"])).toBe(0);
+            expect((console.log as jest.Mock).mock.calls.map(call => call[0]).join("\n")).toContain("Strict check accepted");
+        } finally {
+            fs.rmSync(directory, {recursive: true, force: true});
+        }
+    });
+
+    it("rejects an --analysis-limit outside the supported range", async () => {
+        const command = new ValidateCommand(new PokieGamePackageValidator());
+
+        await expect(command.run([path.join(gamepackageFixturesRoot, "valid-game"), "--analysis-limit", "0"])).rejects.toThrow(/--analysis-limit must be an integer in \[1, 10000000\]/);
+    });
+
     it("fails with a clear error for a missing/invalid pokie.entry and returns exit code 1", async () => {
         const command = new ValidateCommand(new PokieGamePackageValidator());
         const outFile = path.join(outDir, "report.json");
@@ -827,6 +854,8 @@ it("keeps the default gate structural even when an advanced check finds a counte
         expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({valid: true, advanced: {verdict: "violated"}});
         log.mockClear();
         expect(await new ValidateCommand().run([file, "--strict", "--format", "json"])).toBe(2);
+        log.mockClear();
+        expect(await new ValidateCommand().run([file, "--strict", "--allow-budget-exhausted", "--format", "json"])).toBe(2);
     } finally {
         log.mockRestore();
         fs.rmSync(root, {recursive: true, force: true});

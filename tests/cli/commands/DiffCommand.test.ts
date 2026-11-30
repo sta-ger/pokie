@@ -167,3 +167,48 @@ describe("DiffCommand", () => {
         }
     });
 });
+
+describe("DiffCommand definition summary", () => {
+    function blueprint(id: string, reels: string[][]): object {
+        return {
+            info: {id, name: id, version: "0.1.0"},
+            reels: 3,
+            rows: 3,
+            symbols: ["A", "B", "C"],
+            paytable: {A: {"3": 5}, B: {"3": 3}, C: {"3": 1}},
+            paylines: [[0, 0, 0], [1, 1, 1], [2, 2, 2]],
+            availableBets: [1],
+            reelStrips: reels,
+        };
+    }
+
+    it("summarizes large arrays by default and prints them with --full-values", async () => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-diff-summary-"));
+        const left = path.join(directory, "left.blueprint.json");
+        const right = path.join(directory, "right.blueprint.json");
+        const reels = [
+            ["A", "B", "C", "A", "B", "C", "A", "B", "C"],
+            ["B", "C", "A", "B", "C", "A", "B", "C", "A"],
+            ["C", "A", "B", "C", "A", "B", "C", "A", "B"],
+        ];
+        const changed = [["C", "B", "A", "C", "B", "A", "C", "B", "A"], reels[1]!, reels[2]!];
+        fs.writeFileSync(left, JSON.stringify(blueprint("left", reels)));
+        fs.writeFileSync(right, JSON.stringify(blueprint("left", changed)));
+        const log = jest.spyOn(console, "log").mockImplementation(() => undefined);
+        try {
+            await new DiffCommand().run([left, right, "--comparison", "definition"]);
+            const compact = log.mock.calls.map((call) => call[0]).join("\n");
+            expect(compact).toContain("/reelStrips/0");
+            expect(compact).toContain("[9 item(s)]");
+            expect(compact).not.toContain('"A","B","C","A","B","C"');
+
+            log.mockClear();
+            await new DiffCommand().run([left, right, "--comparison", "definition", "--full-values"]);
+            const full = log.mock.calls.map((call) => call[0]).join("\n");
+            expect(full).toContain('"A","B","C","A","B","C"');
+        } finally {
+            log.mockRestore();
+            fs.rmSync(directory, {recursive: true, force: true});
+        }
+    });
+});

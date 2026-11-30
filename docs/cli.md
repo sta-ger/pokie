@@ -577,7 +577,11 @@ the package records its strategy and seed). Use `pokie build <project> --target 
 you specifically need every outcome and have sized memory and storage for the full outcome library; `--sample <n>
 --seed <seed>` selects a different deterministic coverage size explicitly. The preflight warning now includes a
 conservative time estimate and that `--sample` alternative, so a very large exact enumeration is a deliberate choice
-rather than a surprise wait. Same-type Outcome, Stake, and PAR cells
+rather than a surprise wait. When an exact Blueprint outcome library declares additive free games, the build
+summary also derives the **exact whole-round RTP** from the paid-spin trigger distribution and prints the
+paid-spin, free-games and trigger numbers. `pokie inspect` labels such a library as **paid-spin only** and points
+to `pokie sim` or Studio exact math; the derivation lives in the build summary because only the source Blueprint
+knows an authored `maxFreeGames` cap. Same-type Outcome, Stake, and PAR cells
 republish their recognized output to a new destination. Every writer is atomic and validates its input before
 publishing, never attempting to recover a game model from an outcome-based file.
 
@@ -2247,6 +2251,9 @@ Options:
  diff the round record yourself) before retrying.
 - `--quiet` — suppress normal stdout (summary or JSON) and the destination notice. Requires `--out <file>`, so the
  result remains available; use it for scripted runs that only care about the exit code and the saved artifact.
+- `--full-values` — for a definition comparison, print complete before/after arrays and objects in the human
+ summary. By default large values are compacted (for example `[5 array(s) of 36]`); the JSON result always keeps
+ the complete values.
 
 The human-readable summary looks like:
 
@@ -2574,6 +2581,12 @@ Options:
  report and save it in the same run.
 - `--strict` — treat an inconclusive optional advanced declaration check as a CI failure (exit `2`). By
  default, structural validity is the useful gate; the advanced check remains visible in the report.
+- `--allow-budget-exhausted` — with `--strict`, accept an inconclusive check that stopped **only** at the
+ analysis limit and reported no counterexample. Counterexamples and operational failures still exit non-zero.
+ Use this for normal 5×3 generated-reel games whose 60M-stop space cannot fit the default proof budget.
+- `--analysis-limit <n>` — raise the advanced analysis outcome budget (default `100000`, maximum `10000000`);
+ related budgets scale up to their own cap. A larger limit can turn a budget-exhausted check into a proof,
+ at the cost of more time and memory.
 - `--details` — print every advanced check, assumption and limit in the human-readable summary. Without it,
  the summary prints one advanced-status line and points to `--details`.
 
@@ -2617,13 +2630,15 @@ remain available for CI to make its decision without filtering by severity itsel
 Exit code is `0` when `valid` is `true`, even if the optional advanced declaration check is inconclusive,
 unsupported or reports a counterexample (generated executables and feature-heavy games commonly cannot prove
 that check), and `1` when structural validation fails. `--strict` changes any advanced result other than
-`proved-within-assumptions` (including a counterexample) to exit `2`. In that case the human summary adds a
-single `Strict check failed: ...` line; `--format json` keeps stdout parseable and writes that note to stderr.
+`proved-within-assumptions` (including a counterexample) to exit `2`. `--allow-budget-exhausted` narrows that:
+an inconclusive result that stopped only at the analysis limit is accepted, while a counterexample or an
+operational failure still fails. In a strict failure the human summary adds a single
+`Strict check failed: ...` line; `--format json` keeps stdout parseable and writes that note to stderr.
 `3` means the advanced check itself failed operationally after a structurally valid read, and `130` means
 cancellation. Only usage mistakes (missing `<project>`, an unknown option, `--out`/`--format` without a value)
 throw the usual `Usage: pokie validate...` error.
 
-## `pokie inspect <packageRoot>`
+## `pokie inspect <source>`
 
 Identifies a supported POKIE project (Blueprint, game package, Outcome Library, Stake export, PAR workbook,
 or compatible WASM component), its purpose, prerequisites, and available next actions without running its game.
@@ -2642,8 +2657,10 @@ missing, unsupported, ambiguous, or malformed project metadata, with actionable 
 Missing arguments and unexpected arguments/options are usage errors.
 
 For an Outcome Library it also lists the bundle's available `modeName` values (with stake, outcome count and
-exact RTP when the bundle carries it), so the `--mode` required by `pokie sim`, `sample`, `serve` and `replay`
-never has to be guessed from raw bundle files.
+paid-spin RTP when the bundle carries it), so the `--mode` required by `pokie sim`, `sample`, `serve` and `replay`
+never has to be guessed from raw bundle files. When the library records later-settling features such as
+`freeGames`, the mode is labeled **paid-spin only** and `inspect` says that whole-round RTP is not established
+by that source, with a pointer to `pokie sim` or Studio exact math.
 
 ## `pokie serve <packageRoot>`
 

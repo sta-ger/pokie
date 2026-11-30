@@ -9,7 +9,7 @@ export class LineWinComponent<T extends string | number | symbol = string> exten
         winningLine: WinningLineDescribing<T>,
         winningPositions: number[][],
         winAmount: number = winningLine.getWinAmount(),
-        multiplierBreakdown: WinMultiplierBreakdown[] = [],
+        multiplierBreakdown: WinMultiplierBreakdown[] = winningLine.getMultiplierBreakdown?.() ?? [],
     ) {
         super(
             "line",
@@ -19,6 +19,7 @@ export class LineWinComponent<T extends string | number | symbol = string> exten
             winningPositions,
             multiplierBreakdown,
             {
+                ...(winningLine.getMetadata?.() ?? {}),
                 definition: winningLine.getDefinition(),
                 pattern: winningLine.getPattern(),
                 symbolsPositions: winningLine.getSymbolsPositions(),

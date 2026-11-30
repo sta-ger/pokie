@@ -9,6 +9,7 @@ import {
     type FormatConversionPlan,
     OutputFormat,
     ADVERTISED_BUILD_TARGETS,
+    computeFreeGamesExactRtp,
     computeGameBlueprintHash,
     describeFormatConversionPlanDiagnostic,
     buildGameBuildInfo,
@@ -20,6 +21,7 @@ import {
     loadPokieGame,
     ManagedOutcomeProjectService,
     ManagedOutcomeProjectServicing,
+    OutcomeLibraryFolderReader,
     PokieProject,
     ProjectResolving,
     ProjectTargetResolver,
@@ -53,7 +55,8 @@ const TARGET_LABELS: Record<OutputFormat, string> = {
 };
 const TARGET_HINT = `--target must be one of: ${TARGET_TYPES.map(target => `${target} (${TARGET_LABELS[target]})`).join(", ")}.`;
 const PROJECT_HINT =
-    "<project> is a POKIE game design, game package, outcome library, PAR workbook, Stake Engine export or WASM build. " +
+    "<project> is the source POKIE should open: a Game design (Blueprint) JSON file, game package folder, " +
+    "Outcome Library folder, PAR workbook, Stake Engine export or WASM build. It does not have to be a directory. " +
     'Run "pokie build --help" for the supported conversions.';
 // parWorkbook is the one target whose artifact is a single file rather than a directory (see
 // assertBuildDestinationAvailable's own "file"/"directory" split) -- its default destination needs a real
@@ -68,7 +71,12 @@ type ScopeGeneratorSummary = {
     readonly totalOutcomeSpaceSize: number | string;
     readonly sourceFeatures?: readonly string[];
 };
-type ScopeModeSummary = {readonly modeName: string; readonly generator?: ScopeGeneratorSummary};
+type ScopeModeSummary = {
+    readonly modeName: string;
+    readonly outcomeCount?: number;
+    readonly analysis?: {readonly rtp?: number};
+    readonly generator?: ScopeGeneratorSummary;
+};
 type ScopeManifestSummary = {readonly modes: readonly ScopeModeSummary[]};
 
 type BuildOptions = {target?: OutputFormat; out?: string; dryRun?: boolean; exact?: boolean; sample?: bigint; seed?: string; portable?: boolean};
@@ -492,14 +500,22 @@ export class BuildCommand implements CliCommandHandling {
             ? result.outcomeLibraryManifest ?? this.readOutcomeLibraryManifest(result.outputPath)
             : undefined;
         this.printOutcomeScope({...result, ...(manifest === undefined ? {} : {outcomeLibraryManifest: manifest})}, await this.sourceFeatureNames(project));
+        await this.printExactFreeGamesRtp(target, project, result.outputPath, manifest);
 
+        const reusedElsewhere = result.reusedCompatibleProject === true &&
+            result.requestedDestinationPath !== undefined &&
+            path.resolve(result.outputPath) !== path.resolve(result.requestedDestinationPath);
         if (result.reusedCompatibleProject) {
             console.log(`  requested root   ${result.requestedDestinationPath}`);
-            console.log("  outcome project  reused compatible registered project");
+            console.log(
+                reusedElsewhere
+                    ? "  outcome project  reused compatible registered project"
+                    : "  outcome project  compatible registered outcome data republished at the requested root",
+            );
         }
 
         console.log(
-            result.reusedCompatibleProject
+            reusedElsewhere
                 ? `\nBuild output "${target}" reused compatible Outcome Project "${result.outputPath}" instead of writing "${result.requestedDestinationPath}".`
                 : `\nBuild output "${target}" built in "${result.outputPath}".`,
         );
@@ -575,6 +591,67 @@ export class BuildCommand implements CliCommandHandling {
         }
         if (featureScope) {
             console.log("  warning          whole-round RTP (including feature payouts) is not established by this source; use Simulation or exact feature derivation.");
+        }
+    }
+
+    // An exact paid-spin library with the authored additive free-games shape carries enough information to
+    // derive the whole-round RTP exactly. The build already owns that library and the source Blueprint, so
+    // this is the natural place to show it; inspect/report stay lightweight and only point to the scope gap.
+    private async printExactFreeGamesRtp(
+        target: OutputFormat,
+        project: PokieProject,
+        libraryDir: string,
+        manifest: ScopeManifestSummary | undefined,
+    ): Promise<void> {
+        if (target !== "outcomeLibrary" || project.type !== "blueprint" || manifest === undefined) return;
+        const mode = manifest.modes.find((candidate) =>
+            (candidate.generator?.sourceFeatures ?? []).some((feature) => feature === "freeGames"));
+        if (mode === undefined) return;
+
+        if (mode.generator?.strategy !== "exact") {
+            console.log("  feature math      whole-round RTP needs an exact paid-spin library; this build is sampled.");
+            console.log('  feature next      rebuild with --exact, or use "pokie sim" / Studio exact math for a whole-round estimate.');
+            return;
+        }
+        if ((mode.outcomeCount ?? 0) > 250_000) {
+            console.log(`  feature math      exact whole-round derivation skipped for ${mode.outcomeCount} outcomes to avoid loading the full library; use Studio exact math or "pokie sim".`);
+            return;
+        }
+        const baseRtp = mode.analysis?.rtp;
+        if (typeof baseRtp !== "number" || !Number.isFinite(baseRtp)) {
+            console.log("  feature math      exact whole-round RTP unavailable: the library index has no finite paid-spin RTP.");
+            return;
+        }
+
+        let blueprint: GameBlueprint;
+        try {
+            blueprint = this.loadBlueprint(project.rootPath) as GameBlueprint;
+        } catch {
+            console.log("  feature math      exact whole-round RTP unavailable: the source Blueprint could not be read again.");
+            return;
+        }
+        const maxFreeGames = blueprint.mechanics?.freeGames?.maxFreeGames;
+        try {
+            const library = await new OutcomeLibraryFolderReader().readLibrary(libraryDir, mode.modeName);
+            const derived = computeFreeGamesExactRtp(library, baseRtp, maxFreeGames);
+            const percent = (value: number): string => `${(value * 100).toFixed(4)}%`;
+            if (derived.status === "available") {
+                console.log(
+                    `  feature math      ${mode.modeName}: exact whole-round RTP ${percent(derived.totalRtp)} ` +
+                    `(paid-spin ${percent(derived.baseRtp)} + free games ${percent(derived.featureRtp)})`,
+                );
+                console.log(
+                    `  feature details   trigger ${percent(derived.triggerProbability)}, ` +
+                    `expected ${derived.expectedAward.toFixed(2)} free games / ${derived.expectedFreeSpins.toFixed(2)} incl. retriggers` +
+                    `${derived.maxFreeGames === undefined ? ", additive retriggers" : `, capped at ${derived.maxFreeGames}`}`,
+                );
+            } else if (derived.status === "infinite") {
+                console.log(`  feature math      ${mode.modeName}: exact whole-round RTP is unbounded — ${derived.reason}`);
+            } else {
+                console.log(`  feature math      ${mode.modeName}: exact whole-round RTP unavailable — ${derived.reason}`);
+            }
+        } catch (error) {
+            console.log(`  feature math      exact whole-round RTP unavailable: ${error instanceof Error ? error.message : String(error)}`);
         }
     }
 

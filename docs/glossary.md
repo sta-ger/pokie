@@ -19,6 +19,24 @@ This page explains the words POKIE uses. If a term is missing, the page that int
   buckets and confidence intervals.
 - **Certification pack** — the evidence folder prepared for an auditor.
 
+### One source, several names
+
+The CLI has to accept many input shapes, so the same object can appear under a few argument names. They
+all point at one of the seven objects above; none is a second model.
+
+| What it is | Common CLI spelling | Typical path |
+| --- | --- | --- |
+| Game design (Blueprint) | `<project>`, `<source>`, `<blueprint>` | a `*.blueprint.json` file |
+| Project | `<project>`, `<source>` | a folder POKIE can open |
+| Game package | `<packageRoot>`, `<project>` | a built package folder |
+| Outcome Library | `<source>`, `<libraryDir>` | a bundle folder containing `index.json` |
+| PAR workbook | `<input.xlsx>`, `<source>` | an `.xlsx` file |
+| WASM build | `<game.wasm>`, `<source>` | a `.wasm` file |
+
+When a command says `<project>`, it means “the source POKIE should open”, not necessarily a directory. When
+it says `<source>`, it is deliberately shape-agnostic. Read the command's own `--help` for the accepted
+shapes; `pokie inspect <source>` is the quickest way to ask what a path actually is.
+
 ## Studio terms
 
 - **Game design** — Studio's saved-design view: the layout, symbols, reels, paytable, bets and mechanics

@@ -133,6 +133,39 @@ describe("ExtensionPoints", () => {
         expect(calculator.getWinAmount()).toBe(49);
     });
 
+    test("custom line calculator metadata and multiplier breakdown reach the unified result", () => {
+        const fixedLine = new WinningLine(
+            42,
+            [0, 0, 0],
+            [1, 1, 1],
+            "0",
+            [0, 1, 2],
+            [],
+            "A",
+            {source: "wild-boost", wildsInLine: 2},
+            [{source: "wild-boost", positions: [[0, 0], [2, 0]], values: [1, 1], combinedMultiplier: 2}],
+        );
+        const lineWinCalculator: LineWinCalculating = {
+            calculateWinningLines: (): Record<string, WinningLineDescribing> => ({0: fixedLine}),
+        };
+        const config = new VideoSlotConfig();
+        const calculator = new VideoSlotWinCalculator(config, lineWinCalculator);
+        calculator.calculateWin(
+            config.getAvailableBets()[0],
+            new SymbolsCombination().fromMatrix([
+                ["A", "A", "A"],
+                ["A", "A", "A"],
+                ["A", "A", "A"],
+            ]),
+        );
+
+        const component = calculator.getWinEvaluationResult().getLineWins()[0]!;
+        expect(component.getMetadata()).toMatchObject({source: "wild-boost", wildsInLine: 2, definition: [0, 0, 0]});
+        expect(component.getMultiplierBreakdown()).toEqual([
+            {source: "wild-boost", positions: [[0, 0], [2, 0]], values: [1, 1], combinedMultiplier: 2},
+        ]);
+    });
+
     test("VideoSlotWinCalculator omits cluster wins when no ClusterWinCalculating is injected (unchanged old behavior)", () => {
         const config = new VideoSlotConfig();
         config.setReelsNumber(3);

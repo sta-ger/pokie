@@ -223,6 +223,25 @@ describe("CLI workflow (integration): pokie build output passes validate/sim/rep
         expect(fs.existsSync(path.join(stakeDir, "index.json"))).toBe(true);
     });
 
+    it("prints exact whole-round free-games RTP for an exact Blueprint Outcome Library", async () => {
+        const freeGamesPath = path.join(workDir, "free-games-scope.json");
+        fs.copyFileSync(path.join(__dirname, "..", "e2e", "fixtures", "free-games-scope.json"), freeGamesPath);
+        const freeGamesOutcomeDir = path.join(workDir, "free-games-outcomes");
+
+        expect(await new BuildCommand("1.3.0").run([
+            freeGamesPath,
+            "--target",
+            "outcomeLibrary",
+            "--exact",
+            "--out",
+            freeGamesOutcomeDir,
+        ])).toBe(0);
+        const printed = (console.log as jest.Mock).mock.calls.map((call) => call[0]).join("\n");
+        expect(printed).toContain("exact whole-round RTP 265.3620%");
+        expect(printed).toContain("paid-spin 56.4765% + free games 208.8856%");
+        expect(printed).toContain("trigger 7.8717%");
+    }, 180_000);
+
     it("automatically bounds a large managed Outcome Library build and completes its advertised lifecycle", async () => {
         const blueprintPath = path.join(workDir, "large-managed-outcome.blueprint.json");
         const strip = Array.from({length: 300}, (_unused, index) => (index % 2 === 0 ? "A" : "B"));

@@ -20,6 +20,10 @@ export type GameBlueprintWizardOptions = {
         label: string;
         defaultPathFor: (id: string) => string;
     };
+    // A caller-owned, already-decided destination. When present the wizard does not ask where to save
+    // at all; "pokie edit" uses this so --out (or the source file when --out is omitted) is not asked
+    // again after every field question.
+    fixedDestination?: string;
     // e.g. "pokie edit <blueprint>"'s own flag -- when true, every question that has no Enter-default
     // at all in a plain "create" run (manifest id/name, wilds, scatters, paylines, the reel-weighting
     // mode, free games) instead defaults to -- and Enter *preserves* -- the value already sitting on

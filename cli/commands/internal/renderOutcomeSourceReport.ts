@@ -48,7 +48,9 @@ function scopeNote(): string {
 function coverageRows(report: OutcomeSourceProjectReport): string[] {
     return report.modes.map((mode) => {
         const detail = coverageDetail(mode);
-        return `${mode.modeName}: ${coverageLabel(mode)}${detail === undefined ? "" : ` — ${detail}`}`;
+        const features = mode.generator?.sourceFeatures ?? [];
+        const featureNote = features.length === 0 ? "" : ` Feature scope: paid-spin only; ${features.join(", ")} settle later.`;
+        return `${mode.modeName}: ${coverageLabel(mode)}${detail === undefined ? "" : ` — ${detail}`}${featureNote}`;
     });
 }
 
@@ -84,6 +86,11 @@ export function renderOutcomeSourceReport(targetPath: string, report: OutcomeSou
         );
         const detail = coverageDetail(mode);
         if (detail !== undefined) lines.push(`    coverage: ${detail}`);
+        const features = mode.generator?.sourceFeatures ?? [];
+        if (features.length > 0) {
+            lines.push(`    feature scope: paid-spin only — ${features.join(", ")} settle later, so whole-round RTP is not established.`);
+            lines.push('    next: use "pokie sim" for a whole-round estimate, or Studio exact math for an authored additive free-games total.');
+        }
     }
 
     return lines.join("\n");

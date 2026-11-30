@@ -4,7 +4,7 @@ import {
     readValidationSourceSnapshot,
 } from "../validation/readValidationSourceRevision.js";
 import {AdvancedModelSourceValidator} from "../../src/validation/AdvancedModelSourceValidator.js";
-import type {AdvancedModelValidationReport} from "../../src/validation/AdvancedModelValidation.js";
+import type {AdvancedAnalysisLimits, AdvancedModelValidationReport} from "../../src/validation/AdvancedModelValidation.js";
 import {assertDestinationIsAFile} from "./internal/assertDestinationIsAFile.js";
 import {pathEntryExists} from "./internal/pathEntryExists.js";
 import {writeNewValidationReportAtomically} from "./internal/writeNewValidationReportAtomically.js";
@@ -64,7 +64,17 @@ type ValidateReport = {
     };
 };
 
-const USAGE = "Usage: pokie validate <project> [--deep] [--strict] [--details] [--format json] [--out <file>]";
+const USAGE =
+    "Usage: pokie validate <project> [--deep] [--strict] [--allow-budget-exhausted] [--analysis-limit <n>] " +
+    "[--details] [--format json] [--out <file>]";
+const MAX_ANALYSIS_LIMIT = 10_000_000;
+
+function parseAnalysisLimit(value: string): number {
+    if (!(/^[0-9]+$/).test(value) || Number(value) < 1 || Number(value) > MAX_ANALYSIS_LIMIT) {
+        throw new Error(`--analysis-limit must be an integer in [1, ${MAX_ANALYSIS_LIMIT}]. ${USAGE}`);
+    }
+    return Number(value);
+}
 
 export class ValidateCommand implements CliCommandHandling {
     private readonly validator: PokieGamePackageValidating;
@@ -107,7 +117,16 @@ export class ValidateCommand implements CliCommandHandling {
     }
 
     public async run(args: string[]): Promise<number> {
-        const resultRef: {packageRoot?: string; format?: ValidateFormat; out?: string; deep?: boolean; strict?: boolean; details?: boolean} = {};
+        const resultRef: {
+            packageRoot?: string;
+            format?: ValidateFormat;
+            out?: string;
+            deep?: boolean;
+            strict?: boolean;
+            allowBudgetExhausted?: boolean;
+            analysisLimit?: number;
+            details?: boolean;
+        } = {};
         const command = this.buildCommand(resultRef);
 
         try {
@@ -150,8 +169,12 @@ export class ValidateCommand implements CliCommandHandling {
         };
         try {
             const sourceBefore = readValidationSourceSnapshot(packageRoot);
-            report = await this.validateProject(packageRoot, resultRef.deep ?? false, controller.signal);
-            report.advanced ??= await new AdvancedModelSourceValidator().validate(packageRoot, {signal: controller.signal});
+            const limits = this.advancedLimits(resultRef.analysisLimit);
+            report = await this.validateProject(packageRoot, resultRef.deep ?? false, controller.signal, limits);
+            report.advanced ??= await new AdvancedModelSourceValidator().validate(packageRoot, {
+                signal: controller.signal,
+                ...(limits === undefined ? {} : {limits}),
+            });
             const sourceAfter = readValidationSourceSnapshot(packageRoot);
             if (sourceAfter.revision !== sourceBefore.revision) {
                 const changes = describeValidationSourceChanges(sourceBefore, sourceAfter, packageRoot);
@@ -176,8 +199,11 @@ export class ValidateCommand implements CliCommandHandling {
             process.off("SIGINT", cancel);
         }
         const advancedUnresolved = report.advanced !== undefined && report.advanced.verdict !== "proved-within-assumptions";
-        const strictFailure = (resultRef.strict ?? false) && advancedUnresolved;
-        this.writeAndPrint(report, format, out, resultRef.details ?? false, strictFailure);
+        const budgetOnlyInconclusive = report.advanced?.status === "budget-exhausted" && report.advanced.verdict === "inconclusive";
+        const strictRequested = resultRef.strict ?? false;
+        const strictAcceptedBudget = strictRequested && (resultRef.allowBudgetExhausted ?? false) && budgetOnlyInconclusive;
+        const strictFailure = strictRequested && advancedUnresolved && !strictAcceptedBudget;
+        this.writeAndPrint(report, format, out, resultRef.details ?? false, strictFailure, strictAcceptedBudget);
         if (report.errors.some(issue => ["pokie-package-release-failed", "validate-lease-release-failed"].includes(issue.code))) return 1;
         if (report.advanced?.status === "cancelled") return 130;
         // A structural answer that could not be obtained at all remains inconclusive even in the
@@ -192,7 +218,24 @@ export class ValidateCommand implements CliCommandHandling {
         return strictFailure ? 2 : 0;
     }
 
-    private async validateProject(packageRoot: string, deep: boolean, signal?: AbortSignal): Promise<ValidateReport> {
+    private advancedLimits(limit: number | undefined): Partial<AdvancedAnalysisLimits> | undefined {
+        if (limit === undefined) return undefined;
+        const scale = (base: number, factor: number): number => Math.min(MAX_ANALYSIS_LIMIT, Math.max(base, Math.floor(limit * factor)));
+        return {
+            outcomes: limit,
+            outcomeCells: scale(1_000_000, 10),
+            inputNodes: scale(100_000, 4),
+            states: scale(100_000, 2),
+            evidenceNodes: scale(10_000, 1),
+        };
+    }
+
+    private async validateProject(
+        packageRoot: string,
+        deep: boolean,
+        signal?: AbortSignal,
+        limits?: Partial<AdvancedAnalysisLimits>,
+    ): Promise<ValidateReport> {
         let project;
         try {
             project = await this.resolveProject.resolve(packageRoot, {readConfigurationProvenance: false});
@@ -210,37 +253,37 @@ export class ValidateCommand implements CliCommandHandling {
                 );
             }
             // A deliberately Blueprint-shaped malformed file still earns field-level diagnostics.
-            if (this.looksLikeBlueprintIntent(packageRoot)) return this.validateBlueprint(packageRoot, signal);
+            if (this.looksLikeBlueprintIntent(packageRoot)) return this.validateBlueprint(packageRoot, signal, limits);
             // A non-empty package directory gets the package validator's own actionable entry/build
             // diagnostics even when a deeper recognition failed.
-            if (this.isPackageDirectory(packageRoot)) return this.validatePackage(packageRoot, signal);
+            if (this.isPackageDirectory(packageRoot)) return this.validatePackage(packageRoot, signal, limits);
             if (this.isOutcomeLibraryCandidate(packageRoot)) return this.validateOutcomeLibrary(packageRoot, deep);
             if (this.isStakeEngineCandidate(packageRoot)) return this.validateStakeEngineExport(packageRoot);
             if (!fs.existsSync(packageRoot)) {
-                return this.usesDefaultValidationServices() ? this.missingProjectReport(packageRoot) : this.validatePackage(packageRoot, signal);
+                return this.usesDefaultValidationServices() ? this.missingProjectReport(packageRoot) : this.validatePackage(packageRoot, signal, limits);
             }
             return this.notRecognizedReport(packageRoot);
         }
 
         if (project === undefined) {
-            if (this.looksLikeBlueprintIntent(packageRoot)) return this.validateBlueprint(packageRoot, signal);
-            if (this.isPackageDirectory(packageRoot)) return this.validatePackage(packageRoot, signal);
+            if (this.looksLikeBlueprintIntent(packageRoot)) return this.validateBlueprint(packageRoot, signal, limits);
+            if (this.isPackageDirectory(packageRoot)) return this.validatePackage(packageRoot, signal, limits);
             if (this.isOutcomeLibraryCandidate(packageRoot)) return this.validateOutcomeLibrary(packageRoot, deep);
             if (this.isStakeEngineCandidate(packageRoot)) return this.validateStakeEngineExport(packageRoot);
             if (!fs.existsSync(packageRoot)) {
-                return this.usesDefaultValidationServices() ? this.missingProjectReport(packageRoot) : this.validatePackage(packageRoot, signal);
+                return this.usesDefaultValidationServices() ? this.missingProjectReport(packageRoot) : this.validatePackage(packageRoot, signal, limits);
             }
-            if (path.extname(packageRoot).toLowerCase() === ".xlsx") return this.validatePackage(packageRoot, signal);
+            if (path.extname(packageRoot).toLowerCase() === ".xlsx") return this.validatePackage(packageRoot, signal, limits);
             return this.notRecognizedReport(packageRoot);
         }
         switch (project.type) {
-            case "blueprint": return this.validateBlueprint(packageRoot, signal);
-            case "tsPackage": return this.validatePackage(packageRoot, signal);
+            case "blueprint": return this.validateBlueprint(packageRoot, signal, limits);
+            case "tsPackage": return this.validatePackage(packageRoot, signal, limits);
             case "outcomeLibrary": return this.validateOutcomeLibrary(packageRoot, deep);
             case "stakeAdapter": return this.validateStakeEngineExport(packageRoot);
             case "wasm": return this.validateWasm(project);
             // PAR workbooks are validated through their owned runtime/intermediate, exactly as before.
-            case "parWorkbook": return this.validatePackage(packageRoot, signal);
+            case "parWorkbook": return this.validatePackage(packageRoot, signal, limits);
             default: return this.notRecognizedReport(packageRoot);
         }
     }
@@ -377,8 +420,15 @@ export class ValidateCommand implements CliCommandHandling {
         return fs.existsSync(projectPath) && fs.statSync(projectPath).isDirectory() && fs.existsSync(path.join(projectPath, "pokie-info.json"));
     }
 
-    private async validateBlueprint(blueprintPath: string, signal?: AbortSignal): Promise<ValidateReport> {
-        const advanced = await new AdvancedModelSourceValidator().validate(blueprintPath, {signal});
+    private async validateBlueprint(
+        blueprintPath: string,
+        signal?: AbortSignal,
+        limits?: Partial<AdvancedAnalysisLimits>,
+    ): Promise<ValidateReport> {
+        const advanced = await new AdvancedModelSourceValidator().validate(blueprintPath, {
+            signal,
+            ...(limits === undefined ? {} : {limits}),
+        });
         if (advanced.structuralValid === null || advanced.status === "cancelled") return {
             ...this.reportFromIssues(blueprintPath, "blueprint", advanced.issues), valid: false, advanced,
         };
@@ -399,14 +449,21 @@ export class ValidateCommand implements CliCommandHandling {
         return {...this.reportFromIssues(blueprintPath, "blueprint", new GameBlueprintValidator().validate(source)), advanced};
     }
 
-    private async validatePackage(packageRoot: string, signal?: AbortSignal): Promise<ValidateReport> {
+    private async validatePackage(
+        packageRoot: string,
+        signal?: AbortSignal,
+        limits?: Partial<AdvancedAnalysisLimits>,
+    ): Promise<ValidateReport> {
         let resolution: {runtimePath: string; release(): Promise<void>} | undefined;
         let result: ValidateReport;
         try {
             resolution = await this.resolveRuntimePackageRoot(packageRoot, signal ? {signal} : undefined);
             const report = await this.validator.validate(resolution.runtimePath);
             result = this.packageReport(packageRoot, report);
-            result.advanced = await new AdvancedModelSourceValidator().validate(packageRoot, {signal});
+            result.advanced = await new AdvancedModelSourceValidator().validate(packageRoot, {
+                signal,
+                ...(limits === undefined ? {} : {limits}),
+            });
         } catch {
             result = this.failedReport(
                 packageRoot, "package", "pokie-package-unavailable",
@@ -620,7 +677,14 @@ export class ValidateCommand implements CliCommandHandling {
         return "index.json";
     }
 
-    private writeAndPrint(report: ValidateReport, format: ValidateFormat, out: string | undefined, details: boolean, strictFailure: boolean): void {
+    private writeAndPrint(
+        report: ValidateReport,
+        format: ValidateFormat,
+        out: string | undefined,
+        details: boolean,
+        strictFailure: boolean,
+        strictAcceptedBudget = false,
+    ): void {
         const json = JSON.stringify(report, null, 4);
         if (out) {
             assertDestinationIsAFile(out);
@@ -634,11 +698,15 @@ export class ValidateCommand implements CliCommandHandling {
         if (format === "json") {
             console.log(json);
             if (strictFailure) console.error(`Strict check failed: the optional advanced declaration check did not reach a proof: ${strictReason}.`);
+            if (strictAcceptedBudget) console.error(`Strict check accepted: the advanced check stopped at the analysis limit (${strictReason}) and reported no counterexample; --allow-budget-exhausted treats that as CI-usable.`);
             return;
         }
         this.printSummary(report, details);
         if (strictFailure) {
             console.log(`\nStrict check failed: the optional advanced declaration check did not reach a proof: ${strictReason}.`);
+        } else if (strictAcceptedBudget) {
+            console.log(`\nStrict check accepted: the advanced check stopped at the analysis limit (${strictReason}) and reported no counterexample.`);
+            console.log("Use --analysis-limit <n> for a larger proof attempt; --allow-budget-exhausted keeps budget-only gaps green in CI.");
         }
         if (out) {
             console.log(`\nReport written to "${out}".`);
@@ -650,7 +718,16 @@ export class ValidateCommand implements CliCommandHandling {
     // two can never drift apart. `resultRef` is written by the action; run() supplies its own real box
     // and reads it back once parsing resolves, while getCommanderCommand() never parses this tree at
     // all, so its own default box is never read.
-    private buildCommand(resultRef: {packageRoot?: string; format?: ValidateFormat; out?: string; deep?: boolean; strict?: boolean; details?: boolean} = {}): Command {
+    private buildCommand(resultRef: {
+        packageRoot?: string;
+        format?: ValidateFormat;
+        out?: string;
+        deep?: boolean;
+        strict?: boolean;
+        allowBudgetExhausted?: boolean;
+        analysisLimit?: number;
+        details?: boolean;
+    } = {}): Command {
         return createCommanderCliCommand("validate")
             .description(this.getDescription())
             .argument("<project>", "an existing POKIE project")
@@ -664,8 +741,17 @@ export class ValidateCommand implements CliCommandHandling {
             .option("--out <file>", "file path to write the report to", parseNonEmptyPathOption("--out", USAGE))
             .option("--deep", "also validate every outcome in an outcome-library project")
             .option("--strict", "exit 2 when the optional advanced declaration check is inconclusive")
+            .option(
+                "--allow-budget-exhausted",
+                "with --strict, accept an inconclusive check that stopped only at the analysis limit; counterexamples and failures still fail",
+            )
+            .option(
+                "--analysis-limit <n>",
+                `raise the advanced analysis outcome budget (default 100000; max ${MAX_ANALYSIS_LIMIT}); related budgets scale up to their own cap`,
+                parseAnalysisLimit,
+            )
             .option("--details", "print every advanced check, assumption and limit")
-            .action((root: string, excess: string[], options: {format?: ValidateFormat; out?: string; deep?: boolean; strict?: boolean; details?: boolean}) => {
+            .action((root: string, excess: string[], options: {format?: ValidateFormat; out?: string; deep?: boolean; strict?: boolean; allowBudgetExhausted?: boolean; analysisLimit?: number; details?: boolean}) => {
                 // An empty-string positional is "present" as far as Commander's own required-argument
                 // check is concerned, but the pre-Commander behavior this preserves treated it the same
                 // as an entirely missing one.
@@ -677,6 +763,8 @@ export class ValidateCommand implements CliCommandHandling {
                 resultRef.out = options.out;
                 resultRef.deep = options.deep ?? false;
                 resultRef.strict = options.strict ?? false;
+                resultRef.allowBudgetExhausted = options.allowBudgetExhausted ?? false;
+                resultRef.analysisLimit = options.analysisLimit;
                 resultRef.details = options.details ?? false;
             });
     }

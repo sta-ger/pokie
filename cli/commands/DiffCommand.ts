@@ -40,13 +40,56 @@ type DiffOptions = {
     comparison: "auto" | "definition" | "statistics";
     ci: boolean;
     quiet: boolean;
+    fullValues: boolean;
 };
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// The definition diff is intended to answer "what changed?", not "dump both documents". Arrays of
+// reels and paytable objects can be many kilobytes each, so the default human summary keeps a compact
+// shape and leaves complete values to --format json (or the explicit --full-values escape hatch).
+function summarizeDiffValue(value: unknown): string {
+    if (value === undefined) return "absent";
+    if (value === null) return "null";
+    if (Array.isArray(value)) {
+        if (value.length === 0) return "[]";
+        if (value.length <= 8 && value.every((item) => ["string", "number", "boolean"].includes(typeof item))) {
+            return JSON.stringify(value);
+        }
+        if (value.every((item) => Array.isArray(item))) {
+            const sizes = new Set(value.map((item) => item.length));
+            return `[${value.length} array(s)${sizes.size === 1 ? ` of ${[...sizes][0]}` : ""}]`;
+        }
+        if (value.every((item) => isPlainRecord(item))) {
+            const keys = [...new Set(value.flatMap((item) => Object.keys(item)))];
+            return `[${value.length} object(s): ${keys.slice(0, 4).join(", ")}${keys.length > 4 ? ", …" : ""}]`;
+        }
+        return `[${value.length} item(s)]`;
+    }
+    if (isPlainRecord(value)) {
+        const keys = Object.keys(value);
+        const serialized = JSON.stringify(value);
+        if (keys.length <= 6 && serialized.length <= 180) return serialized;
+        return `{${keys.length} key(s): ${keys.slice(0, 5).join(", ")}${keys.length > 5 ? ", …" : ""}}`;
+    }
+    return JSON.stringify(value);
+}
+
+function summarizeDiffSide(side: unknown): string {
+    if (isPlainRecord(side) && "present" in side) {
+        if (side.present === false) return "absent";
+        return summarizeDiffValue(side.value);
+    }
+    return summarizeDiffValue(side);
+}
 
 type OutcomeSourceDiffing = (left: PokieProject, right: PokieProject) => Promise<OutcomeSourceDiffResult>;
 
 type DiffFileWriting = (file: string, contents: string) => void;
 
-const USAGE = "Usage: pokie diff <leftProjectOrReportJson> <rightProjectOrReportJson> [--format json] [--out <file>] [--quiet]";
+const USAGE = "Usage: pokie diff <leftProjectOrReportJson> <rightProjectOrReportJson> [--format json] [--out <file>] [--quiet] [--full-values]";
 
 // A diff is an analysis artifact: replacing a prior result (or, worse, an input) would make recovery
 // needlessly difficult. Stage it next to its requested destination, then atomically publish it with a
@@ -196,11 +239,21 @@ export class DiffCommand implements CliCommandHandling {
             .option("--ci", "definition exit policy: 0 unchanged/representation, 1 math change, 2 incomplete/error")
             .option("--out <file>", "write the diff JSON to this path", parseNonEmptyPathOption("--out", USAGE))
             .option("--quiet", "suppress normal stdout; requires --out so the result is still available")
-            .action((leftPath: string, rightPath: string, excess: string[], options: {format?: DiffFormat; out?: string; comparison?: DiffOptions["comparison"]; ci?: boolean; quiet?: boolean}) => {
+            .option("--full-values", "print complete before/after values in the human summary (default: summarize large arrays and objects)")
+            .action((leftPath: string, rightPath: string, excess: string[], options: {format?: DiffFormat; out?: string; comparison?: DiffOptions["comparison"]; ci?: boolean; quiet?: boolean; fullValues?: boolean}) => {
                 if (excess.length > 0) {
                     throw new Error(`Unknown option "${excess[0]}". ${USAGE}`);
                 }
-                resultRef.value = {leftPath, rightPath, format: options.format ?? "summary", out: options.out, comparison: options.comparison ?? "auto", ci: options.ci ?? false, quiet: options.quiet ?? false};
+                resultRef.value = {
+                    leftPath,
+                    rightPath,
+                    format: options.format ?? "summary",
+                    out: options.out,
+                    comparison: options.comparison ?? "auto",
+                    ci: options.ci ?? false,
+                    quiet: options.quiet ?? false,
+                    fullValues: options.fullValues ?? false,
+                };
             });
     }
 
@@ -319,7 +372,14 @@ export class DiffCommand implements CliCommandHandling {
             const visibleChanges = diff.changes.filter(
                 (change) => change.classification !== "validation" && change.classification !== "provenance",
             );
-            for (const change of visibleChanges) this.log(`${change.path} [${change.classification}${change.seededTraceImpact ? "; seeded trace may change" : ""}] ${JSON.stringify(change.before)} -> ${JSON.stringify(change.after)} context=${JSON.stringify(change.context)}`);
+            for (const change of visibleChanges) {
+                const before = options.fullValues ? JSON.stringify(change.before) : summarizeDiffSide(change.before);
+                const after = options.fullValues ? JSON.stringify(change.after) : summarizeDiffSide(change.after);
+                const context = change.context === undefined || Object.keys(change.context).length === 0
+                    ? ""
+                    : ` context=${options.fullValues ? JSON.stringify(change.context) : summarizeDiffValue(change.context)}`;
+                this.log(`${change.path} [${change.classification}${change.seededTraceImpact ? "; seeded trace may change" : ""}] ${before} -> ${after}${context}`);
+            }
             if (summary.provenanceChanges > 0) {
                 this.log(`${summary.provenanceChanges} provenance-only change(s) are present in the JSON result and do not affect the declared math.`);
             }

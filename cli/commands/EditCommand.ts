@@ -168,7 +168,7 @@ export class EditCommand implements CliCommandHandling {
         try {
             const result = await wizard.run(prompt, {
                 editing: true,
-                destination: {label: "Save to", defaultPathFor: () => out ?? blueprintPath},
+                fixedDestination: out ?? blueprintPath,
             });
             if (result === null) {
                 console.log("\nEdit cancelled.");

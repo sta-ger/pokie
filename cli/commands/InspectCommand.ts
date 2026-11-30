@@ -18,7 +18,7 @@ import {CliCommandHandling} from "../CliCommandHandling.js";
 import {createCommanderCliCommand, isCommanderHelpDisplay, translateCommanderError} from "./internal/CommanderCliAdapter.js";
 import {quoteShellArgument} from "./internal/quoteShellArgument.js";
 
-const USAGE = "Usage: pokie inspect <packageRoot>";
+const USAGE = "Usage: pokie inspect <source>";
 
 export class InspectCommand implements CliCommandHandling {
     private readonly resolveProject: ProjectResolving;
@@ -70,16 +70,16 @@ export class InspectCommand implements CliCommandHandling {
     private buildCommand(exitCodeRef: {value: number} = {value: 0}): Command {
         return createCommanderCliCommand("inspect")
             .description(this.getDescription())
-            .argument("<packageRoot>", "a POKIE Blueprint, game package, Outcome Library, Stake Engine export, PAR workbook, or compatible WASM component")
+            .argument("<source>", "a POKIE source: Game design (Blueprint) file, game package folder, Outcome Library folder, Stake Engine export, PAR workbook, or compatible WASM component")
             .argument("[excess...]", "rejected if present -- this command takes no further positionals")
-            .action(async (packageRoot: string, excess: string[]) => {
+            .action(async (source: string, excess: string[]) => {
                 // An empty-string positional is "present" as far as Commander's own required-argument
                 // check is concerned, but the pre-Commander behavior this preserves treated it the same
                 // as an entirely missing one.
-                if (!packageRoot || excess.length > 0) {
+                if (!source || excess.length > 0) {
                     throw new Error(excess.length > 0 ? `Unknown option "${excess[0]}". ${USAGE}` : USAGE);
                 }
-                exitCodeRef.value = await this.inspect(packageRoot);
+                exitCodeRef.value = await this.inspect(source);
             });
     }
 
@@ -149,8 +149,17 @@ export class InspectCommand implements CliCommandHandling {
             console.log("\nAvailable modes:");
             for (const mode of index.modes) {
                 const outcomes = `${mode.outcomeCount} outcome${mode.outcomeCount === 1 ? "" : "s"}`;
+                const features = mode.generator?.sourceFeatures ?? [];
+                const scope = features.length === 0 ? "" : `, paid-spin only — excludes ${features.join(", ")}`;
                 const rtp = typeof mode.analysis?.rtp === "number" ? `, RTP ${(mode.analysis.rtp * 100).toFixed(2)}%` : "";
-                console.log(`  ${mode.modeName}  (${outcomes}, stake ${mode.stake}${rtp})`);
+                console.log(`  ${mode.modeName}  (${outcomes}, stake ${mode.stake}${rtp}${scope})`);
+                if (features.length > 0) {
+                    console.log(
+                        `    scope: these weights cover one paid entry spin; ${features.join(", ")} settle later, ` +
+                        "so whole-round RTP is not established by this source.",
+                    );
+                    console.log('    next: use "pokie sim" for a whole-round estimate, or Studio exact math for an authored additive free-games total.');
+                }
             }
             console.log(`\nUse --mode <modeName> with sim, sample, serve or replay.`);
         } catch (error) {

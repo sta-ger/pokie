@@ -432,17 +432,37 @@ arguments — replace either one to change how those specific wins are computed,
 anything else the dispatcher already does correctly:
 
 ```ts
-import {LineWinCalculating, VideoSlotConfig, VideoSlotWinCalculator} from "@fromstan/pokie";
+import {
+ LineWinCalculating,
+ VideoSlotConfig,
+ VideoSlotWinCalculator,
+ WinningLine,
+} from "@fromstan/pokie";
 
 class CustomLineCalculator implements LineWinCalculating {
  public calculateWinningLines(bet, symbolsCombination) {
- // your own logic
- }
+ const lineId = "0";
+ // Your own line evaluation. Return a WinningLine for each paid line.
+ return {
+ [lineId]: new WinningLine(
+ 42, // win amount
+ [0, 0, 0, 0, 0], // one row per reel
+ [1, 1, 1, 1, 1], // matched-prefix pattern
+ lineId,
+ [0, 1, 2, 3, 4], // matched symbol positions
+ [], // wild positions
+ "A", // winning symbol id
+ {source: "wild-boost", wildsInLine: 2}, // optional explanation metadata
+ [{source: "wild-boost", positions: [[0, 0], [2, 0]], values: [1, 1], combinedMultiplier: 2}],
+ );
+ },
 }
-
-const config = new VideoSlotConfig();
-const calculator = new VideoSlotWinCalculator(config, new CustomLineCalculator());
 ```
+
+Both optional `WinningLine` arguments flow into the unified `LineWinComponent`: `getMetadata()` is merged
+into the component's metadata, and `getMultiplierBreakdown()` becomes the component's multiplier breakdown.
+Reports, round records and network serializers can therefore explain a custom line multiplier without
+replacing the whole `VideoSlotWinCalculating` implementation.
 
 ## Rules worth knowing before you tune a paytable
 

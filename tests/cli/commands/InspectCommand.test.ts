@@ -65,7 +65,7 @@ describe("InspectCommand", () => {
     it("throws when run without a packageRoot", async () => {
         const command = new InspectCommand(createStubResolver(validProject));
 
-        await expect(command.run([])).rejects.toThrow(/Usage: pokie inspect <packageRoot>/);
+        await expect(command.run([])).rejects.toThrow(/Usage: pokie inspect <source>/);
     });
 
     it("throws a descriptive error for an unexpected extra argument", async () => {
@@ -182,6 +182,13 @@ describe("InspectCommand", () => {
                 modes: [
                     {modeName: "base", stake: 1, outcomeCount: 1000, analysis: {rtp: 0.96}},
                     {modeName: "buy", stake: 50, outcomeCount: 10, analysis: {rtp: 0.97}},
+                    {
+                        modeName: "free",
+                        stake: 1,
+                        outcomeCount: 100,
+                        analysis: {rtp: 0.56},
+                        generator: {sourceFeatures: ["freeGames"]},
+                    },
                 ],
             }),
         } as never;
@@ -192,6 +199,10 @@ describe("InspectCommand", () => {
         expect(printed).toContain("Available modes:");
         expect(printed).toContain("base  (1000 outcomes, stake 1, RTP 96.00%)");
         expect(printed).toContain("buy  (10 outcomes, stake 50, RTP 97.00%)");
+        expect(printed).toContain("free  (100 outcomes, stake 1, RTP 56.00%, paid-spin only — excludes freeGames)");
+        expect(printed).toContain("scope: these weights cover one paid entry spin; freeGames settle later");
+        expect(printed).toContain("whole-round RTP is not established by this source");
+        expect(printed).toContain('use "pokie sim" for a whole-round estimate');
         expect(printed).toContain("Use --mode <modeName>");
     });
 

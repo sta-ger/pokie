@@ -133,7 +133,7 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
                 ({reelStrips, symbolWeights} = await this.askReelWeighting(prompt, symbols, reels, editing, wilds ?? [], scatters ?? []));
             }
             const mechanics = await this.askMechanics(prompt, scatters ?? [], editing);
-            const outDir = await this.askOutDir(prompt, manifest.id, options?.destination);
+            const outDir = options?.fixedDestination ?? await this.askOutDir(prompt, manifest.id, options?.destination);
 
             // Editing must be a round trip, not a rebuild: start from every field the loaded blueprint
             // already carried, then replace only the fields this wizard actually asked about. This keeps
