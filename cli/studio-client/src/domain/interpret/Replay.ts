@@ -114,6 +114,8 @@ export type ReplayResultView = {
     seed: string | null;
     totalBet: number;
     totalWin: number;
+    /** Whole paid-round context when the reproduced descriptor covers a multi-screen feature round. */
+    logicalRound?: import("../../../../../src/runtime/LogicalRound.js").LogicalRound;
     credits?: number;
     // Cell-level display strings, reel-major (screen[reelIndex][rowIndex], same orientation as
     // RoundRecord.screen -- see ScreenTable's own doc comment), or undefined for a session without
@@ -157,6 +159,7 @@ export function describeReplayResult(job: StudioReplayJobView): ReplayResultView
         sequenceSelections: descriptor.sequenceSelections, sequenceStatistics: descriptor.sequenceStatistics,
         totalBet: descriptor.totalBet,
         totalWin: descriptor.totalWin,
+        logicalRound: descriptor.logicalRound,
         auditStatus: descriptor.auditStatus,
         auditCompletion: descriptor.auditCompletion,
         credits: descriptor.credits,

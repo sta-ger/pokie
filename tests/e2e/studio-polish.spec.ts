@@ -58,10 +58,33 @@ test("the balanced 20-line demo scales the paytable to about 96% RTP", async ({p
     test.setTimeout(120_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: /5×3 · 20 lines/}).click();
-    await page.getByRole("button", {name: "Use balanced demo (~96% RTP)"}).click();
+    await page.getByRole("button", {name: "Scale to 96% (demo only)"}).click();
     const result = page.locator('[data-pokie-balanced-shape-result="true"]');
     await expect(result).toBeVisible({timeout: 60_000});
     await expect(result).toContainText(/9[5-6]\.\d{4}%/);
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    const a3 = page.getByRole("textbox", {name: "A, 3 symbols payout"});
+    expect(Number(await a3.inputValue())).toBeLessThan(2);
+});
+
+test("the primary save waits for a running paytable scale", async ({page}) => {
+    test.setTimeout(180_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: /5×3 · 20 lines/}).click();
+    const create = page.locator("#blueprint-create-game");
+    await page.getByRole("button", {name: "Scale to 96% (demo only)"}).click();
+    // Saving during the asynchronous scale used to persist the pre-scale paytable while the page
+    // showed the scaled one.
+    await expect(create).toBeDisabled();
+    await expect(page.locator('[data-pokie-balanced-shape-result="true"]')).toBeVisible({timeout: 90_000});
+    await expect(create).toBeEnabled();
+
+    await page.getByLabel("Game id").fill(`save-race-${Date.now()}`);
+    await page.getByLabel("Game name").fill("Save Race");
+    await create.click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+    await page.getByRole("button", {name: "Game design", exact: true}).click();
+    await page.getByRole("button", {name: "Edit full design"}).click();
     await page.getByRole("tab", {name: /Paytable/}).click();
     const a3 = page.getByRole("textbox", {name: "A, 3 symbols payout"});
     expect(Number(await a3.inputValue())).toBeLessThan(2);
@@ -71,7 +94,7 @@ test("the balanced 243-ways demo scales the paytable to about 96% RTP", async ({
     test.setTimeout(120_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: /5×3 · 243 ways/}).click();
-    await page.getByRole("button", {name: "Use balanced demo (~96% RTP)"}).click();
+    await page.getByRole("button", {name: "Scale to 96% (demo only)"}).click();
     const result = page.locator('[data-pokie-balanced-shape-result="true"]');
     await expect(result).toBeVisible({timeout: 60_000});
     await expect(result).toContainText(/9[5-6]\.\d{4}%/);

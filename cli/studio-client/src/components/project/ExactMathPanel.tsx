@@ -6,6 +6,7 @@ import {orderContributionEntries} from "../../domain/contributionTableOrder";
 import {describeFeatureEventLabel} from "../../domain/featureEventLabels";
 import {formatOneIn} from "../../domain/formatOneIn";
 import {describeRtpSanityWarning} from "../../../../../src/reporting/describeRtpSanityWarning";
+import type {FreeGamesWholeRoundMetrics} from "../../../../../src/weightedoutcome/computeFreeGamesExactRtp";
 import {describeExactMathScope, freeGamesAreUncapped, type ExactMathScope} from "../../domain/exactMathScope";
 import type {ExactMathSummary} from "../../domain/exactMathSummary";
 import {
@@ -110,6 +111,12 @@ function jobError(job: StudioOutcomeLibraryGenerateJobView): string {
         return "Exact math is unavailable for this design. It uses a feature the compact exact model does not support (for example generated reel strips or stacks), or its outcome space is too large. Use Simulation, or generate a sampled outcome table in Build/Export.";
     }
     return message;
+}
+
+function describeWholeRoundUnavailable(view: Extract<StudioExactMathView, {status: "ok"}>): string | undefined {
+    if (describeExactMathScope(view.freeGamesRtp, view.featurePayoutsIncluded) === "whole-round") return undefined;
+    if (view.freeGamesRtp?.status === "unsupported") return view.freeGamesRtp.reason;
+    return "Later-settling feature payouts are outside this paid-spin table; run Simulation for the whole-round figure.";
 }
 
 /**
@@ -467,6 +474,7 @@ export function ExactMathPanel({
         }
         const freeGamesTotal = view.freeGamesRtp?.status === "available" ? view.freeGamesRtp : undefined;
         const scope = describeExactMathScope(view.freeGamesRtp, view.featurePayoutsIncluded);
+        const wholeRoundUnavailable = describeWholeRoundUnavailable(view);
         onSummaryChange?.({
             rtp: freeGamesTotal?.totalRtp ?? view.analysis.rtp,
             paidRtp: view.analysis.rtp,
@@ -485,6 +493,8 @@ export function ExactMathPanel({
             outcomes: view.outcomeCount,
             scope,
             wholeRound: scope === "whole-round",
+            ...(freeGamesTotal?.wholeRound === undefined ? {} : {wholeRoundMetrics: freeGamesTotal.wholeRound}),
+            ...(wholeRoundUnavailable === undefined ? {} : {wholeRoundUnavailable}),
         });
     }, [onSummaryChange, view]);
 
@@ -602,7 +612,11 @@ export function ExactMathPanel({
             featureScopeWarning =
                 "This exact outcome table is too large to inspect feature triggers here. The figures cover paid entry spins; if the design has free games or other features, their later payouts are not included.";
         }
-        const rtpWarning = describeRtpSanityWarning(freeGamesTotal?.totalRtp ?? analysis.rtp);
+        // A paid-spin-only figure is not the whole-round RTP for a feature game. Warning "below 90%"
+        // on that partial number (for example 60.7% paid + free games) would be actively misleading.
+        const rtpWarning = view.featurePayoutsIncluded === false
+            ? undefined
+            : describeRtpSanityWarning(freeGamesTotal?.totalRtp ?? analysis.rtp);
         let paidSpinLabel = "Exact RTP";
         if (freeGamesTotal !== undefined) paidSpinLabel = "Paid-spin RTP";
         else if (view.featurePayoutsIncluded === false) paidSpinLabel = "Exact RTP (paid spins)";
@@ -632,6 +646,8 @@ export function ExactMathPanel({
                     outcomes={view.outcomeCount}
                     exactScope={exactScope}
                     uncapped={uncapped}
+                    wholeRoundMetrics={freeGamesTotal?.wholeRound}
+                    wholeRoundUnavailable={describeWholeRoundUnavailable(view)}
                     freeGames={freeGamesTotal === undefined ? undefined : {
                         triggerProbability: freeGamesTotal.triggerProbability,
                         expectedAward: freeGamesTotal.expectedAward,
@@ -709,6 +725,18 @@ export function ExactMathPanel({
                         />
                         <Metric label={volatilityLabel} value={formatAnalysisNumber(analysis.standardDeviation, 4)} />
                         <Metric label={maxWinLabel} value={formatAnalysisNumber(analysis.maxWin / view.stake, 4)} />
+                        {freeGamesTotal?.wholeRound !== undefined && (
+                            <>
+                                <Metric
+                                    label="Hit frequency (whole round, exact)"
+                                    value={`${formatAnalysisNumber(freeGamesTotal.wholeRound.hitFrequency * 100, 4)}%`}
+                                />
+                                <Metric
+                                    label="Volatility (whole round, σ, exact)"
+                                    value={formatAnalysisNumber(freeGamesTotal.wholeRound.standardDeviation, 4)}
+                                />
+                            </>
+                        )}
                         {wholeRoundMaxLabel !== undefined && wholeRoundMaxValue !== undefined && (
                             <Metric label={wholeRoundMaxLabel} value={wholeRoundMaxValue} />
                         )}
@@ -1127,6 +1155,8 @@ function KeyNumbersCard({
     outcomes,
     exactScope,
     uncapped,
+    wholeRoundMetrics,
+    wholeRoundUnavailable,
     freeGames,
     simulationHref,
     onOpenPlay,
@@ -1144,6 +1174,8 @@ function KeyNumbersCard({
     outcomes: number;
     exactScope: ExactMathScope;
     uncapped: boolean;
+    wholeRoundMetrics?: FreeGamesWholeRoundMetrics;
+    wholeRoundUnavailable?: string;
     /** Present when the exact table derives additive free-games RTP; surfaces user-facing bonus metrics. */
     freeGames?: {triggerProbability: number; expectedAward: number; expectedFreeSpins: number; maxFreeGames?: number};
     /** Inline link to the Simulation tab for whole-round hit frequency/volatility, which exact math cannot derive. */
@@ -1151,6 +1183,7 @@ function KeyNumbersCard({
     onOpenPlay?: () => void;
 }) {
     const headline = totalRtp ?? paidRtp;
+    const wholeRoundUnavailableHeadline = totalRtp === undefined && wholeRoundUnavailable !== undefined;
     let scopeBadgeColor = "gray";
     let scopeBadgeLabel = "Scope not inspected";
     let scopeNote =
@@ -1165,8 +1198,11 @@ function KeyNumbersCard({
     } else if (exactScope === "base-spins") {
         scopeBadgeColor = "yellow";
         scopeBadgeLabel = "Paid-spin exact";
-        scopeNote =
-            "This exact RTP covers paid entry spins only. A paid spin starts a round; use Simulation for whole-round RTP.";
+        scopeNote = wholeRoundUnavailable === undefined
+            ? "This exact RTP covers paid entry spins only. A paid spin starts a round; use Simulation for whole-round RTP."
+            : `Whole-round RTP is unavailable from this paid-spin table. ${wholeRoundUnavailable}${
+                (/use simulation/i).test(wholeRoundUnavailable) ? "" : " Use Simulation for the player-facing whole-round figure."
+            }`;
     }
     return (
         <Paper withBorder p="md" radius="md" className="studio-key-numbers" data-pokie-overview-summary="true">
@@ -1175,22 +1211,39 @@ function KeyNumbersCard({
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
                         At a glance
                     </Text>
-                    <Group align="baseline" gap="xs" mt={2} wrap="wrap">
-                        <Text fw={700} fz={36} lh={1.05}>
-                            {formatAnalysisNumber(headline * 100, 4)}%
-                        </Text>
-                        <Text size="sm" c="dimmed">
-                            {totalRtp === undefined ? "Exact RTP" : "Total RTP (paid + free games)"}
-                        </Text>
-                        <Badge
-                            color={scopeBadgeColor}
-                            variant="light"
-                            tt="none"
-                            data-pokie-exact-scope={exactScope}
-                        >
-                            {scopeBadgeLabel}
-                        </Badge>
-                    </Group>
+                    {wholeRoundUnavailableHeadline ? (
+                        <>
+                            <Group align="baseline" gap="xs" mt={2} wrap="wrap">
+                                <Text fw={700} fz={28} lh={1.05} data-pokie-whole-round-unavailable="true">
+                                    Whole-round RTP unavailable
+                                </Text>
+                                <Badge color="yellow" variant="light" tt="none" data-pokie-exact-scope={exactScope}>
+                                    {scopeBadgeLabel}
+                                </Badge>
+                            </Group>
+                            <Text size="sm" c="dimmed" mt={4}>
+                                Paid-spin exact RTP is {formatAnalysisNumber(paidRtp * 100, 4)}% — this is not the
+                                player-facing whole-round RTP.
+                            </Text>
+                        </>
+                    ) : (
+                        <Group align="baseline" gap="xs" mt={2} wrap="wrap">
+                            <Text fw={700} fz={36} lh={1.05}>
+                                {formatAnalysisNumber(headline * 100, 4)}%
+                            </Text>
+                            <Text size="sm" c="dimmed">
+                                {totalRtp === undefined ? "Exact RTP" : "Total RTP (paid + free games)"}
+                            </Text>
+                            <Badge
+                                color={scopeBadgeColor}
+                                variant="light"
+                                tt="none"
+                                data-pokie-exact-scope={exactScope}
+                            >
+                                {scopeBadgeLabel}
+                            </Badge>
+                        </Group>
+                    )}
                     <Text size="sm" c="dimmed" mt={4} data-pokie-exact-scope-note={exactScope}>
                         {scopeNote}
                     </Text>
@@ -1248,6 +1301,21 @@ function KeyNumbersCard({
                                             value={`${formatAnalysisNumber(freeGames.expectedAward, 2)} free games · ${formatAnalysisNumber(freeGames.expectedFreeSpins, 2)} expected incl. retriggers`}
                                         />
                                     )}
+                                    {wholeRoundMetrics !== undefined && (
+                                        <>
+                                            <KeyStat
+                                                label="Hit frequency (whole round)"
+                                                value={`${formatAnalysisNumber(wholeRoundMetrics.hitFrequency * 100, 4)}%`}
+                                                title="Exact under the additive free-games model: a paid round wins if the paid spin or any free spin wins."
+                                            />
+                                            <KeyStat
+                                                label="Volatility (σ, × bet, whole round)"
+                                                value={formatAnalysisNumber(wholeRoundMetrics.standardDeviation, 4)}
+                                                title="Exact standard deviation of whole-paid-round payout under the additive free-games model."
+                                                badge={<VolatilityBandBadge value={wholeRoundMetrics.standardDeviation} basis="whole-round volatility" />}
+                                            />
+                                        </>
+                                    )}
                                     {wholeRoundMaxLabel !== undefined && wholeRoundMaxValue !== undefined && (
                                         <KeyStat
                                             label={wholeRoundMaxLabel}
@@ -1261,10 +1329,13 @@ function KeyNumbersCard({
                                         />
                                     )}
                                     <Text size="sm" c="dimmed">
-                                        Whole-round hit frequency and volatility are whole-paid-round metrics.{" "}
-                                        {simulationHref === undefined ? "Run Simulation to estimate them." : (
-                                            <Anchor href={simulationHref}>Run Simulation</Anchor>
-                                        )}
+                                        {wholeRoundMetrics === undefined
+                                            ? <>Whole-round hit frequency and volatility are whole-paid-round metrics.{" "}
+                                                {simulationHref === undefined ? "Run Simulation to estimate them." : (
+                                                    <Anchor href={simulationHref}>Run Simulation</Anchor>
+                                                )}</>
+                                            : <>Whole-round metrics are exact under the same additive free-games model and capped
+                                                feature. Simulation remains a behavioural estimate, not a second exact result.</>}
                                     </Text>
                                 </Stack>
                             </Paper>

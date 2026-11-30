@@ -1,4 +1,5 @@
 import type {ExactMathScope} from "./exactMathScope";
+import type {FreeGamesWholeRoundMetrics} from "../../../../src/weightedoutcome/computeFreeGamesExactRtp";
 
 /**
  * The one exact-math headline Overview can show above the sampled whole-round summary.
@@ -24,4 +25,12 @@ export type ExactMathSummary = {
     readonly outcomes: number;
     readonly scope: ExactMathScope;
     readonly wholeRound: boolean;
+    /** Exact whole-round metrics when a capped additive free-games model makes them derivable. */
+    readonly wholeRoundMetrics?: FreeGamesWholeRoundMetrics;
+    /**
+     * Set when later-settling feature payouts exist but this paid-spin table cannot prove a
+     * whole-round figure (for example a market max-win cap). Consumers must not present paidRtp as
+     * the player's whole-round RTP in that case.
+     */
+    readonly wholeRoundUnavailable?: string;
 };

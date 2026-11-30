@@ -76,7 +76,7 @@ export function StartingPointPanel({
                             <Text fw={600}>New slot</Text>
                             <Text size="xs" c="dimmed">
                                 Start from the ready-to-edit 5×3 starter: four symbols, three paylines and a
-                                working paytable. <strong>Lines</strong> is the balanced demo. <strong>Ways</strong>{" "}
+                                working paytable. <strong>Lines</strong> is the demo-tuned starter. <strong>Ways</strong>{" "}
                                 and <strong>Clusters</strong> keep that same paytable and are structural demos only
                                 until you retune the math.
                             </Text>

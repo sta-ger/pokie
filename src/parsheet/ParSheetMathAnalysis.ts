@@ -58,7 +58,7 @@ export async function computeParSheetMathAnalysis(
     const freeGamesReason = freeGamesRtp.status === "available" ? "" : freeGamesRtp.reason;
     let featureNote = "";
     if (featureEvents.length > 0 && freeGamesRtp.status === "available") {
-        featureNote = ` Total RTP includes additive free-game retriggers (paid-spin trigger distribution): ${(freeGamesRtp.totalRtp * 100).toFixed(4)}% total = ${(freeGamesRtp.baseRtp * 100).toFixed(4)}% paid + ${(freeGamesRtp.featureRtp * 100).toFixed(4)}% free games. Hit frequency, volatility, max win, payout distribution, win events and contributions are paid-spin figures; later free-game wins are not included in those tables. The Max win row is the paid-spin maximum. ${freeGamesRtp.maxFreeGames === undefined ? "Without a free-games cap, the theoretical whole-round maximum is unbounded even when expected RTP is finite." : `The whole-round maximum row is an upper bound: the paid-spin maximum plus the ${freeGamesRtp.maxFreeGames}-free-game cap, each at the paid-spin maximum.`} Free-games awards are exact scatter counts: a count that is not listed awards 0 free games.`;
+        featureNote = ` Total RTP includes additive free-game retriggers (paid-spin trigger distribution): ${(freeGamesRtp.totalRtp * 100).toFixed(4)}% total = ${(freeGamesRtp.baseRtp * 100).toFixed(4)}% paid + ${(freeGamesRtp.featureRtp * 100).toFixed(4)}% free games. Hit frequency, volatility, max win, payout distribution, win events and contributions are paid-spin figures unless a row explicitly says "whole round"; later free-game wins are not included in the paid-spin tables. The Max win row is the paid-spin maximum. ${freeGamesRtp.maxFreeGames === undefined ? "Without a free-games cap, the theoretical whole-round maximum is unbounded even when expected RTP is finite." : `The whole-round maximum row is an upper bound: the paid-spin maximum plus the ${freeGamesRtp.maxFreeGames}-free-game cap, each at the paid-spin maximum.`} ${freeGamesRtp.wholeRound === undefined ? "" : "Whole-round hit frequency and volatility are exact under the same capped additive model; the whole-round maximum remains an upper bound."} Free-games awards are exact scatter counts: a count that is not listed awards 0 free games.`;
     } else if (featureEvents.length > 0) {
         featureNote = ` Paid-spin only: feature payouts (${featureEvents.map((entry) => entry.key).join(", ")}) are not included in hit frequency, volatility, max win, payout distribution, win events or contributions; ${freeGamesReason}`;
     }
@@ -107,7 +107,7 @@ export function buildParSheetMathSheets(math: ParSheetMathAnalysis): ParSheetMat
     }
     const summary: SheetGrid = [
         ["Metric", "Value", "Unit"],
-        ["Scope", featureScope ? "Paid-spin metrics are labelled; Total RTP is the only whole-game figure" : "Whole game (no later feature payouts recorded)", ""],
+        ["Scope", featureScope ? "Paid-spin metrics are labelled; Total RTP and any whole-round hit-frequency/volatility rows are whole-game figures" : "Whole game (no later feature payouts recorded)", ""],
         [featureScope ? "RTP (paid spins)" : "RTP", round(analysis.rtp * 100), "%"],
         ...(totalRtp === undefined ? [] : [
             ["Free-games RTP", round(totalRtp.featureRtp * 100), "%"],
@@ -120,6 +120,10 @@ export function buildParSheetMathSheets(math: ParSheetMathAnalysis): ParSheetMat
         [featureScope ? "Hit frequency (paid spins)" : "Hit frequency", round(analysis.hitFrequency * 100), "%"],
         [featureScope ? "Volatility (std. deviation, bet units, paid spins)" : "Volatility (std. deviation, bet units)", round(analysis.standardDeviation), ""],
         [featureScope ? "Max win (paid spins)" : "Max win", round(analysis.maxWin / math.stake), "× bet"],
+        ...(totalRtp?.wholeRound === undefined ? [] : [
+            ["Hit frequency (whole round)", round(totalRtp.wholeRound.hitFrequency * 100), "%"],
+            ["Volatility (std. deviation, bet units, whole round)", round(totalRtp.wholeRound.standardDeviation), ""],
+        ]),
         ...wholeRoundMaxRows,
         [featureScope ? "Outcome count (paid spins)" : "Outcome count", math.outcomeCount, ""],
         ["Total weight", math.totalWeight, ""],

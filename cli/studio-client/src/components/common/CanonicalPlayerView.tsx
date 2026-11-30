@@ -116,6 +116,7 @@ export function CanonicalPlayerView({
                 totalWin: displayedWin,
                 roundWin: stepScoped ? logicalRound?.totalWin : undefined,
                 payoutMultiplier: displayedMultiplier,
+                formatCredits: (value) => value.toFixed(2),
                 formatTotalWin: (value) => value.toFixed(2),
                 formatPayoutMultiplier: (value) => value.toFixed(2),
                 reelsSymbols: displayedScreen,

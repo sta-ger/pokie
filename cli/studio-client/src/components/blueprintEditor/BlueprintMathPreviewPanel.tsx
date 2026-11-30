@@ -328,8 +328,10 @@ export function BlueprintMathPreviewPanel({
                         </Table.Tbody>
                     </Table>
                     <Text size="xs" c="dimmed" mt={4}>
-                        Hit frequency, volatility and max win are exact paid-spin metrics. Whole-round versions need
-                        Simulation. Save the design if the shape still suits the game.
+                        {balancePaytableNotice.after.wholeRoundHitFrequency === undefined
+                            ? "Hit frequency, volatility and max win are exact paid-spin metrics. Whole-round versions need Simulation."
+                            : "Whole-round hit frequency and volatility are exact under the capped additive free-games model; the whole-round maximum is an upper bound."}{" "}
+                        Save the design if the shape still suits the game.
                     </Text>
                     {Math.abs(balancePaytableNotice.after.rtp - balancePaytableNotice.targetRtp) > 0.005 && (
                         <Alert color="yellow" variant="light" mt="sm" title="Scaled result is outside the target">
@@ -439,6 +441,12 @@ export function BlueprintMathPreviewPanel({
                         <Metric label={freeGamesTotal !== undefined ? "Hit frequency (paid spins)" : "Hit frequency"} value={`${formatAnalysisNumber(state.view.analysis.hitFrequency * 100, 4)}%`} />
                         <Metric label={freeGamesTotal !== undefined ? "Volatility (std. deviation, bet units, paid spins)" : "Volatility (std. deviation, bet units)"} value={formatAnalysisNumber(state.view.analysis.standardDeviation, 4)} />
                         <Metric label={freeGamesTotal !== undefined ? "Max win (paid spins)" : "Max win (× bet)"} value={formatAnalysisNumber(state.view.analysis.maxWin / state.view.stake, 4)} />
+                        {freeGamesTotal?.wholeRound !== undefined && (
+                            <>
+                                <Metric label="Hit frequency (whole round)" value={`${formatAnalysisNumber(freeGamesTotal.wholeRound.hitFrequency * 100, 4)}%`} />
+                                <Metric label="Volatility (whole round, σ)" value={formatAnalysisNumber(freeGamesTotal.wholeRound.standardDeviation, 4)} />
+                            </>
+                        )}
                         {wholeRoundMaxLabel !== undefined && wholeRoundMaxValue !== undefined && (
                             <Metric label={wholeRoundMaxLabel} value={wholeRoundMaxValue} />
                         )}

@@ -106,7 +106,12 @@ type ExactReferenceView = {
     report: SingleSimulationReportView;
     analysis: Extract<StudioExactMathView, {status: "ok"}>["analysis"];
     featurePayoutsIncluded?: boolean;
-    freeGamesRtp?: {totalRtp: number; baseRtp: number; featureRtp: number};
+    freeGamesRtp?: {
+        totalRtp: number;
+        baseRtp: number;
+        featureRtp: number;
+        wholeRound?: {hitFrequency: number; standardDeviation: number; maxWinUpperBound: number};
+    };
     baseComponent?: {rtp: number; hitFrequency: number};
     featureContribution?: number;
     deltaPp: number;
@@ -141,6 +146,15 @@ function ExactReferencePanel({reference}: {reference: ExactReferenceView}) {
                         ? `Paid-spin exact hit frequency is ${(reference.analysis.hitFrequency * 100).toFixed(4)}%; the sample's hit frequency ${(reference.report.hitFrequency * 100).toFixed(2)}% is whole-game, so the two are not a like-for-like comparison.`
                         : `Base-game hit frequency: exact paid-spin ${(reference.analysis.hitFrequency * 100).toFixed(4)}% vs sample base-game ${(reference.baseComponent.hitFrequency * 100).toFixed(2)}% (Δ ${signed((reference.baseComponent.hitFrequency - reference.analysis.hitFrequency) * 100, 2, " pp")}). The sample's total hit frequency ${(reference.report.hitFrequency * 100).toFixed(2)}% is whole-game and not directly comparable.`}
                 </Text>
+                {total.wholeRound !== undefined && (
+                    <Text size="sm" mt={4}>
+                        Exact whole-round: hit frequency{" "}
+                        <strong>{(total.wholeRound.hitFrequency * 100).toFixed(4)}%</strong> vs sample{" "}
+                        <strong>{(reference.report.hitFrequency * 100).toFixed(2)}%</strong>; volatility{" "}
+                        <strong>{total.wholeRound.standardDeviation.toFixed(4)}</strong> vs sample{" "}
+                        <strong>{reference.report.volatility === undefined ? "unavailable" : reference.report.volatility.toFixed(2)}</strong>.
+                    </Text>
+                )}
                 <Text size="sm" mt={4}>
                     {reference.interval === undefined
                         ? "This report has no RTP confidence interval to compare with the exact total."
@@ -150,7 +164,9 @@ function ExactReferencePanel({reference}: {reference: ExactReferenceView}) {
                     Free-games total uses the exact paid-spin trigger distribution plus additive retriggers. Simulation remains an estimate; use the full report for sampling caveats.
                 </Text>
                 <Text size="xs" c="dimmed" mt={4}>
-                    Exact volatility is paid-spin only ({reference.analysis.standardDeviation.toFixed(4)}). The sample&apos;s volatility and largest observed win are whole paid rounds, including free games, so they can be larger.
+                    {total.wholeRound === undefined
+                        ? `Exact volatility is paid-spin only (${reference.analysis.standardDeviation.toFixed(4)}). The sample's volatility and largest observed win are whole paid rounds, including free games, so they can be larger.`
+                        : "Whole-round hit frequency and volatility are exact under the same capped additive free-games model; the sample remains a behavioural estimate, and its largest observed win is a sample maximum."}
                 </Text>
             </Alert>
         );

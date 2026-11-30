@@ -69,7 +69,7 @@ export function WildModifiersFieldset({
                     onChange={setPreset}
                     description={wilds.length === 0
                         ? "No wild symbol is configured yet. The preset keeps the modifier table empty until you add one in Symbols."
-                        : "Safe demo keeps the wild at 1× (no multiplier). Conservative and Generous set a 2× or 3× wild factor. Rules are still added explicitly below."}
+                        : "Demo starter keeps the wild at 1× (no multiplier). Conservative and Generous set a 2× or 3× wild factor. Rules are still added explicitly below."}
                 />
                 <Button onClick={() => set(wildModifiersPreset(wilds, preset))}>Add wild modifiers</Button>
             </Stack>}

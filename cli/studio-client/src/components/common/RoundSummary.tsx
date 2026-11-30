@@ -66,6 +66,10 @@ function formatFieldValue(value: unknown): string {
     return JSON.stringify(value);
 }
 
+function formatAmount(value: number | undefined): string {
+    return value === undefined ? "—" : value.toFixed(2);
+}
+
 // The shared "readable round" view for any surface that has a live StudioRuntimeSessionView to show --
 // currently the Play tab, but common (not page-local) so any other surface that gains one renders the
 // same balance/bet/win/screen breakdown. Whenever this exact round's session captured a full
@@ -164,8 +168,8 @@ export function RoundSummary({
                     <Text size="xs" c="dimmed" mb="xs">
                         This screen is the current step. The paid round contains{" "}
                         {formatCount(session.logicalRound?.mathematicalCursor ?? 0, "spin")} with total stake{" "}
-                        {formatFieldValue(session.logicalRound?.totalStake)} and total payout{" "}
-                        {formatFieldValue(session.logicalRound?.totalPayout)}; the breakdown below lists every spin.
+                        {formatAmount(session.logicalRound?.totalStake)} and total payout{" "}
+                        {formatAmount(session.logicalRound?.totalPayout)}; the breakdown below lists every spin.
                     </Text>
                 )}
                 {stepScoped && session.logicalRound !== undefined && <PaidRoundBreakdown round={session.logicalRound} />}

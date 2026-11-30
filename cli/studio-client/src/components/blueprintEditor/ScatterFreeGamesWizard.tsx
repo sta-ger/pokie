@@ -45,11 +45,14 @@ export function ScatterFreeGamesWizard({
     mutate,
     opened,
     onClose,
+    onAdded,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
     opened: boolean;
     onClose: () => void;
+    /** Lets the editor offer the required whole-round RTP rescale immediately after the feature lands. */
+    onAdded?: () => void;
 }) {
     const existing = readFreeGames(blueprint);
     const [symbolId, setSymbolId] = useState(() => suggestScatterSymbolId(blueprint));
@@ -281,10 +284,11 @@ export function ScatterFreeGamesWizard({
                 <Stack gap="sm">
                     <Text size="sm" c="dimmed">
                     Add a new scatter symbol, place it on the reels, enable free games, and optionally put a Wild on
-                    every reel in one step. These are <strong>safe demo values</strong>: 7 free games for three scatters, a 50-free-game cap
-                    and the longer-demo-reels option enabled. The exact preview below shows the actual total for the
-                    current reels; tune the awards, paytable or reel weights after adding the feature. One existing
-                    stop on each selected reel is replaced, so the base-game RTP changes too.
+                    every reel in one step. These are <strong>demo starting values, not a balance guarantee</strong>: 7 free games for three
+                    scatters, a 50-free-game cap and the longer-demo-reels option enabled. The exact preview below
+                    shows the actual total for the current reels; tune the awards, paytable or reel weights after
+                    adding the feature. One existing stop on each selected reel is replaced, so the base-game RTP
+                    changes too.
                     </Text>
                     <Text size="xs" c="dimmed">
                     This starter has only {reelLengthDescription}. That is useful for a quick demo, but a scatter
@@ -312,15 +316,17 @@ export function ScatterFreeGamesWizard({
                             value={awardPreset}
                             onChange={applyAwardPreset}
                             data={[
-                                {label: "Safe demo", value: "safe"},
+                                {label: "Demo starter", value: "safe"},
                                 {label: "Conservative", value: "conservative"},
                                 {label: "Generous", value: "generous"},
                                 {label: "Custom", value: "custom"},
                             ]}
                         />
                         <Text size="xs" c="dimmed" mt={4}>
-                        Safe demo: 7/10/13 free games, 50 cap. Conservative: 3/5/8, 25 cap. Generous: 10/15/25,
-                        100 cap. Custom keeps the values you enter below. The exact preview remains the authority.
+                        Demo starter: 7/10/13 free games, 50 cap. These are not pre-balanced against your current
+                        base game. Conservative: 3/5/8, 25 cap. Generous: 10/15/25, 100 cap. Custom keeps the values
+                        you enter below. The exact preview remains the authority; after adding, use the whole-round
+                        scale offer in the editor if the total RTP is outside your target.
                         </Text>
                     </div>
                     <TextInput
@@ -547,6 +553,14 @@ export function ScatterFreeGamesWizard({
                                         : `${formatAnalysisNumber(exactWholeRoundMaxUpperBound ?? 0, 4)}× bet (upper bound with cap)`}.
                                 </Text>
                             )}
+                            {exactFreeGames?.wholeRound !== undefined && (
+                                <Text size="sm" mt={4}>
+                                    Whole-round hit frequency:{" "}
+                                    <strong>{formatAnalysisNumber(exactFreeGames.wholeRound.hitFrequency * 100, 4)}%</strong>;
+                                    whole-round volatility:{" "}
+                                    <strong>{formatAnalysisNumber(exactFreeGames.wholeRound.standardDeviation, 4)}</strong> σ.
+                                </Text>
+                            )}
                             {exactWarning !== undefined && <Text size="sm" mt={4}>{exactWarning}</Text>}
                             <Text size="xs" c="dimmed" mt={4}>
                             Draft only — nothing was saved. This is the exact result for the scatter placement and awards above.
@@ -574,6 +588,7 @@ export function ScatterFreeGamesWizard({
                     title={addDemoTitle}
                     onClick={() => {
                         mutate((draft) => applyToDraft(draft));
+                        onAdded?.();
                         onClose();
                     }}
                 >

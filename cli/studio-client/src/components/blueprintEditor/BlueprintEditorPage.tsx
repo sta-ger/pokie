@@ -268,6 +268,7 @@ export function BlueprintEditorPage({
     // started editing. They are a launcher, not a permanent banner on top of every later screen.
     const [startingPointDismissed, setStartingPointDismissed] = useState(false);
     const [starterModeNotice, setStarterModeNotice] = useState<StarterModeNotice | undefined>(undefined);
+    const [freeGamesBalanceOffer, setFreeGamesBalanceOffer] = useState(false);
     const [shapeBalanceNotice, setShapeBalanceNotice] = useState<ShapeBalanceNotice>({status: "idle"});
     const [saveAsNewProjectOpen, setSaveAsNewProjectOpen] = useState(false);
     const shapeBalanceRequestRef = useRef(0);
@@ -275,6 +276,7 @@ export function BlueprintEditorPage({
     const latestBlueprintContentRef = useRef(JSON.stringify(editor.state.blueprint));
     useEffect(() => {
         latestBlueprintContentRef.current = JSON.stringify(editor.state.blueprint);
+        if (readFreeGames(editor.state.blueprint) === undefined) setFreeGamesBalanceOffer(false);
     }, [editor.state.blueprint]);
     useEffect(() => {
         shapeBalanceAbortRef.current?.abort();
@@ -1387,6 +1389,12 @@ export function BlueprintEditorPage({
     });
 
     const handleGuidedSave = (tuneRtp = false): void => {
+        if (shapeBalanceNotice.status === "loading") {
+            // The paytable scale is still being calculated and applied. Saving now would persist the
+            // pre-scale design while the page is about to show the scaled one -- the exact race that
+            // produced a saved 645% draft after the author had seen a 96% preview.
+            return;
+        }
         if (workspaceOpenPending || guidedSavePending || managedSaveView.status === "loading" || sequenceDraftDirty) {
             return;
         }
@@ -1495,6 +1503,7 @@ export function BlueprintEditorPage({
             onSequenceDirtyChange={setSequenceDraftDirty}
             initialSection={activeDesignSection}
             onSectionChange={setActiveDesignSection}
+            onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
         />
     ) : (
         <div key={editor.formGeneration}>
@@ -1513,19 +1522,26 @@ export function BlueprintEditorPage({
     // The saved design is not yet an opened workspace. Retain the same busy
     // primary action through Open so a valid model cannot authorize another
     // Create/Save while the first pointer's Overview transition is pending.
+    const paytableBalancePending = shapeBalanceNotice.status === "loading";
     const guidedActionPending = managedSaveView.status === "loading" || validationView.status === "loading" || workspaceOpenPending || guidedSavePending;
     // A validation in flight does not disable the primary action: click-to-save is queued and
     // completes against the validated revision. Only a definitively blocking result disables it.
-    const guidedActionDisabled = sequenceDraftDirty || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined ||
+    // A paytable balance is different: it mutates the draft asynchronously, so saving during it would
+    // persist the pre-scale design while the page is about to present the scaled one.
+    const guidedActionDisabled = sequenceDraftDirty || paytableBalancePending || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined ||
         validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
     let guidedActionTitle: string | undefined;
-    if (sourceDrift !== undefined) {
+    if (paytableBalancePending) {
+        guidedActionTitle = "Wait for the paytable scale to finish so the saved design matches the preview.";
+    } else if (sourceDrift !== undefined) {
         guidedActionTitle = "Reload the changed saved version before saving.";
     } else if (guidedSavePending) {
         guidedActionTitle = "Studio is checking the latest edit, then it will save and open the workspace.";
     }
     let saveAndTuneDisabledReason: string | undefined;
-    if (managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending) {
+    if (paytableBalancePending) {
+        saveAndTuneDisabledReason = "Wait for the paytable scale to finish before saving and tuning.";
+    } else if (managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending) {
         saveAndTuneDisabledReason = "Wait for the current save to finish.";
     } else if (validationView.status === "loading") {
         saveAndTuneDisabledReason = "Wait for the design check to finish.";
@@ -1958,11 +1974,12 @@ export function BlueprintEditorPage({
                                         }}
                                         data-pokie-balance-standard-shape="true"
                                     >
-                                        Use balanced demo (~96% RTP)
+                                        Scale to 96% (demo only)
                                     </Button>
                                     <Text size="xs" c="dimmed">
-                                        Recommended for a quick demo: scales every paytable payout from exact RTP.
-                                        Hit frequency, volatility and max win can still be demo-level.
+                                        Preview only: scales every paytable payout from exact RTP and applies the result to
+                                        the draft. Hit frequency, volatility and max win can still be demo-level. The save
+                                        action stays disabled until this calculation finishes.
                                     </Text>
                                 </Group>
                             )}
@@ -1971,8 +1988,37 @@ export function BlueprintEditorPage({
                             </Text>
                         </Alert>
                     )}
+                    {freeGamesBalanceOffer && (
+                        <Alert
+                            color="orange"
+                            variant="light"
+                            title="Free games changed the RTP scope"
+                            mb="md"
+                            data-pokie-free-games-balance-offer="true"
+                        >
+                            <Text size="sm">
+                                A paid round now includes the free games it triggers, so the paytable alone is no
+                                longer the player-facing RTP. Scale the whole paid round to your target before
+                                treating the design as balanced.
+                            </Text>
+                            <Group gap="xs" mt="xs">
+                                <Button
+                                    size="sm"
+                                    loading={shapeBalanceNotice.status === "loading"}
+                                    onClick={() => {
+                                        handleBalancePaytable(0.96, "whole").finally(() => setFreeGamesBalanceOffer(false)).catch(() => undefined);
+                                    }}
+                                >
+                                    Scale whole paid round to 96%
+                                </Button>
+                                <Button size="sm" variant="subtle" onClick={() => setFreeGamesBalanceOffer(false)}>
+                                    Dismiss
+                                </Button>
+                            </Group>
+                        </Alert>
+                    )}
                     {blueprintPath === undefined && shapeBalanceNotice.status === "ok" && (
-                        <Alert color="teal" variant="light" title="Balanced demo ready" mb="md" data-pokie-balanced-shape-result="true">
+                        <Alert color="teal" variant="light" title="Paytable scaled for a demo" mb="md" data-pokie-balanced-shape-result="true">
                             <Text size="sm">
                                 Exact RTP after paytable scaling: <strong>{(shapeBalanceNotice.rtp * 100).toFixed(4)}%</strong>.
                                 The paytable was scaled uniformly from the structural demo; retune reels and shape before

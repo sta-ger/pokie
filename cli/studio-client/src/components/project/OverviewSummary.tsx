@@ -5,6 +5,8 @@ import type {StudioSimulationReportListEntry} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage} from "../../domain/errorMessage";
 import type {ExactMathSummary} from "../../domain/exactMathSummary";
+import type {ProfileMetricValues} from "../../domain/profileTargets";
+import {ProfileTargetsCard} from "./ProfileTargetsCard";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
 import {formatOneIn} from "../../domain/formatOneIn";
 import {describeSimulationReport, formatSimulationRtp, simulationSupportsFreeGames, type SingleSimulationReportView} from "../../domain/interpret/Simulation";
@@ -151,6 +153,45 @@ export function OverviewSummary({
     }, [fetchImpl, projectRoot, refreshKey]);
 
     const exactWholeRound = exact?.wholeRound === true;
+    const exactWholeRoundUnavailable = exact !== undefined && !exactWholeRound && exact.wholeRoundUnavailable !== undefined;
+    const sampleReport = state.status === "ready" && state.report.rtpUnavailable === undefined ? state.report : undefined;
+    let profileMetrics: ProfileMetricValues = {
+        scope: "unavailable — run a whole-round simulation or build exact free-games math",
+    };
+    if (sampleReport !== undefined) {
+        profileMetrics = {
+            rtpPct: sampleReport.rtp * 100,
+            hitFrequencyPct: sampleReport.hitFrequency * 100,
+            ...(sampleReport.volatility === undefined ? {} : {volatility: sampleReport.volatility}),
+            maxWinBet: sampleReport.maxWin,
+            scope: "the latest whole-round simulation sample",
+        };
+    }
+    if (exactWholeRound) {
+        profileMetrics = exact!.wholeRoundMetrics === undefined
+            ? {
+                ...profileMetrics,
+                rtpPct: exact!.rtp * 100,
+                scope: sampleReport === undefined
+                    ? "exact whole-round RTP; shape values are unavailable"
+                    : "exact whole-round RTP with shape values from the latest sample",
+            }
+            : {
+                rtpPct: exact!.rtp * 100,
+                hitFrequencyPct: exact!.wholeRoundMetrics.hitFrequency * 100,
+                volatility: exact!.wholeRoundMetrics.standardDeviation,
+                maxWinBet: exact!.wholeRoundMetrics.maxWinUpperBound,
+                scope: "exact whole-round math",
+            };
+    } else if (exact !== undefined && !exactWholeRoundUnavailable && exact.freeGames === undefined) {
+        profileMetrics = {
+            rtpPct: exact.paidRtp * 100,
+            hitFrequencyPct: exact.hitFrequency * 100,
+            volatility: exact.volatility,
+            maxWinBet: exact.maxWin,
+            scope: "exact paid-spin math (this design has no later-settling features)",
+        };
+    }
     const sampleFreeGames = state.status === "ready" ? state.report.analytics?.lifecycle.freeGames : undefined;
     const sampleSupportedFeatures = state.status === "ready" ? state.report.analytics?.envelope.supportedFeatures ?? [] : [];
     const sampleHasFeatures = sampleSupportedFeatures.length > 0;
@@ -297,23 +338,42 @@ export function OverviewSummary({
 
             {exact !== undefined && (
                 <div data-pokie-exact-headline="true">
-                    <Group align="baseline" gap="xs" mt="sm" wrap="wrap">
-                        <Text fw={700} fz={34} lh={1.05}>
-                            {formatAnalysisNumber((exactWholeRound ? exact.rtp : exact.paidRtp) * 100, 4)}%
-                        </Text>
-                        <Badge color="teal" variant="light" tt="none">
-                            Exact
-                        </Badge>
-                        <Text size="sm" c="dimmed">
-                            {exactRtpLabel(exactWholeRound, exact.freeGames !== undefined)}
-                            <MathTermHelp term="Exact math">
-                                A complete enumeration of every possible paid-spin outcome and its weight; exact for the model it covers, not a sample or a certification.
-                            </MathTermHelp>
-                        </Text>
-                    </Group>
-                    <Text size="xs" c="dimmed" mt={2}>
-                        {exactReferenceText(exactWholeRound, exact.freeGames !== undefined, exact.outcomes)}
-                    </Text>
+                    {exactWholeRoundUnavailable ? (
+                        <>
+                            <Group align="baseline" gap="xs" mt="sm" wrap="wrap">
+                                <Text fw={700} fz={28} lh={1.05} data-pokie-overview-whole-round-unavailable="true">
+                                    Whole-round RTP unavailable
+                                </Text>
+                                <Badge color="yellow" variant="light" tt="none">
+                                    Paid-spin exact only
+                                </Badge>
+                            </Group>
+                            <Text size="sm" c="dimmed" mt={2}>
+                                Paid-spin exact RTP is {formatAnalysisNumber(exact.paidRtp * 100, 4)}%, but this is not the
+                                player-facing whole-round RTP. {exact.wholeRoundUnavailable}
+                            </Text>
+                        </>
+                    ) : (
+                        <>
+                            <Group align="baseline" gap="xs" mt="sm" wrap="wrap">
+                                <Text fw={700} fz={34} lh={1.05}>
+                                    {formatAnalysisNumber((exactWholeRound ? exact.rtp : exact.paidRtp) * 100, 4)}%
+                                </Text>
+                                <Badge color="teal" variant="light" tt="none">
+                                    Exact
+                                </Badge>
+                                <Text size="sm" c="dimmed">
+                                    {exactRtpLabel(exactWholeRound, exact.freeGames !== undefined)}
+                                    <MathTermHelp term="Exact math">
+                                        A complete enumeration of every possible paid-spin outcome and its weight; exact for the model it covers, not a sample or a certification.
+                                    </MathTermHelp>
+                                </Text>
+                            </Group>
+                            <Text size="xs" c="dimmed" mt={2}>
+                                {exactReferenceText(exactWholeRound, exact.freeGames !== undefined, exact.outcomes)}
+                            </Text>
+                        </>
+                    )}
                     {exact.freeGames !== undefined && (
                         <Group gap="lg" mt="xs" wrap="wrap" data-pokie-overview-bonus-metrics="true">
                             <OverviewMetric
@@ -330,6 +390,18 @@ export function OverviewSummary({
                                 label="Average free games"
                                 value={`${exact.freeGames.expectedAward.toFixed(2)} free games · ${exact.freeGames.expectedFreeSpins.toFixed(2)} expected incl. retriggers`}
                             />
+                            {exact.wholeRoundMetrics !== undefined && (
+                                <>
+                                    <OverviewMetric
+                                        label="Hit frequency (whole round, exact)"
+                                        value={`${(exact.wholeRoundMetrics.hitFrequency * 100).toFixed(4)}%`}
+                                    />
+                                    <OverviewMetric
+                                        label="Volatility (σ, whole round, exact)"
+                                        value={exact.wholeRoundMetrics.standardDeviation.toFixed(4)}
+                                    />
+                                </>
+                            )}
                         </Group>
                     )}
                 </div>
@@ -342,6 +414,9 @@ export function OverviewSummary({
                     </Text>
                 )}
                 {sampleBody}
+            </div>
+            <div style={{marginTop: "var(--mantine-spacing-md)"}}>
+                <ProfileTargetsCard projectRoot={projectRoot} metrics={profileMetrics} />
             </div>
             {!exactWholeRound && exact !== undefined && (
                 <Text size="xs" c="dimmed" mt="sm" data-pokie-exact-paid-spin-reference="true">

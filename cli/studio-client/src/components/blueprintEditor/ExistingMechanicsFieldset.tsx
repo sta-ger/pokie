@@ -46,7 +46,7 @@ export function ExistingMechanicsFieldset({blueprint, mutate}: {blueprint: Recor
                     mechanic="lock-and-spin"
                     value={holdPreset}
                     onChange={setHoldPreset}
-                    description="Safe demo: collect 1 symbol, 3 respins, 1× values. Conservative: 2 symbols, 2 respins. Generous: 3 respins, 2× values."
+                    description="Demo starter: collect 1 symbol, 3 respins, 1× values. Conservative: 2 symbols, 2 respins. Generous: 3 respins, 2× values."
                 />
                 <Button onClick={() => set("lockAndSpin", lockAndSpinPreset(symbols, holdPreset))}>Add Lock & Spin</Button>
             </Stack>}
@@ -80,7 +80,7 @@ export function ExistingMechanicsFieldset({blueprint, mutate}: {blueprint: Recor
                     mechanic="jackpot"
                     value={jackpotPresetValue}
                     onChange={setJackpotPresetValue}
-                    description="Safe demo: 10× fixed pool, 1% contribution, 1 trigger symbol. Conservative: 25×, 0.5%, 2 symbols. Generous: 100×, 1%, 1 symbol."
+                    description="Demo starter: 10× fixed pool, 1% contribution, 1 trigger symbol. Conservative: 25×, 0.5%, 2 symbols. Generous: 100×, 1%, 1 symbol."
                 />
                 <Button onClick={() => set("jackpot", jackpotPreset(symbols, jackpotPresetValue))}>Add jackpot</Button>
             </Stack>}

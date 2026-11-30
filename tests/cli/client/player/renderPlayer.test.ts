@@ -51,6 +51,41 @@ describe("canonical player presentation", () => {
         expect(elements.roundWinRow?.hidden).toBe(true);
     });
 
+    it("formats wallet credits without leaking floating-point tails", () => {
+        const root = document.createElement("div");
+        document.body.appendChild(root);
+        const elements = createPlayerRoundElements(root);
+        renderPlayerRound(elements, {
+            reelsSymbols: [["A", "K"]],
+            highlights: [],
+            credits: 991.0612000000001,
+            formatCredits: (value) => value.toFixed(2),
+        });
+        expect(root.querySelector(".player-round-total:nth-child(1) dd")?.textContent).toBe("991.06");
+    });
+
+    it("creates the paid-round win row only when a whole-round value exists", () => {
+        const root = document.createElement("div");
+        document.body.appendChild(root);
+        const elements = createPlayerRoundElements(root);
+        renderPlayerRound(elements, {
+            reelsSymbols: [["A", "K"]],
+            highlights: [],
+            totalWin: 0,
+            roundWin: 8,
+            formatTotalWin: (value) => value.toFixed(2),
+        });
+        expect(elements.roundWinRow?.parentElement).not.toBeNull();
+        renderPlayerRound(elements, {
+            reelsSymbols: [["A", "K"]],
+            highlights: [],
+            totalWin: 0,
+        });
+        expect(elements.roundWinRow?.parentElement).toBeNull();
+        // The ordinary totals keep their stable order when the feature-only row is absent.
+        expect(root.querySelector(".player-round-total:nth-child(3) dt")?.textContent).toBe("Payout multiplier");
+    });
+
     it("keeps the legend but hides the wins section when there is no win", () => {
         const root = document.createElement("div");
         document.body.appendChild(root);

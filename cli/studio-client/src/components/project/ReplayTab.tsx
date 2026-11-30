@@ -656,6 +656,11 @@ export function ReplayTab({
         }
     }
 
+    const expectedWholeRound = expected.status === "loaded" ? expected.recording?.logicalRound : undefined;
+    const expectedIsMultiScreenRound = (expectedWholeRound?.cursor ?? 0) > 1;
+    const resultWholeRound = result?.logicalRound;
+    const resultIsMultiScreenRound = (resultWholeRound?.cursor ?? 0) > 1;
+
     return (
         <div data-pokie-replay-project-paytable={projectPaytable === undefined ? "unavailable" : `available:${Object.keys(projectPaytable).length}`}>
             <Text size="sm" c="dimmed" mb="sm">
@@ -1018,7 +1023,7 @@ export function ReplayTab({
                                                                     }}
                                                                 >
                                                                     {describeSpinSession(entry.sessionId)} — Spin {entry.studioRound ?? "?"} — {describeStudioRoundOperation(entry.studioOperation ?? "spin")} —
-                                                                win {entry.win ?? 0} — {entry.studioRecordedAt ? new Date(entry.studioRecordedAt).toLocaleString() : "time unavailable"}
+                                                                win {(entry.win ?? 0).toFixed(2)} — {entry.studioRecordedAt ? new Date(entry.studioRecordedAt).toLocaleString() : "time unavailable"}
                                                                     {isSelectedSpin(entry) && (
                                                                         <Badge size="xs" variant="light" ml={6}>
                                                                         Selected
@@ -1267,16 +1272,16 @@ export function ReplayTab({
                                                     <Table.Tr><Table.Th>Round id</Table.Th><Table.Td style={{overflowWrap: "anywhere"}}>{selectedSpin.logicalRound.roundId}</Table.Td></Table.Tr>
                                                     <Table.Tr><Table.Th>Status at this screen</Table.Th><Table.Td>{describeStatusAtScreen(selectedSpin.logicalRound.status)}</Table.Td></Table.Tr>
                                                     <Table.Tr><Table.Th>Spins / screens at this step</Table.Th><Table.Td>{selectedSpin.logicalRound.mathematicalCursor} / {selectedSpin.logicalRound.cursor}</Table.Td></Table.Tr>
-                                                    <Table.Tr><Table.Th>Total stake</Table.Th><Table.Td>{selectedSpin.logicalRound.totalStake}</Table.Td></Table.Tr>
-                                                    <Table.Tr><Table.Th>Total payout</Table.Th><Table.Td>{selectedSpin.logicalRound.totalPayout}</Table.Td></Table.Tr>
+                                                    <Table.Tr><Table.Th>Total stake</Table.Th><Table.Td>{selectedSpin.logicalRound.totalStake.toFixed(2)}</Table.Td></Table.Tr>
+                                                    <Table.Tr><Table.Th>Total payout</Table.Th><Table.Td>{selectedSpin.logicalRound.totalPayout.toFixed(2)}</Table.Td></Table.Tr>
                                                 </Table.Tbody>
                                             </Table>
                                             {selectedRoundLatest !== undefined && selectedRoundLatest !== selectedSpin && (
                                                 <Table withRowBorders={false} mb="xs" aria-label="Completed paid-round context">
                                                     <Table.Tbody>
                                                         <Table.Tr><Table.Th>Completed paid round</Table.Th><Table.Td>{selectedRoundLatest.logicalRound?.mathematicalCursor} spins / {selectedRoundLatest.logicalRound?.cursor} screens</Table.Td></Table.Tr>
-                                                        <Table.Tr><Table.Th>Completed total stake</Table.Th><Table.Td>{selectedRoundLatest.logicalRound?.totalStake}</Table.Td></Table.Tr>
-                                                        <Table.Tr><Table.Th>Completed total payout</Table.Th><Table.Td>{selectedRoundLatest.logicalRound?.totalPayout}</Table.Td></Table.Tr>
+                                                        <Table.Tr><Table.Th>Completed total stake</Table.Th><Table.Td>{selectedRoundLatest.logicalRound?.totalStake.toFixed(2) ?? "—"}</Table.Td></Table.Tr>
+                                                        <Table.Tr><Table.Th>Completed total payout</Table.Th><Table.Td>{selectedRoundLatest.logicalRound?.totalPayout.toFixed(2) ?? "—"}</Table.Td></Table.Tr>
                                                     </Table.Tbody>
                                                 </Table>
                                             )}
@@ -1484,9 +1489,21 @@ export function ReplayTab({
                                         produces a recreated result (see the reproduced-result inspector further
                                         down, which does carry `comparison`). A malformed artifact (artifactWarnings
                                         non-empty) is never rendered here -- the warnings above already explain why. */}
+                                    {expectedWholeRound !== undefined && expectedIsMultiScreenRound && (
+                                        <Alert color="blue" variant="light" title="Whole paid round loaded" mb="sm" data-pokie-expected-whole-round="true">
+                                            <Text size="sm">
+                                                This recording covers {expectedWholeRound.subrounds.filter((subround) => subround.stake > 0).length} paid spins /{" "}
+                                                {expectedWholeRound.cursor} screens, total stake{" "}
+                                                {expectedWholeRound.totalStake.toFixed(2)}, total payout{" "}
+                                                {expectedWholeRound.totalPayout.toFixed(2)}. The screen shown below is the
+                                                final recorded screen; use Played rounds → Open spin inspector to step through
+                                                the paid trigger and every feature screen.
+                                            </Text>
+                                        </Alert>
+                                    )}
                                     {expected.artifact && expected.artifactWarnings.length === 0 && (
                                         <>
-                                            {expected.artifact.stake === 0 && (
+                                            {expected.artifact.stake === 0 && !expectedIsMultiScreenRound && (
                                                 <Alert color="blue" variant="light" title="This recording is a free-game step" mb="sm">
                                                     <Text size="sm">
                                                         The recorded stake is 0 because this screen is a free spin, not the paid trigger.
@@ -1500,6 +1517,7 @@ export function ReplayTab({
                                                 stateBefore={expected.stateBefore}
                                                 stateAfter={expected.stateAfter}
                                                 paytable={expectedMatchesCurrentGame ? projectPaytable : undefined}
+                                                recordScope={expectedIsMultiScreenRound ? "step" : "round"}
                                             />
                                         </>
                                     )}
@@ -1677,6 +1695,24 @@ export function ReplayTab({
 
                             {jobLoaded && !active && result?.artifact && (
                                 <div data-pokie-lifecycle-artifact="replay-descriptor">
+                                    {resultIsMultiScreenRound && resultWholeRound !== undefined && (
+                                        <Alert
+                                            color="teal"
+                                            variant="light"
+                                            title="Whole paid round verified"
+                                            mb="sm"
+                                            data-pokie-reproduced-whole-round="true"
+                                        >
+                                            <Text size="sm">
+                                                The audit reproduced {resultWholeRound.subrounds.filter((subround) => subround.stake > 0).length} paid spins /{" "}
+                                                {resultWholeRound.cursor} screens, total stake{" "}
+                                                {resultWholeRound.totalStake.toFixed(2)}, total payout{" "}
+                                                {resultWholeRound.totalPayout.toFixed(2)}. The final recorded screen is
+                                                shown below; use Played rounds → Open spin inspector to step through the
+                                                trigger and every feature screen.
+                                            </Text>
+                                        </Alert>
+                                    )}
                                     <RoundRecordInspector
                                         artifact={result.artifact}
                                         sequenceStatistics={result.sequenceStatistics}
@@ -1685,6 +1721,7 @@ export function ReplayTab({
                                         stateAfter={result.stateAfter}
                                         credits={result.credits}
                                         paytable={resultMatchesCurrentGame ? projectPaytable : undefined}
+                                        recordScope={resultIsMultiScreenRound ? "step" : "round"}
                                     />
                                 </div>
                             )}

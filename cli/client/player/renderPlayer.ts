@@ -133,14 +133,18 @@ export function createPlayerRoundElements(root: HTMLElement): PlayerRoundElement
         }
         return element;
     };
-    const appendValue = (totals: HTMLDListElement, label: string): {row: HTMLElement; value: HTMLElement} => {
+    const createValue = (label: string): {row: HTMLElement; value: HTMLElement} => {
         const row = create("div", "player-round-total");
         const term = create("dt");
         term.textContent = label;
         const value = create("dd");
         row.append(term, value);
-        totals.appendChild(row);
         return {row, value};
+    };
+    const appendValue = (totals: HTMLDListElement, label: string): {row: HTMLElement; value: HTMLElement} => {
+        const entry = createValue(label);
+        totals.appendChild(entry.row);
+        return entry;
     };
 
     const betInfo = create("div", "player-bet-info");
@@ -153,7 +157,9 @@ export function createPlayerRoundElements(root: HTMLElement): PlayerRoundElement
     totals.setAttribute("aria-label", "Round totals");
     const credits = appendValue(totals, "Credits");
     const totalWin = appendValue(totals, "Total win");
-    const roundWin = appendValue(totals, "Paid-round win");
+    // Created lazily: an empty "Paid-round win" row would otherwise sit between Total win and Payout
+    // multiplier on every ordinary single-screen round, shifting the player DOM and reading as zero.
+    const roundWin = createValue("Paid-round win");
     const payoutMultiplier = appendValue(totals, "Payout multiplier");
     const overview = create("div", "player-round-overview");
     overview.append(gridScroll, totals);
@@ -233,6 +239,7 @@ export type PlayerRoundView = {
     roundWinLabel?: string;
     payoutMultiplierLabel?: string;
     payoutMultiplierSuffix?: string;
+    formatCredits?: (value: number) => string;
     formatTotalWin?: (value: number) => string;
     formatPayoutMultiplier?: (value: number) => string;
     reelsSymbols: string[][];
@@ -663,7 +670,15 @@ function renderRoundValue(
 // from a preceding round from surviving when a feature or selector is not applicable.
 export function renderPlayerRound(elements: PlayerRoundElements, view: PlayerRoundView): void {
     installPlayerPresentationStyles(elements.gridContainer.ownerDocument);
-    renderRoundValue(elements.credits, view.credits, view.creditsLabel);
+    if (view.roundWin !== undefined) {
+        const row = elements.roundWinRow;
+        if (row !== undefined && row.parentElement === null && elements.totals !== undefined) {
+            elements.totals.insertBefore(row, elements.payoutMultiplierRow?.parentElement === elements.totals ? elements.payoutMultiplierRow : null);
+        }
+    } else {
+        elements.roundWinRow?.remove();
+    }
+    renderRoundValue(elements.credits, view.credits, view.creditsLabel, "", view.formatCredits);
     renderRoundValue(elements.totalWin, view.totalWin, view.totalWinLabel, "", view.formatTotalWin);
     renderRoundValue(elements.roundWin, view.roundWin, view.roundWinLabel, "", view.formatTotalWin);
     renderRoundValue(

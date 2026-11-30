@@ -514,13 +514,14 @@ test("free games guides scatter placement and the mechanic setup in one step", a
     await dialog.getByText("Conservative", {exact: true}).click();
     await expect(dialog.getByLabel("3 scatters free games awarded")).toHaveValue("3");
     await expect(dialog.getByLabel("Maximum free games per feature")).toHaveValue("25");
-    await dialog.getByText("Safe demo", {exact: true}).click();
+    await dialog.getByText("Demo starter", {exact: true}).click();
     await expect(dialog.getByLabel("3 scatters free games awarded")).toHaveValue("7");
     await expect(dialog.getByText(/Trigger probability: \d+\.\d+%/)).toBeVisible();
     await dialog.getByRole("button", {name: "Calculate exact RTP for this setup"}).click();
     await expect(dialog.getByText(/Total RTP/)).toBeVisible({timeout: 120_000});
     await expect(dialog.getByText(/paid-spin \+/).first()).toBeVisible();
     await expect(dialog.getByText(/Max whole-round win: .*upper bound with cap/)).toBeVisible();
+    await expect(dialog.getByText(/Whole-round hit frequency:/)).toBeVisible();
     await expect(dialog.getByLabel("Maximum free games per feature")).toHaveValue("50");
     const addDemo = dialog.getByRole("button", {name: "Add scatter and free games"});
     await expect(addDemo).toBeDisabled();
@@ -528,6 +529,7 @@ test("free games guides scatter placement and the mechanic setup in one step", a
     await expect(addDemo).toBeEnabled();
     await addDemo.click();
     await expect(page.getByLabel("3 scatters free games awarded")).toHaveValue("7");
+    await expect(page.locator('[data-pokie-free-games-balance-offer="true"]')).toBeVisible();
     await expect(page.getByLabel("4 scatters free games awarded")).toHaveValue("10");
     await expect(page.getByLabel("5 scatters free games awarded")).toHaveValue("13");
     await expect(page.getByText("Scatter symbol")).toBeVisible();
@@ -1736,6 +1738,11 @@ test("Replay groups free spins under the paid round's full spin count", async ({
     await multiSpinHeader.getByRole("button", {name: "Reproduce whole round"}).click();
     await expect(page.getByText("Loaded replay")).toBeVisible({timeout: 30_000});
     await expect(page.getByText(/Source: Recreated/)).toBeVisible({timeout: 60_000});
+    const reproducedWholeRound = page.locator('[data-pokie-reproduced-whole-round="true"]');
+    await expect(reproducedWholeRound).toBeVisible({timeout: 60_000});
+    await expect(reproducedWholeRound).toContainText(/paid spins? \/ \d+ screens/);
+    await expect(reproducedWholeRound).toContainText(/total payout/i);
+    await expect(page.getByText("This recording is a free-game step")).toHaveCount(0);
     fs.rmSync(path.dirname(projectPath), {recursive: true, force: true});
 });
 

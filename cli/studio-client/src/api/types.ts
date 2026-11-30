@@ -919,6 +919,7 @@ export type ReplayDescriptor = {
     sequenceStatistics?: readonly import("../../../../src/session/videoslot/combinations/WeightedSequenceVariant.js").ReelSequenceStatistics[];
     unit?: "step" | "logical-round";
     commands?: readonly import("../../../../src/runtime/SessionCommand.js").SessionCommand[];
+    logicalRound?: import("../../../../src/runtime/LogicalRound.js").LogicalRound;
     modePolicy?: {betModeId: string; selection: "repeat-when-available" | "recorded-commands"};
     audit?: import("../../../../src/replay/AuditRoundRecording.js").AuditRoundRecording;
     auditStatus?: "verified" | "recorded" | "seed-forward" | "legacy-best-effort" | "unsupported";

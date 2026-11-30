@@ -37,7 +37,7 @@ function describeRoundProgress(round: {
     return `${label}: ${formatCount(round.mathematicalCursor, "spin")}, ${formatCount(
         round.cursor,
         "screen",
-    )}; total stake ${round.totalStake}, ${payoutLabel} ${round.totalPayout}`;
+    )}; total stake ${round.totalStake.toFixed(2)}, ${payoutLabel} ${round.totalPayout.toFixed(2)}`;
 }
 
 function describeScenarioSummary(summary: PlayScenarioSummary): {title: string; text: string} {

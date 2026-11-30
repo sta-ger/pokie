@@ -43,4 +43,27 @@ describe("computeFreeGamesExactRtp with a hard cap", () => {
         expect(capped.expectedFreeSpins).toBe(5);
         expect(capped.totalRtp).toBe(6);
     });
+
+    it("derives exact whole-round hit frequency, volatility and max bound for a capped feature", () => {
+        const library = buildWeightedOutcomeLibrary({
+            libraryId: "capped-whole-round",
+            outcomes: [
+                {id: "zero-award-one", weight: 1, record: triggered("round-award-one", 1)},
+                {id: "win-two", weight: 1, record: artifactWith({roundId: "round-win-two", totalWin: 2})},
+                {id: "zero-award-zero", weight: 1, record: artifactWith({roundId: "round-zero", totalWin: 0})},
+            ],
+        });
+
+        const result = computeFreeGamesExactRtp(library, 2 / 3, 1);
+
+        expect(result.status).toBe("available");
+        if (result.status !== "available") throw new Error(result.reason);
+        expect(result.totalRtp).toBeCloseTo(8 / 9, 12);
+        expect(result.wholeRound).toBeDefined();
+        if (result.wholeRound === undefined) throw new Error("whole-round metrics missing");
+        // Paid/round outcomes: 0+free(0|2), 2, 0 => P(0)=5/9, P(2)=4/9.
+        expect(result.wholeRound.hitFrequency).toBeCloseTo(4 / 9, 12);
+        expect(result.wholeRound.standardDeviation).toBeCloseTo(Math.sqrt(80 / 81), 12);
+        expect(result.wholeRound.maxWinUpperBound).toBe(4);
+    });
 });

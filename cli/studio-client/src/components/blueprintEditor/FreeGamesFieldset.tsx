@@ -23,12 +23,15 @@ export function FreeGamesFieldset({
     mutate,
     issues = [],
     onRequestSymbols,
+    onFreeGamesAdded,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
     issues?: ValidationIssue[];
     /** Optional: jump to the Symbols editor when free games need a scatter symbol. */
     onRequestSymbols?: () => void;
+    /** Optional: surface the whole-round RTP rescale offer immediately after the feature is added. */
+    onFreeGamesAdded?: () => void;
 }) {
     const freeGames = readFreeGames(blueprint);
     const scatters = asStringList(blueprint.scatters);
@@ -70,6 +73,7 @@ export function FreeGamesFieldset({
                         mutate={mutate}
                         opened
                         onClose={() => setWizardOpen(false)}
+                        onAdded={onFreeGamesAdded}
                     />
                 )}
                 {hasScatter ? (
@@ -117,6 +121,7 @@ export function FreeGamesFieldset({
                     mutate={mutate}
                     opened
                     onClose={() => setWizardOpen(false)}
+                    onAdded={onFreeGamesAdded}
                 />
             )}
             <IssueList title="Errors" issues={errors} />

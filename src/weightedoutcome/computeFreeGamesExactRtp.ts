@@ -7,6 +7,15 @@ import type {WeightedOutcomeLibrary} from "./WeightedOutcomeLibrary.js";
 // additive retrigger, no other feature mechanics). It is deliberately returned as a separate, explicit
 // estimate rather than folded into the library's own paid-spin analysis: the library records triggers, not
 // future free-game records.
+export type FreeGamesWholeRoundMetrics = {
+    /** Share of paid rounds that return any win, including wins settled in free games. */
+    readonly hitFrequency: number;
+    /** Standard deviation of whole-paid-round payout, in bet units. */
+    readonly standardDeviation: number;
+    /** Paid-spin maximum plus the capped free-games allowance, each at the paid-spin maximum. */
+    readonly maxWinUpperBound: number;
+};
+
 export type FreeGamesExactRtp =
     | {
           readonly status: "available";
@@ -19,6 +28,12 @@ export type FreeGamesExactRtp =
           readonly method: "additive-retrigger" | "additive-retrigger-capped";
           /** Present only when the authored feature has a hard total-free-games cap. */
           readonly maxFreeGames?: number;
+          /**
+           * Exact whole-round behaviour under the same additive free-games model. Only present for a
+           * capped feature: without a finite cap the free-spin count (and therefore the exact
+           * whole-round distribution) has no finite upper bound, even when expected RTP is finite.
+           */
+          readonly wholeRound?: FreeGamesWholeRoundMetrics;
       }
     | {
           readonly status: "infinite";
@@ -34,6 +49,90 @@ export type FreeGamesExactRtp =
  * prevents any award beyond `maxFreeGames`, so every path is finite. The two-row DP keeps memory
  * linear in the cap while still evaluating the exact reward distribution.
  */
+type AwardOutcomeStats = {
+    weight: number;
+    winSum: number;
+    winSqSum: number;
+    zeroWeight: number;
+};
+
+/**
+ * Exact whole-round moments under a hard total-free-games cap. The free-game feature is a
+ * finite-state process over (played, awarded) because each free spin advances `played` by one and
+ * may add to `awarded`; iterating `played` down makes the recurrence acyclic even when an award
+ * retriggers back to the same remaining count. Free-spin wins use the same paid-spin distribution
+ * as the entry spin, which is the authored additive-retrigger model this function is documenting.
+ */
+function wholeRoundMetricsWithCap(
+    awardStats: ReadonlyMap<number, AwardOutcomeStats>,
+    totalWeight: number,
+    maxFreeGames: number,
+    maxPayoutMultiplier: number,
+): FreeGamesWholeRoundMetrics | undefined {
+    if (!(totalWeight > 0) || !Number.isFinite(maxPayoutMultiplier)) return undefined;
+    const awards = [...awardStats.entries()].filter(([, stats]) => stats.weight > 0);
+    if (awards.length === 0) return undefined;
+    const awardDraws = awards.map(([award, stats]) => ({
+        award,
+        probability: stats.weight / totalWeight,
+        meanWin: stats.winSum / stats.weight,
+        meanWinSq: stats.winSqSum / stats.weight,
+        zeroProbability: stats.zeroWeight / stats.weight,
+    }));
+    const size = maxFreeGames + 1;
+    // v/q/z[played][awarded]: feature moments after `played` free spins have settled, with
+    // `awarded` total free spins granted (the current award included). States with awarded <= played
+    // are finished; their initialised values already encode "no further win" (v=q=0, z=1).
+    const v = Array.from({length: size}, () => new Float64Array(size));
+    const q = Array.from({length: size}, () => new Float64Array(size));
+    const z = Array.from({length: size}, () => {
+        const row = new Float64Array(size);
+        row.fill(1);
+        return row;
+    });
+    for (let played = maxFreeGames - 1; played >= 0; played--) {
+        for (let awarded = played + 1; awarded <= maxFreeGames; awarded++) {
+            let mean = 0;
+            let meanSq = 0;
+            let zero = 0;
+            for (const draw of awardDraws) {
+                const nextAwarded = Math.min(awarded + draw.award, maxFreeGames);
+                const nextMean = v[played + 1]![nextAwarded]!;
+                const nextMeanSq = q[played + 1]![nextAwarded]!;
+                const nextZero = z[played + 1]![nextAwarded]!;
+                mean += draw.probability * (draw.meanWin + nextMean);
+                meanSq += draw.probability * (draw.meanWinSq + 2 * draw.meanWin * nextMean + nextMeanSq);
+                zero += draw.probability * draw.zeroProbability * nextZero;
+            }
+            v[played]![awarded] = mean;
+            q[played]![awarded] = meanSq;
+            z[played]![awarded] = zero;
+        }
+    }
+    let mean = 0;
+    let meanSq = 0;
+    let zero = 0;
+    for (const [award, stats] of awards) {
+        const drawProbability = stats.weight / totalWeight;
+        const initialAwarded = Math.min(award, maxFreeGames);
+        const featureMean = v[0]![initialAwarded]!;
+        const featureMeanSq = q[0]![initialAwarded]!;
+        const featureZero = z[0]![initialAwarded]!;
+        const paidMean = stats.winSum / stats.weight;
+        const paidMeanSq = stats.winSqSum / stats.weight;
+        mean += drawProbability * (paidMean + featureMean);
+        meanSq += drawProbability * (paidMeanSq + 2 * paidMean * featureMean + featureMeanSq);
+        zero += drawProbability * (stats.zeroWeight / stats.weight) * featureZero;
+    }
+    const variance = Math.max(0, meanSq - mean * mean);
+    if (!Number.isFinite(mean) || !Number.isFinite(variance) || !Number.isFinite(zero)) return undefined;
+    return {
+        hitFrequency: Math.min(1, Math.max(0, 1 - zero)),
+        standardDeviation: Math.sqrt(variance),
+        maxWinUpperBound: maxPayoutMultiplier * (1 + maxFreeGames),
+    };
+}
+
 function expectedFreeSpinsWithCap(
     triggerProbability: number,
     awards: readonly {award: number; probability: number}[],
@@ -83,10 +182,17 @@ export function computeFreeGamesExactRtp<T extends string | number = string>(
     let totalWeight = 0;
     let triggerWeight = 0;
     let awardedWeight = 0;
+    let maxPayoutMultiplier = 0;
     const awardWeights = new Map<number, number>();
+    const awardStats = new Map<number, AwardOutcomeStats>();
     const eventTypes = new Set<string>();
     for (const outcome of library.outcomes) {
         totalWeight += outcome.weight;
+        const payoutMultiplier = outcome.record.payoutMultiplier;
+        if (!Number.isFinite(payoutMultiplier) || payoutMultiplier < 0) {
+            return {status: "unsupported", reason: "An outcome has a non-finite or negative payout multiplier."};
+        }
+        maxPayoutMultiplier = Math.max(maxPayoutMultiplier, payoutMultiplier);
         let award = 0;
         let triggered = false;
         for (const event of outcome.record.featureEvents ?? []) {
@@ -101,6 +207,12 @@ export function computeFreeGamesExactRtp<T extends string | number = string>(
             award += count;
             triggered = true;
         }
+        const stats = awardStats.get(award) ?? {weight: 0, winSum: 0, winSqSum: 0, zeroWeight: 0};
+        stats.weight += outcome.weight;
+        stats.winSum += outcome.weight * payoutMultiplier;
+        stats.winSqSum += outcome.weight * payoutMultiplier * payoutMultiplier;
+        if (payoutMultiplier === 0) stats.zeroWeight += outcome.weight;
+        awardStats.set(award, stats);
         if (triggered) {
             triggerWeight += outcome.weight;
             awardedWeight += outcome.weight * award;
@@ -148,6 +260,7 @@ export function computeFreeGamesExactRtp<T extends string | number = string>(
     const awards = [...awardWeights.entries()].map(([award, weight]) => ({award, probability: weight / triggerWeight}));
     const expectedFreeSpins = expectedFreeSpinsWithCap(triggerProbability, awards, maxFreeGames);
     const featureRtp = triggerProbability * expectedFreeSpins * baseRtp;
+    const wholeRound = wholeRoundMetricsWithCap(awardStats, totalWeight, maxFreeGames, maxPayoutMultiplier);
     return {
         status: "available",
         baseRtp,
@@ -158,5 +271,6 @@ export function computeFreeGamesExactRtp<T extends string | number = string>(
         expectedFreeSpins,
         method: "additive-retrigger-capped",
         maxFreeGames,
+        ...(wholeRound === undefined ? {} : {wholeRound}),
     };
 }

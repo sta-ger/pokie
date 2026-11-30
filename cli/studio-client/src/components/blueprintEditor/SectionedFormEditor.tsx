@@ -53,6 +53,7 @@ export function SectionedFormEditor({
     onSequenceDirtyChange,
     initialSection,
     onSectionChange,
+    onFreeGamesAdded,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
@@ -66,6 +67,8 @@ export function SectionedFormEditor({
     /** Survives the form remount that a wholesale restore (Undo/Redo) performs. */
     initialSection?: BlueprintSectionId;
     onSectionChange?: (section: BlueprintSectionId) => void;
+    /** Lets the guided editor recommend a whole-round RTP scale as soon as free games are added. */
+    onFreeGamesAdded?: () => void;
 }) {
     const [activeSection, setActiveSection] = useState<BlueprintSectionId>(initialSection ?? "basics");
     // Mantine's keepMounted mode preserves local field state, but mounting every heavy editor panel on
@@ -228,6 +231,7 @@ export function SectionedFormEditor({
                             mutate={mutate}
                             issues={errors.filter(issue => issue.code.startsWith("blueprint-mechanics-"))}
                             onRequestSymbols={() => activateSection("symbols")}
+                            onFreeGamesAdded={onFreeGamesAdded}
                         />
                         <ExistingMechanicsFieldset blueprint={blueprint} mutate={mutate} />
                     </>}
