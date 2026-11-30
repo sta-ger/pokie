@@ -48,6 +48,7 @@ import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
 import {IssueList} from "../common/IssueList";
 import {LoadingState} from "../common/LoadingState";
+import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
@@ -245,17 +246,12 @@ function SourceTable({
                                 <Table.Tr key={symbolId}>
                                     <Table.Td>{symbolId}</Table.Td>
                                     <Table.Td>
-                                        <NumberInput
+                                        <BufferedNumberInput
                                             aria-label={`${symbolId} ${label.toLowerCase()}`}
                                             step={mode === "symbolCounts" ? 1 : undefined}
-                                            defaultValue={value}
+                                            value={value}
                                             error={issueFor(issues, `${mode}.${symbolId}`)}
-                                            onBlur={(event) => {
-                                                const parsed = Number(event.currentTarget.value);
-                                                if (Number.isFinite(parsed)) {
-                                                    setValue(symbolId, parsed);
-                                                }
-                                            }}
+                                            onCommit={(next) => setValue(symbolId, next)}
                                         />
                                     </Table.Td>
                                     <Table.Td>

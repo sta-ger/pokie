@@ -411,6 +411,66 @@ test("reordering bet modes moves their displayed values with them", async ({page
     await expect.poll(() => values("label")).toEqual(["Beta", "Alpha"]);
 });
 
+test("a generated reel keeps counts and weights tables independent when switching modes", async ({page}) => {
+    test.setTimeout(180_000);
+    const source = JSON.parse(
+        fs.readFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), "utf8"),
+    ) as Record<string, unknown> & {info: {id: string; name: string}; reels: number; symbols: string[]};
+    Reflect.deleteProperty(source, "reelStrips");
+    Reflect.deleteProperty(source, "scatters");
+    Reflect.deleteProperty(source, "mechanics");
+    source.info.id = `generated-mode-${Date.now()}`;
+    source.info.name = "Generated Mode E2E";
+    source.reelStripGeneration = Array.from({length: source.reels}, (_, index) => ({
+        type: "generated",
+        length: 10,
+        seed: 1000 + index,
+        symbolWeights: Object.fromEntries(source.symbols.map((symbol) => [symbol, symbol === "J" ? 1 : 2])),
+    }));
+    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-generated-mode-e2e-"));
+    const projectPath = path.join(workDir, "generated-mode.json");
+    fs.writeFileSync(projectPath, JSON.stringify(source, null, 2));
+    try {
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: /advanced options/}).click();
+        await page.locator("input:visible").first().fill(projectPath);
+        await page.getByRole("button", {name: "Load", exact: true}).first().click();
+        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        await expect(save).toBeEnabled({timeout: 60_000});
+        await save.click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+        await page.getByRole("button", {name: "Game design", exact: true}).click();
+        await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+        await page.getByRole("tab", {name: /Reels/}).click();
+        await page.getByRole("button", {name: "Select reel 1"}).click();
+        await page.getByRole("button", {name: "Edit or generate Literal or generated"}).click();
+        await expect(page.getByRole("radio", {name: "Generated"})).toBeChecked();
+        const weightA = page.getByRole("textbox", {name: "A weight"});
+        await expect(weightA).toHaveValue("2");
+
+        await page.getByRole("radio", {name: "Counts", exact: true}).click();
+        await page.getByRole("combobox", {name: "Symbol", exact: true}).click();
+        await page.getByRole("option", {name: "A", exact: true}).click();
+        await page.getByRole("textbox", {name: "Count", exact: true}).fill("3");
+        await page.getByRole("textbox", {name: "Count", exact: true}).blur();
+        await page.getByRole("button", {name: "Add count", exact: true}).click();
+        await expect(page.getByRole("textbox", {name: "A count"})).toHaveValue("3");
+
+        // Switching back used to leave the count (3) in the uncontrolled weight input while the model
+        // still held the original weight (2), so a later blur could silently overwrite the design.
+        await page.getByRole("radio", {name: "Weights", exact: true}).click();
+        await expect(weightA).toHaveValue("2");
+        await weightA.click();
+        await weightA.blur();
+        await expect(weightA).toHaveValue("2");
+        await page.getByRole("radio", {name: "Counts", exact: true}).click();
+        await expect(page.getByRole("textbox", {name: "A count"})).toHaveValue("3");
+    } finally {
+        fs.rmSync(workDir, {recursive: true, force: true});
+    }
+});
+
 test("Bet modes explain their producer-facing fields", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
