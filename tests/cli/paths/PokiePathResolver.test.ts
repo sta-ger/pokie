@@ -52,4 +52,13 @@ describe("PokiePathResolver.resolveIndependentProjectDirectory", () => {
             message: expect.stringContaining("not a valid project name"),
         });
     });
+
+    it("rejects a project name that cannot fit as one filesystem directory segment", () => {
+        const resolver = resolverFor({status: "valid", directory: HOME, source: "home"}, "/home/valera");
+
+        expect(resolver.resolveIndependentProjectDirectory("a".repeat(256))).toMatchObject({
+            status: "invalid-name",
+            message: expect.stringContaining("too long to use as a folder name"),
+        });
+    });
 });

@@ -67,6 +67,14 @@ describe("describePathActionError", () => {
         expect(classifyPathActionErrorReason("Failed to fetch")).toBe("network");
     });
 
+    it("turns an overlong managed project name into actionable length copy", () => {
+        const raw = "ENAMETOOLONG: name too long, mkdir '/tmp/POKIE Projects/" + "a".repeat(300) + "'";
+        expect(classifyPathActionErrorReason(raw)).toBe("too-long");
+        expect(describeManagedSaveFailure(raw)).toBe(
+            "That project name or Game id is too long. Use 255 characters or fewer, then try again.",
+        );
+    });
+
     it("turns a folder used as a Save file into the wrong-item-kind message", () => {
         const raw = '"/tmp/folder-design.json" is a folder, not a file. Choose a file name for the game design.';
         expect(classifyPathActionErrorReason(raw)).toBe("type");

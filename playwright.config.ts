@@ -55,7 +55,9 @@ export default defineConfig({
     projects: [
         {
             name: "chromium",
-            use: {...devices["Desktop Chrome"]},
+            // devices["Desktop Chrome"] carries its own 1280×720 viewport, which would otherwise
+            // override the suite's intended 1440×1000 desktop layout checks.
+            use: {...devices["Desktop Chrome"], viewport: {width: 1440, height: 1000}},
         },
     ],
 });

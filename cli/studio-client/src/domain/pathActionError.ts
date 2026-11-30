@@ -4,7 +4,7 @@
 // StudioFsBrowseService's own `StudioFsBrowseErrorReason` naming so a caller's remediation copy stays
 // consistent with PathInput's own resolved-path hint. `schema` covers the one category browse never
 // produces: a missing/malformed value rejected before any filesystem access is even attempted.
-export type PathActionErrorReason = "network" | "absent" | "permission" | "type" | "schema" | "destination" | "name" | "workbook" | "suffix" | "workbook-suffix" | "other";
+export type PathActionErrorReason = "network" | "absent" | "permission" | "type" | "schema" | "destination" | "name" | "too-long" | "workbook" | "suffix" | "workbook-suffix" | "other";
 
 type PathActionIssue = {status: string; remediation: string};
 
@@ -33,6 +33,9 @@ export function classifyPathActionErrorReason(message: string): PathActionErrorR
     if ((/must be saved as a file ending in "\.xlsx"|ending in "\.xlsx"/i).test(message)) {
         return "workbook-suffix";
     }
+    if ((/ENAMETOOLONG|too long to use as a folder name/i).test(message)) {
+        return "too-long";
+    }
     if ((/no free managed project name|no available managed project name|Game id .* already exists|already exists.*Choose a different Game id/i).test(message)) {
         return "name";
     }
@@ -60,6 +63,10 @@ const PATH_ACTION_ISSUE_COPY: Record<PathActionErrorReason, (subject: string) =>
     name: () => ({
         status: "That Game id is already taken.",
         remediation: "Choose a different Game id, or open the existing project.",
+    }),
+    "too-long": () => ({
+        status: "That project name or Game id is too long.",
+        remediation: "Use 255 characters or fewer, then try again.",
     }),
     workbook: (subject) => ({
         status: `${subject} isn't a readable PAR workbook.`,

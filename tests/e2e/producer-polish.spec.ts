@@ -487,6 +487,21 @@ test("a taken Game id offers a free sibling that actually saves", async ({page})
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 });
 
+test("an overlong Game id reports a length fix instead of a generic save failure", async ({page}) => {
+    test.setTimeout(120_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill("a".repeat(300));
+    await page.getByLabel("Game name").fill("Long Id E2E");
+    const create = page.getByRole("button", {name: /^(Create game design|Checking design…)$/});
+    await expect(create).toBeEnabled({timeout: 60_000});
+    await create.click();
+    await expect(
+        page.getByText("That project name or Game id is too long. Use 255 characters or fewer, then try again."),
+    ).toBeVisible({timeout: 30_000});
+    await expect(page.getByText(/could not be completed\. Try again/i)).toHaveCount(0);
+});
+
 test("a Play session can start with preview credits", async ({page}) => {
     test.setTimeout(180_000);
     const id = `credits-e2e-${Date.now()}`;
