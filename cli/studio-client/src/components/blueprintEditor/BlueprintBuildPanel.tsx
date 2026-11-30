@@ -210,7 +210,7 @@ export function BlueprintBuildPanel({
         (/already exists|source itself|inside source|internal directory|cleanup|rollback|cancelled/i).test(message)
             ? message
             : describePathActionError("The output directory", message);
-    const withOutDirPreviewError = (view: BuildPreviewView): BuildPreviewView =>
+    const withPreviewFailure = (view: BuildPreviewView): BuildPreviewView =>
         view.status === "error" || view.status === "load-error" ? {...view, message: describeOutDirFailure(view.message)} : view;
     const withOutDirResultError = (view: BuildProjectView): BuildProjectView =>
         view.status === "error" || view.status === "load-error" || view.status === "failed"
@@ -308,7 +308,7 @@ export function BlueprintBuildPanel({
                 if (!isFreshResponse(seq, identity)) {
                     return;
                 }
-                setPreview(withOutDirPreviewError(describeBuildPreview(view)));
+                setPreview(withPreviewFailure(describeBuildPreview(view)));
                 previewedRequest.current = identity;
             })
             .catch((error: unknown) => {
@@ -388,7 +388,7 @@ export function BlueprintBuildPanel({
         const seq = requestSeq.next();
         previewBlueprintBuild(fetchImpl, blueprint, resolvedOutDir, sourcePath)
             .then((view) => {
-                const described = withOutDirPreviewError(describeBuildPreview(view));
+                const described = withPreviewFailure(describeBuildPreview(view));
                 buildGuard.end();
                 if (!isFreshResponse(seq, identity)) {
                     return;
