@@ -7,7 +7,14 @@ export function BufferedNumberInput({
     value,
     onCommit,
     ...rest
-}: Omit<NumberInputProps, "value" | "onChange" | "onBlur"> & {value: number | string; onCommit: (value: number) => void}) {
+}: Omit<NumberInputProps, "value" | "onChange" | "onBlur"> & {
+    value: number | string;
+    /**
+     * Returning `false` rejects the draft: the field restores its last committed `value` instead of
+     * keeping text the model never accepted (for example a fractional payline row).
+     */
+    onCommit: (value: number) => boolean | void;
+}) {
     const [draft, setDraft] = useState<number | string>(value);
     useEffect(() => {
         setDraft(value);
@@ -29,7 +36,9 @@ export function BufferedNumberInput({
                 }
                 const parsed = Number(draft);
                 if (Number.isFinite(parsed)) {
-                    onCommit(parsed);
+                    if (onCommit(parsed) === false) {
+                        setDraft(value);
+                    }
                 } else {
                     setDraft(value);
                 }

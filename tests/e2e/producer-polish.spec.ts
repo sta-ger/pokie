@@ -3,6 +3,27 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+test("a fractional payline row restores the committed row instead of displaying an unsaved value", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    const firstCard = page.locator(".studio-payline-card").first();
+    await firstCard.getByText("Paint on a grid or edit as numbers").click();
+    const row = firstCard.getByRole("textbox", {name: "Payline 1 reel 1 row"});
+    await expect(row).toHaveValue("1");
+
+    await row.fill("1.5");
+    await row.blur();
+    await expect(row).toHaveValue("1");
+    await expect(firstCard.getByText("Rows: 1 → 1 → 1 → 1 → 1")).toBeVisible();
+
+    // A whole row still commits and redraws the summary.
+    await row.fill("2");
+    await row.blur();
+    await expect(row).toHaveValue("2");
+    await expect(firstCard.getByText("Rows: 2 → 1 → 1 → 1 → 1")).toBeVisible();
+});
+
 test("standard 20-line shape opens a paintable payline grid", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "5×3 · 20 lines"}).click();

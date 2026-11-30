@@ -122,9 +122,14 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                                         step={1}
                                         value={row + 1}
                                         onCommit={(value) => {
-                                            if (Number.isInteger(value)) {
-                                                mutate((b) => setPaylineCell(b, lineIndex, reelIndex, value - 1));
+                                            if (!Number.isInteger(value)) {
+                                                // Row numbers are whole numbers. Leaving 1.5 in the field while
+                                                // silently keeping row 1 made the displayed line disagree with the
+                                                // saved design; restore the committed row instead.
+                                                return false;
                                             }
+                                            mutate((b) => setPaylineCell(b, lineIndex, reelIndex, value - 1));
+                                            return true;
                                         }}
                                     />
                                 ))}
