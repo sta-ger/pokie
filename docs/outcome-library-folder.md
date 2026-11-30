@@ -365,6 +365,13 @@ await new OutcomeLibraryFolderWriter(pokieVersion).writeToDirectory(
  {sortOutcomesByCanonicalId: Array.isArray(outcomes)},
 );
 
+// For a streaming source with natural 0,1,2,... ids, use the helper instead of hand-picking an offset:
+import {canonicalSequentialOutcomeIds} from "@fromstan/pokie";
+for (const id of canonicalSequentialOutcomeIds(count)) {
+ const outcome = {id, weight: 1, record};
+ // yield outcome from your generator
+}
+
 const reader = new OutcomeLibraryFolderReader();
 for await (const outcome of reader.iterateModeOutcomes("./library", "base")) {
  // one outcome in memory at a time

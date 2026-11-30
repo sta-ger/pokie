@@ -150,6 +150,8 @@ books.
   space. The exact line/entry pieces are reported separately. The original artifact has 1,000,000 books
   per mode.
 - POKIE's `OutcomeLibraryFolderWriter` requires canonical (code-point) ascending ids. The port uses
-  a fixed 7-digit offset (`1000000`+) so numeric and lexical order agree without leading zeros.
+  `canonicalSequentialOutcomeIds(count)`, which aligns the run so numeric and lexical order agree
+  without leading zeros; in-memory arrays can alternatively opt into
+  `sortOutcomesByCanonicalId: true`.
 - Key order differs because POKIE's canonical JSON serializer sorts object keys; JSON object order
   is not semantic.

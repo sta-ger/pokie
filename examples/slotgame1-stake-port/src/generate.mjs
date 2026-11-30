@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {OutcomeLibraryFolderWriter, StakeEngineBundleStreamingExporter} from "../../../dist/esm/index.js";
+import {OutcomeLibraryFolderWriter, StakeEngineBundleStreamingExporter, canonicalSequentialOutcomeIds} from "../../../dist/esm/index.js";
 import {COLLECTOR_BOOST_MIDDLE_WEIGHTS, COLLECTOR_BOOST_OUTER_WEIGHTS, GAME, MODES, MODE_NAMES, buildFrontendStateFromRecord, buildRoundRecordFor, createCalculator, drawFullRound, makeRng} from "./engine.mjs";
 import {PAYLINES, PAYTABLE, REELS} from "./game-data.mjs";
 
@@ -67,14 +67,15 @@ class OriginalBookExtrasProjector {
 function* generateMode(mode, count) {
     const rng = makeRng(`slotgame1-pokie-${mode.name}-${count}`);
     const calculator = createCalculator();
-    for (let i = 0; i < count; i++) {
+    let written = 0;
+    // Stake ids must be canonical decimal integers and the folder writer requires canonical
+    // (code-point) ascending order; the helper aligns the run so numeric and lexical order agree
+    // without leading zeros or a hand-picked offset.
+    for (const id of canonicalSequentialOutcomeIds(count)) {
         const round = drawFullRound(rng, mode, calculator);
-        // Stake ids must be canonical decimal integers and the folder writer requires canonical
-        // (code-point) ascending order. A fixed 7-digit offset makes numeric and lexical order agree
-        // without leading zeros for every sample count used here.
-        const id = String(1_000_000 + i);
         yield {id, weight: 1, record: buildRoundRecordFor(round, mode, id, pokieVersion, CONFIG_HASH)};
-        if ((i + 1) % 25_000 === 0) process.stderr.write(`  ${mode.name}: ${i + 1}/${count}\n`);
+        written++;
+        if (written % 25_000 === 0) process.stderr.write(`  ${mode.name}: ${written}/${count}\n`);
     }
 }
 

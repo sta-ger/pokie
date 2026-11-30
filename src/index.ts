@@ -860,6 +860,7 @@ export * from "./weightedoutcome/WeightedOutcomeLibraryProjector.js";
 export * from "./weightedoutcome/WeightedOutcomeLibraryValidator.js";
 export * from "./weightedoutcome/WeightedOutcomeWinAnalysis.js";
 export * from "./weightedoutcome/buildWeightedOutcomeLibrary.js";
+export * from "./weightedoutcome/canonicalSequentialOutcomeIds.js";
 export * from "./weightedoutcome/computeFreeGamesExactRtp.js";
 export * from "./weightedoutcome/computeWeightedOutcomeLibraryFeatureBreakdown.js";
 export * from "./weightedoutcome/computeWeightedOutcomeLibraryHash.js";
