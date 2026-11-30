@@ -23,11 +23,11 @@ Run `npx --package @fromstan/pokie pokie` to open Home. Choose a starter, change
 its workspace. The Layout section chooses **lines**, **ways** or **clusters**. The Ways and Clusters
 starter variants are structural demos: they keep the line paytable until you retune it, so check exact
 RTP before treating one as balanced. **Mechanics** holds free games,
-weighted bonuses, cascades, respins, collection, wild modifiers, Hold & Win and jackpots. **Overview** starts with a producer summary of the most representative completed simulation for the
+weighted bonuses, cascades, respins, collection, wild modifiers, Hold & Win and jackpots. **Overview** starts with a round summary of the most representative completed simulation for the
 current saved design: whole-round RTP, hit frequency, volatility and the largest observed win including free games.
 It then checks the design and shows **Exact math** when a compatible Outcome Library exists; if none exists yet,
 **Save exact outcome table** generates one and then shows exact RTP, the complete payout distribution, and
-line/symbol contributions. The exact card covers paid spins; the producer summary is where whole-round behaviour lives.
+line/symbol contributions. The exact card covers paid spins; the round summary is where whole-round behaviour lives.
 An ordinary Save marks a stale exact table as out of date and offers a one-click exact-table rebuild. A reviewed
 optimization Apply starts that rebuild automatically, with the same cancellable progress card; the old numbers are never
 shown as current. The permanent **Rebuild saved exact table** action remains available after a reload. **Math preview** in Game design is a draft/read-only preview only; it does not write the project's stored
@@ -48,7 +48,7 @@ managed project with a fresh Game id, so the original can stay at its old RTP. F
 scale with the paytable; always read the exact after-values.
 
 **Optimize math** is the field-level search. It exposes paytable and free-game award values; **Select all
-visible fields** and **Suggest all candidates** are available when a producer wants a broader review, but
+visible fields** and **Suggest all candidates** are available when you want a broader review, but
 a very broad cartesian search stays bounded and should not replace the uniform scale for a large RTP move.
 **Bonus trigger frequency** is disabled for an authored Blueprint because scatter placement and reel
 weights are structural; edit **Reels** to change it. For a reviewed candidate, **Save as new project**
@@ -70,16 +70,16 @@ round for audit). The reproduction job reports paid rounds, not individual scree
 - **Exact scope:** the Overview exact card labels its headline as **Whole-round exact** when the table
   covers every payoff (no later-settling features, or a supported free-games total). It says
   **Paid-spin exact** when later-settling feature wins are outside the table. A **Scope not inspected**
-  table is too large to classify here. The producer summary above the card is always a sample and says so.
+  table is too large to classify here. The round summary above the card is always a sample and says so.
 - **Rough samples:** a simulation whose 95% RTP interval is wider than ±1 percentage point carries a
   **Rough sample** badge. Use exact math when the design can be enumerated, or raise **Target precision**.
 - **Volatility bands:** Studio reports standard deviation and never assigns its own low/medium/high
   class. Use **Set portfolio bands** to add your team's own thresholds; the label is local to this
   browser and does not change the game design or its math.
 
-POKIE serves developers and game-math authors; Studio provides a local authoring and testing path. It
+POKIE serves game teams and authors; Studio provides a local authoring and testing path. It
 does not provide mathematical certification or a casino backend. Delivering a game to an operator
-requires developer integration. See the [CLI reference](cli.md#pokie) for launch and build
+requires integration. See the [CLI reference](cli.md#pokie) for launch and build
 commands.
 
 ## The seven objects

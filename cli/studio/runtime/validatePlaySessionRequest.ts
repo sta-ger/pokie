@@ -8,7 +8,7 @@ export type ValidatedPlaySessionRequest = {seed?: string | number; modeName?: st
 // (see StudioPlayService.newOutcomeSourceSession's own doc comment) -- undefined here means "no explicit
 // choice", resolved to the manifest's own first mode by resolveOutcomeLibraryModeName, same as before
 // this field existed; harmlessly ignored for an ordinary "tsPackage"/"blueprint" session.
-// `startingCredits` is a preview-only testing affordance, not a real-money wallet: it lets a producer
+// `startingCredits` is a preview-only testing affordance, not a real-money wallet: it lets an author
 // start a fresh Play session with enough credits to search for a rare feature. Omitted, the game's own
 // starting balance is used.
 export function validatePlaySessionRequest(input: PlaySessionRequestInput): ValidatedPlaySessionRequest {

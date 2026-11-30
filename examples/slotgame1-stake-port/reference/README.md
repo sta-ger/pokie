@@ -4,19 +4,19 @@ These scripts run the **original** `reelwin/math-sdk/games/slotgame-1` code, not
 They need the original checkout and a `zstandard` module import stub (`stub/zstandard.py`; the
 game modules import it but these scripts never write compressed books).
 
-From the original checkout root (`/home/stager/Work/reelwin/math-sdk`):
+From the original checkout root (`/path/to/math-sdk`):
 
 ```bash
-export PYTHONPATH="/home/stager/Work/sta-ger/pokie/examples/slotgame1-stake-port/reference/stub:$PWD"
+export PYTHONPATH="/path/to/pokie/examples/slotgame1-stake-port/reference/stub:$PWD"
 
 # Exact base/forced-entry line enumeration + natural trigger rate
-python3 /home/stager/Work/sta-ger/pokie/examples/slotgame1-stake-port/reference/exact_lines.py
+python3 /path/to/pokie/examples/slotgame1-stake-port/reference/exact_lines.py
 
 # 200,000 natural-trigger conditional features
-python3 /home/stager/Work/sta-ger/pokie/examples/slotgame1-stake-port/reference/feature_base.py 200000
+python3 /path/to/pokie/examples/slotgame1-stake-port/reference/feature_base.py 200000
 
 # 20,000 forced-entry features for a buy mode
-python3 /home/stager/Work/sta-ger/pokie/examples/slotgame1-stake-port/reference/feature_buy.py bonus 20000
+python3 /path/to/pokie/examples/slotgame1-stake-port/reference/feature_buy.py bonus 20000
 ```
 
 Recorded results used by the comparison:

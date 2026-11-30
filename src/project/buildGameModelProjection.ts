@@ -81,7 +81,7 @@ function resolvePaylineCount(model: {
 
 // The effective paylines, not just their count: an authored array when present, otherwise the same
 // horizontal-row default resolveSharedSlotMathModel uses at runtime. The read-only Game Model renders
-// these directly, so a math author never has to enter edit mode just to see what the RTP was computed on.
+// these directly, so an author never has to enter edit mode just to see what the RTP was computed on.
 function resolvePaylines(model: {
     paylines?: readonly (readonly number[])[];
     reels?: number;

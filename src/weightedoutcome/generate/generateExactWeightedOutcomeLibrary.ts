@@ -391,7 +391,7 @@ function toSafeWeightNumber(weight: bigint, id: string): number {
     return Number(weight);
 }
 
-// The core, reusable public producer: an executable built package (a loaded PokieGame -- see loadPokieGame) to
+// The core, reusable public generator: an executable built package (a loaded PokieGame -- see loadPokieGame) to
 // a canonical WeightedOutcomeLibrary, exact whenever the game's own reel-stop space is finite and within
 // bounds, and only ever an explicitly-labelled "capped-coverage" sample otherwise (see
 // GenerateExactWeightedOutcomeLibraryOptions.bounded) -- never silently downgraded and never mislabeled.
@@ -524,7 +524,7 @@ async function *streamExactWeightedOutcomesInternal(
             processedRawCount = step.value;
         } finally {
             // A publisher can stop consumption or record construction can
-            // reject. Close the nested producer so its staging owner drains too.
+            // reject. Close the nested generator so its staging owner drains too.
             await external.return(BigInt(0));
         }
     } else {
@@ -773,9 +773,9 @@ async function *externallyAccumulateExactGridWeights(
 }
 
 /**
- * Adapts the exact producer for a streaming bundle publisher.  `outcomes` is
+ * Adapts the exact generator for a streaming bundle publisher.  `outcomes` is
  * consumed once by the writer; once that consumption completes,
- * `getDiagnostics` exposes the producer's small terminal diagnostic record.
+ * `getDiagnostics` exposes the generator's small terminal diagnostic record.
  * It deliberately never collects outcomes or their records in an array.
  */
 export function createStreamingExactWeightedOutcomes(

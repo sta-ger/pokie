@@ -7,7 +7,7 @@ import {
 } from "./blueprintFormOps";
 
 /**
- * The standard shapes a producer expects before tuning anything. They deliberately reuse the
+ * The standard shapes you expect before tuning anything. They deliberately reuse the
  * current draft's symbols, paytable and shared symbol weights: this is a structural starting point,
  * not a claim that the math is balanced. The launcher only offers these before the draft is edited,
  * so replacing a payline table cannot silently discard authored work.

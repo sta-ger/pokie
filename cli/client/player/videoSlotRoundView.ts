@@ -335,8 +335,8 @@ export type PaytableView = {
 
 /**
  * A paytable column is a match count, not a multiplier and not odds. The old "3×" header and
- * "3:1" legend read as multiplication or "three to one" to anyone outside math authoring; both
- * spell the same fact in the direction a slot producer reads it: 3 symbols pay ×1.
+ * "3:1" legend read as multiplication or "three to one" to anyone outside game authoring; both
+ * spell the same fact in the direction a slot author reads it: 3 symbols pay ×1.
  */
 export function formatPaytableMatchCount(matchCount: number): string {
     return `${matchCount} ${matchCount === 1 ? "symbol" : "symbols"}`;

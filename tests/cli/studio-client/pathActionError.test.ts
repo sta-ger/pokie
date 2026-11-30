@@ -7,7 +7,7 @@ import {
 
 describe("describePathActionError", () => {
     it("turns a rejected managed-project default into an actionable destination message", () => {
-        const raw = 'Could not determine a safe default project location (resolved to "/home/valera/POKIE Projects/demo"). Choose a destination directory explicitly.';
+        const raw = 'Could not determine a safe default project location (resolved to "/home/user/POKIE Projects/demo"). Choose a destination directory explicitly.';
 
         expect(classifyPathActionErrorReason(raw)).toBe("destination");
         expect(describePathActionError("Your game", raw)).toBe(
@@ -16,7 +16,7 @@ describe("describePathActionError", () => {
     });
 
     it("turns an existing managed Game id into a name-specific message", () => {
-        const raw = 'A POKIE project with Game id "starter-slot" already exists at "/home/valera/POKIE Projects/starter-slot/blueprint.json". Choose a different Game id, or open the existing project instead.';
+        const raw = 'A POKIE project with Game id "starter-slot" already exists at "/home/user/POKIE Projects/starter-slot/blueprint.json". Choose a different Game id, or open the existing project instead.';
         expect(classifyPathActionErrorReason(raw)).toBe("name");
         expect(describePathActionError("Your game", raw)).toBe(
             "That Game id is already taken. Choose a different Game id, or open the existing project.",
@@ -67,6 +67,14 @@ describe("describePathActionError", () => {
         expect(classifyPathActionErrorReason("Failed to fetch")).toBe("network");
     });
 
+    it("turns an overlong managed project name into actionable length copy", () => {
+        const raw = "ENAMETOOLONG: name too long, mkdir '/tmp/POKIE Projects/" + "a".repeat(300) + "'";
+        expect(classifyPathActionErrorReason(raw)).toBe("too-long");
+        expect(describeManagedSaveFailure(raw)).toBe(
+            "That project name or Game id is too long. Use 255 characters or fewer, then try again.",
+        );
+    });
+
     it("turns a folder used as a Save file into the wrong-item-kind message", () => {
         const raw = '"/tmp/folder-design.json" is a folder, not a file. Choose a file name for the game design.';
         expect(classifyPathActionErrorReason(raw)).toBe("type");
@@ -77,7 +85,7 @@ describe("describePathActionError", () => {
 
     it("turns a legacy project's ENOTDIR into recovery copy instead of raw filesystem text", () => {
         const raw =
-            'Could not read "/home/valera/POKIE Projects/starter-slot/blueprint.json/package.json": ENOTDIR: not a directory, open \'/home/valera/POKIE Projects/starter-slot/blueprint.json/package.json\'';
+            'Could not read "/home/user/POKIE Projects/starter-slot/blueprint.json/package.json": ENOTDIR: not a directory, open \'/home/user/POKIE Projects/starter-slot/blueprint.json/package.json\'';
         const message = describeExistingProjectOpenError(new Error(raw));
         expect(message).toMatch(/could not be opened/i);
         expect(message).toMatch(/older POKIE project or a damaged file/i);

@@ -115,7 +115,7 @@ function useReportSimulationFixture(name: string): () => string {
 }
 
 // This fixture intentionally does not use StakeEngineExporter: report must accept the public Stake outcome
-// schema from another producer, including arbitrary per-mode filenames and event vocabulary, without relying
+// schema from another generator, including arbitrary per-mode filenames and event vocabulary, without relying
 // on POKIE's reconstruction-only manifest.
 function writeForeignStakeOutcomeDirectory(dir: string): void {
     fs.writeFileSync(

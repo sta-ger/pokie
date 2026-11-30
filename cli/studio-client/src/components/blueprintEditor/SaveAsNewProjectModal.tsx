@@ -23,9 +23,9 @@ function copyGameId(id: string): string {
 }
 
 /**
- * A producer-facing "Save as new project": clone the current draft with a fresh Game id and a separate
+ * A user-facing "Save as new project": clone the current draft with a fresh Game id and a separate
  * managed project folder, leaving the original untouched. This replaces the old raw destination-path
- * field for variant work -- a producer should not have to know a filesystem path to keep both versions.
+ * field for variant work -- you should not have to know a filesystem path to keep both versions.
  */
 export function SaveAsNewProjectModal({
     opened,

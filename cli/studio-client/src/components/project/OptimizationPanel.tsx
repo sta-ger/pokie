@@ -83,12 +83,12 @@ const OPTIMIZATION_VERDICT_EXPLANATION: Partial<Record<StudioOptimizationResult[
 
 const MAX_SEARCH_BUDGET = 1_000_000;
 // Adding tunables used to auto-follow the Cartesian product all the way to the 1,000,000 ceiling.
-// That is a days-long exact search, not a producer action. Keep the automatic budget small; an
+// That is a days-long exact search, not an author action. Keep the automatic budget small; an
 // author who really wants a larger exhaustive sweep can still set it explicitly under Advanced.
 const AUTO_SEARCH_BUDGET = 1_000;
 const LARGE_SEARCH_SPACE_WARNING = 1_000;
 // A short candidate ladder against a huge domain is still a deliberate, bounded run. Above this
-// evaluated budget, however, a producer must explicitly acknowledge the long exact search.
+// evaluated budget, however, you must explicitly acknowledge the long exact search.
 const LARGE_SEARCH_ACKNOWLEDGEMENT_BUDGET = 100;
 const MAX_EXACT_OUTCOMES = 1_000_000;
 const UNDO_TTL_MS = 15 * 60 * 1000;
@@ -496,7 +496,7 @@ export function OptimizationPanel({
     const [started, setStarted] = useState<StudioJobView>();
     const [fieldFilter, setFieldFilter] = useState("");
     // Candidate suggestions are only hints, but they must fit the paytable's own precision. A
-    // producer can choose whole credits/half steps/decimals instead of receiving an impractical 8.19.
+    // you can choose whole credits/half steps/decimals instead of receiving an impractical 8.19.
     const [candidateRounding, setCandidateRounding] = useState<CandidateRounding>(0.01);
     const [customField, setCustomField] = useState("");
     const [showFieldPaths, setShowFieldPaths] = useState(false);
@@ -1449,7 +1449,7 @@ export function OptimizationPanel({
                                 {candidatePaths.length > 8 && (
                                     <TextInput
                                         label="Filter fields"
-                                        placeholder="A, 3 symbols, 3 scatters, or a technical path"
+                                        placeholder="A, 3 symbols, 3 scatters, or a file path"
                                         value={fieldFilter}
                                         onChange={(event) => setFieldFilter(event.currentTarget.value)}
                                         mb="sm"
@@ -1917,7 +1917,7 @@ export function OptimizationPanel({
                             <Text fw={600}>Save as new project</Text>
                             <Text size="xs" c="dimmed">
                                 Keep the original project unchanged and create a separate managed project with this
-                                reviewed candidate. This is the producer-friendly way to keep a 94% and a 96% variant.
+                                reviewed candidate. This is the straightforward way to keep a 94% and a 96% variant.
                             </Text>
                             <TextInput
                                 label="New Game id"
@@ -1954,7 +1954,7 @@ export function OptimizationPanel({
                     )}
                     <AdvancedDisclosure label="save candidate to a raw path">
                         <Text size="xs" c="dimmed" mb="xs">
-                            Power-user escape hatch for a build or exchange file. Most producers should use “Save as new
+                            Power-user escape hatch for a build or exchange file. Most authors should use “Save as new
                             project” above.
                         </Text>
                         <TextInput

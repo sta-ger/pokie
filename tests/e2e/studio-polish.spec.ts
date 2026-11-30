@@ -3,6 +3,27 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+test("a fractional payline row restores the committed row instead of displaying an unsaved value", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    const firstCard = page.locator(".studio-payline-card").first();
+    await firstCard.getByText("Paint on a grid or edit as numbers").click();
+    const row = firstCard.getByRole("textbox", {name: "Payline 1 reel 1 row"});
+    await expect(row).toHaveValue("1");
+
+    await row.fill("1.5");
+    await row.blur();
+    await expect(row).toHaveValue("1");
+    await expect(firstCard.getByText("Rows: 1 → 1 → 1 → 1 → 1")).toBeVisible();
+
+    // A whole row still commits and redraws the summary.
+    await row.fill("2");
+    await row.blur();
+    await expect(row).toHaveValue("2");
+    await expect(firstCard.getByText("Rows: 2 → 1 → 1 → 1 → 1")).toBeVisible();
+});
+
 test("standard 20-line shape opens a paintable payline grid", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "5×3 · 20 lines"}).click();
@@ -175,8 +196,8 @@ test("the starter and the separate 20-line shape are visually distinct", async (
 test("an unsaved Design Game draft is offered at the top after a refresh", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
-    await page.getByLabel("Game name", {exact: true}).fill("Recovered Producer Draft");
-    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Producer Draft");
+    await page.getByLabel("Game name", {exact: true}).fill("Recovered Design Draft");
+    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Design Draft");
     await page.waitForTimeout(1000);
     await page.reload();
     const notice = page.locator('[data-pokie-draft-recovery="true"]');
@@ -184,7 +205,7 @@ test("an unsaved Design Game draft is offered at the top after a refresh", async
     await expect(notice).toBeInViewport();
     await expect(notice).toContainText("unsaved Design Game draft");
     await notice.getByRole("button", {name: "Restore"}).click();
-    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Producer Draft");
+    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Design Draft");
 });
 
 test("ordinary bets are distinguished from optional bet modes", async ({page}) => {
@@ -316,6 +337,24 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await expect(saveDialog).toContainText("The original is unchanged");
 });
 
+test("a cleared or non-numeric bet draft is rejected by restoring the committed value", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("tab", {name: /Bets/}).click();
+    const bet = page.getByRole("textbox", {name: "Bet 1", exact: true});
+    await expect(bet).toHaveValue("1");
+
+    // Number("") is 0, so this used to commit a real zero bet and invalidate the design even though
+    // the author never typed a number. The old value must return and the draft must stay saveable.
+    await bet.fill("abc");
+    await bet.blur();
+    await expect(bet).toHaveValue("1");
+    await bet.fill("");
+    await bet.blur();
+    await expect(bet).toHaveValue("1");
+    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
+});
+
 test("Undo edit restores the previous paytable value and Redo puts it back", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
@@ -337,7 +376,146 @@ test("Undo edit restores the previous paytable value and Redo puts it back", asy
     await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("9");
 });
 
-test("Bet modes explain their producer-facing fields", async ({page}) => {
+test("reordering bet modes moves their displayed values with them", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("tab", {name: /Bets/}).click();
+    await page.getByRole("button", {name: "Add bet mode"}).click();
+    await page.getByRole("button", {name: "Add bet mode"}).click();
+    const fill = async (name: string, value: string): Promise<void> => {
+        const field = page.getByRole("textbox", {name, exact: true});
+        await field.fill(value);
+        await field.blur();
+    };
+    await fill("Bet mode 1 id", "alpha");
+    await fill("Bet mode 1 label", "Alpha");
+    await fill("Bet mode 1 cost multiplier", "1");
+    await fill("Bet mode 2 id", "beta");
+    await fill("Bet mode 2 label", "Beta");
+    await fill("Bet mode 2 cost multiplier", "2");
+
+    const values = (suffix: string): Promise<string[]> =>
+        page.getByRole("textbox", {name: new RegExp(`^Bet mode \\d+ ${suffix}$`)}).evaluateAll((els) =>
+            els.map((element) => (element as HTMLInputElement).value),
+        );
+
+    await page.getByRole("button", {name: "Move bet mode 2 up"}).click();
+    // The old uncontrolled rows kept showing alpha/beta after the array became beta/alpha, so the
+    // next edit silently changed the wrong mode. Controlled buffered inputs must follow the reorder.
+    await expect.poll(() => values("id")).toEqual(["beta", "alpha"]);
+    await expect.poll(() => values("label")).toEqual(["Beta", "Alpha"]);
+    await expect.poll(() => values("cost multiplier")).toEqual(["2", "1"]);
+
+    await fill("Bet mode 1 id", "edited-first");
+    await expect.poll(() => values("id")).toEqual(["edited-first", "alpha"]);
+    await expect.poll(() => values("label")).toEqual(["Beta", "Alpha"]);
+});
+
+test("a generated reel keeps counts and weights tables independent when switching modes", async ({page}) => {
+    test.setTimeout(180_000);
+    const source = JSON.parse(
+        fs.readFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), "utf8"),
+    ) as Record<string, unknown> & {info: {id: string; name: string}; reels: number; symbols: string[]};
+    Reflect.deleteProperty(source, "reelStrips");
+    Reflect.deleteProperty(source, "scatters");
+    Reflect.deleteProperty(source, "mechanics");
+    source.info.id = `generated-mode-${Date.now()}`;
+    source.info.name = "Generated Mode E2E";
+    source.reelStripGeneration = Array.from({length: source.reels}, (_, index) => ({
+        type: "generated",
+        length: 10,
+        seed: 1000 + index,
+        symbolWeights: Object.fromEntries(source.symbols.map((symbol) => [symbol, symbol === "J" ? 1 : 2])),
+    }));
+    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-generated-mode-e2e-"));
+    const projectPath = path.join(workDir, "generated-mode.json");
+    fs.writeFileSync(projectPath, JSON.stringify(source, null, 2));
+    try {
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: /advanced options/}).click();
+        await page.locator("input:visible").first().fill(projectPath);
+        await page.getByRole("button", {name: "Load", exact: true}).first().click();
+        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        await expect(save).toBeEnabled({timeout: 60_000});
+        await save.click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+        await page.getByRole("button", {name: "Game design", exact: true}).click();
+        await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+        await page.getByRole("tab", {name: /Reels/}).click();
+        await page.getByRole("button", {name: "Select reel 1"}).click();
+        await page.getByRole("button", {name: "Edit or generate Literal or generated"}).click();
+        await expect(page.getByRole("radio", {name: "Generated"})).toBeChecked();
+        const weightA = page.getByRole("textbox", {name: "A weight"});
+        await expect(weightA).toHaveValue("2");
+
+        await page.getByRole("radio", {name: "Counts", exact: true}).click();
+        await page.getByRole("combobox", {name: "Symbol", exact: true}).click();
+        await page.getByRole("option", {name: "A", exact: true}).click();
+        await page.getByRole("textbox", {name: "Count", exact: true}).fill("3");
+        await page.getByRole("textbox", {name: "Count", exact: true}).blur();
+        await page.getByRole("button", {name: "Add count", exact: true}).click();
+        await expect(page.getByRole("textbox", {name: "A count"})).toHaveValue("3");
+
+        // Switching back used to leave the count (3) in the uncontrolled weight input while the model
+        // still held the original weight (2), so a later blur could silently overwrite the design.
+        await page.getByRole("radio", {name: "Weights", exact: true}).click();
+        await expect(weightA).toHaveValue("2");
+        await weightA.click();
+        await weightA.blur();
+        await expect(weightA).toHaveValue("2");
+        await page.getByRole("radio", {name: "Counts", exact: true}).click();
+        await expect(page.getByRole("textbox", {name: "A count"})).toHaveValue("3");
+    } finally {
+        fs.rmSync(workDir, {recursive: true, force: true});
+    }
+});
+
+test("an external source edit is surfaced before the guided Save can silently do nothing", async ({page}) => {
+    test.setTimeout(180_000);
+    const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-source-drift-e2e-"));
+    const projectPath = path.join(fixtureDir, "source-drift.json");
+    const fixture = JSON.parse(
+        fs.readFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), "utf8"),
+    ) as {info: {id: string; name: string}};
+    fixture.info.id = `source-drift-${Date.now()}`;
+    fixture.info.name = "Source Drift E2E";
+    fs.writeFileSync(projectPath, JSON.stringify(fixture, null, 2));
+    try {
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: /advanced options/}).click();
+        await page.locator("input:visible").first().fill(projectPath);
+        await page.getByRole("button", {name: "Load", exact: true}).first().click();
+        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        await expect(save).toBeEnabled({timeout: 60_000});
+        await save.click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+        await page.getByRole("button", {name: "Game design", exact: true}).click();
+        await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+        await expect(page.getByRole("button", {name: "Save to source file", exact: true})).toBeVisible({timeout: 60_000});
+
+        const changed = JSON.parse(fs.readFileSync(projectPath, "utf8")) as {info: {name: string}};
+        changed.info.name = "Changed Outside Studio";
+        fs.writeFileSync(projectPath, JSON.stringify(changed, null, 2));
+
+        const drift = page.locator('[data-pokie-source-drift="true"]');
+        await expect(drift).toBeVisible({timeout: 20_000});
+        await expect(drift).toContainText(/changed on disk/i);
+        // The guided Save must not look actionable while the source it would overwrite has moved.
+        const primary = page.locator("#blueprint-create-game");
+        await expect(primary).toBeDisabled();
+        await expect(primary).toHaveAttribute("title", /Reload the changed saved version/i);
+
+        await drift.getByRole("button", {name: "Reload saved version", exact: true}).click();
+        await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Changed Outside Studio", {timeout: 60_000});
+        await expect(drift).toHaveCount(0);
+    } finally {
+        fs.rmSync(fixtureDir, {recursive: true, force: true});
+    }
+});
+
+test("Bet modes explain their fields", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
     await page.getByRole("tab", {name: /Bets/}).click();
@@ -413,6 +591,21 @@ test("a taken Game id offers a free sibling that actually saves", async ({page})
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 });
 
+test("an overlong Game id reports a length fix instead of a generic save failure", async ({page}) => {
+    test.setTimeout(120_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill("a".repeat(300));
+    await page.getByLabel("Game name").fill("Long Id E2E");
+    const create = page.getByRole("button", {name: /^(Create game design|Checking design…)$/});
+    await expect(create).toBeEnabled({timeout: 60_000});
+    await create.click();
+    await expect(
+        page.getByText("That project name or Game id is too long. Use 255 characters or fewer, then try again."),
+    ).toBeVisible({timeout: 30_000});
+    await expect(page.getByText(/could not be completed\. Try again/i)).toHaveCount(0);
+});
+
 test("a Play session can start with preview credits", async ({page}) => {
     test.setTimeout(180_000);
     const id = `credits-e2e-${Date.now()}`;
@@ -432,6 +625,85 @@ test("a Play session can start with preview credits", async ({page}) => {
     await startingCredits.fill("8000");
     await page.getByRole("button", {name: "Reset Play session"}).click();
     await expect(page.getByText("8000", {exact: true})).toBeVisible({timeout: 30_000});
+});
+
+test("a bet above the session's credits is blocked with an actionable message, not a generic retry", async ({page}) => {
+    test.setTimeout(180_000);
+    const id = `credits-short-${Date.now()}`;
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill(id);
+    await page.getByLabel("Game name").fill("Short Credits E2E");
+    await page.getByRole("button", {name: "Create game design"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+    await page.getByRole("button", {name: "Play", exact: true}).click();
+    await page.getByRole("textbox", {name: "Starting credits (optional)"}).fill("2");
+    await page.getByRole("button", {name: "Start playing"}).click();
+    await expect(page.getByRole("button", {name: "Select bet 5"})).toBeVisible({timeout: 30_000});
+    await page.getByRole("button", {name: "Select bet 5"}).click();
+    const spin = page.getByRole("button", {name: "Spin", exact: true});
+    await expect(spin).toBeEnabled();
+    await spin.click();
+
+    // The server is the authority on canPlayNextGame(): a balance below the bet is not enough to
+    // pre-emptively disable Spin, because custom sessions may still allow a free/bonus round. The
+    // blocked response must nevertheless explain the bet/credits fix instead of the old generic
+    // "try again" copy (readPlaySpinResult used to turn the "blocked" code into a session error).
+    const blocked = page.getByRole("alert").filter({hasText: /blocked by the game/i});
+    await expect(blocked).toBeVisible({timeout: 30_000});
+    await expect(blocked).toContainText(/Check the selected bet, bet mode and remaining credits/);
+    await expect(page.getByText(/couldn't be completed/i)).toHaveCount(0);
+    await blocked.getByText("Technical details", {exact: true}).click();
+    await expect(blocked).toContainText(/cannot play the next round/i);
+
+    // The refusal belongs to this bet, not the session: a lower available bet must still play.
+    await page.getByRole("button", {name: "Select bet 1"}).click();
+    await spin.click();
+    await expect(page.getByText(/This paid round is complete/).first()).toBeVisible({timeout: 30_000});
+});
+
+test("a pending paid round keeps its own bet instead of showing a next-round selection", async ({page}) => {
+    test.setTimeout(240_000);
+    const source = path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json");
+    const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-midfeature-bet-e2e-"));
+    const projectPath = path.join(fixtureDir, "free-games-scope.json");
+    fs.copyFileSync(source, projectPath);
+    const fixture = JSON.parse(fs.readFileSync(projectPath, "utf8")) as {info: {id: string; name: string}};
+    fixture.info.id = `midfeature-bet-${Date.now()}`;
+    fixture.info.name = "Midfeature Bet E2E";
+    fs.writeFileSync(projectPath, JSON.stringify(fixture, null, 2));
+    try {
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: /advanced options/}).click();
+        await page.locator("input:visible").first().fill(projectPath);
+        await page.getByRole("button", {name: "Load", exact: true}).first().click();
+        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        await expect(save).toBeEnabled({timeout: 60_000});
+        await save.click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+        await page.getByRole("button", {name: "Play", exact: true}).click();
+        await page.getByRole("button", {name: "Start playing"}).click();
+        await page.getByRole("button", {name: "Find free games"}).click();
+        const finish = page.getByRole("button", {name: "Finish whole round", exact: true});
+        await expect(finish).toBeVisible({timeout: 120_000});
+
+        // The paid round was staked at 1. Its free spins are not charged again, so a pending round must
+        // not offer (or display) a next-round bet as though the feature were running at that stake.
+        await expect(page.getByText("Total bet: 1", {exact: true})).toBeVisible();
+        await expect(page.getByRole("button", {name: "Select bet 2", exact: true})).toHaveCount(0);
+
+        await finish.click();
+        await expect(page.getByText(/This paid round is complete:/).first()).toBeVisible({timeout: 60_000});
+        await expect(page.getByText("Total bet: 1", {exact: true})).toBeVisible();
+        const nextBet = page.getByRole("button", {name: "Select bet 2", exact: true});
+        await expect(nextBet).toBeVisible();
+        await nextBet.click();
+        await expect(page.getByText("Total bet: 2", {exact: true})).toBeVisible();
+    } finally {
+        fs.rmSync(fixtureDir, {recursive: true, force: true});
+    }
 });
 
 test("symbol artwork can be selected by typing a path", async ({page}) => {

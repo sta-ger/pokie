@@ -25,7 +25,7 @@ export function validateCertificationPack(value: unknown, manifest: Certificatio
     closed(value.reproduction, ["selection", "runtime", "recordings", "commands", "variableMetadata"]);
     closed(value.support, ["notice", "coverage", "limitations", "sdk", "fairness", "yaml"]);
     const d = value as unknown as CertificationPack;
-    if (![manifest.pokieVersion, manifest.recordPokieVersion].every(version => typeof version === "string" && version === version.trim() && (/^(?:1\.3|2\.0)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/).test(version))) throw new Error("Unsupported pack producer/build runtime; pack v1 supports POKIE 2.0.x (and retained 1.3.x evidence) only. Rebuild with a compatible runtime; do not relabel source origin.");
+    if (![manifest.pokieVersion, manifest.recordPokieVersion].every(version => typeof version === "string" && version === version.trim() && (/^(?:1\.3|2\.0)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/).test(version))) throw new Error("Unsupported pack build runtime; pack v1 supports POKIE 2.0.x (and retained 1.3.x evidence) only. Rebuild with a compatible runtime; do not relabel source origin.");
     const source = d.identity.sourceLibraryIndex;
     if (source.schemaVersion !== 1) throw new Error("Unsupported retained source-bundle manifest version; expected 1.");
     if (source.configHash !== manifest.configHash || source.recordPokieVersion !== manifest.recordPokieVersion || packHash(source.game) !== packHash(manifest.game)) throw new Error("Contradictory retained source provenance.");

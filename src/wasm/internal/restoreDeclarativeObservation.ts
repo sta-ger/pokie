@@ -196,7 +196,7 @@ export function restoreDeclarativeObservation(session: VideoSlotSessionHandling,
     }});
     // Reuse the capture contract only after each observation has its own semantic
     // validation. Generic artifacts allow custom events; canonical portable models
-    // can emit exactly this set, on the last mathematical step, in producer order.
+    // can emit exactly this set, on the last mathematical step, in generation order.
     const expectedEvents = deriveStandardFeatureEvents(observation);
     for (const step of artifacts) {
         if (stableSlotMathJson(step.featureEvents ?? []) !== stableSlotMathJson(step === last ? expectedEvents : [])) {

@@ -164,7 +164,7 @@ This page explains the words POKIE uses. If a term is missing, the page that int
 - **ESM** — ECMAScript modules, the standard JavaScript module format.
 - **WASM** — WebAssembly, a portable binary format.
 
-## Producer precision terms
+## Paytable precision terms
 
 - **Distinct payout outcomes** — exact-table rows after identical paid-spin payouts are grouped. The raw reel-stop
   combination count can be larger; Build/Export shows that raw count separately.

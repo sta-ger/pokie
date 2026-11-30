@@ -28,7 +28,7 @@ export function describeExactMathScope(
 /**
  * Only an available free-games derivation with no authored hard cap is genuinely uncapped. A design
  * with no free games has no free-games derivation at all, and an infinite/unsupported derivation is not
- * an available "uncapped" total. This distinction keeps the producer card from claiming an unbounded
+ * an available "uncapped" total. This distinction keeps the author card from claiming an unbounded
  * round for a featureless game.
  */
 export function freeGamesAreUncapped(freeGamesRtp: FreeGamesExactRtp | undefined): boolean {

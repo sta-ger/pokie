@@ -1894,7 +1894,7 @@ export class StudioServer implements StudioServerHandling {
         this.sendJson(res, result.status === "ok" ? 201 : 200, result);
     }
 
-    // Duplicating a saved game design is a producer's normal variant workflow: copy the authored math,
+    // Duplicating a saved game design is a normal variant workflow: copy the authored math,
     // keep the source untouched, and let Studio pick a fresh managed directory/Game id. Only Blueprint
     // projects are duplicated here; packages, outcome libraries and worksheets have their own provenance
     // and are deliberately not silently rewritten into a new game identity.

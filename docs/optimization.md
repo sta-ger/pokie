@@ -378,7 +378,7 @@ The apply response keeps its mathematical result, including inconclusive/exhaust
 results; deliberate application does not certify a target that was not attained.
 
 Studio Overview presents per-target units, population, requested value/tolerance, measured result
-and result. Its **Round suggested values** control applies the producer's paytable precision — whole, 0.5, 0.1 or 0.01 —
+and result. Its **Round suggested values** control applies the selected paytable precision — whole, 0.5, 0.1 or 0.01 —
 to the candidate ladders and the post-run next-value hint; it never rewrites an existing authored value. Sampled measurements use the held-out assessment with confidence bounds, confidence
 level and actual samples; search estimates remain only in expanded origin. Exact results
 are labelled exact. Tunables, locks, protected files, constraint checks, precision and native parameter

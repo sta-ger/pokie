@@ -1,7 +1,7 @@
 import type {StudioBlueprintMathPreviewView} from "../api/types.js";
 
 /**
- * The two legitimate RTP scopes a producer can ask a paytable scale to hit. "paid" is the paid entry
+ * The two legitimate RTP scopes you can ask a paytable scale to hit. "paid" is the paid entry
  * spin only; "whole" also includes free-game wins and retriggers. Keeping the scope explicit avoids the
  * old one-click action silently scaling the paid-spin number while the player experiences the full round.
  */

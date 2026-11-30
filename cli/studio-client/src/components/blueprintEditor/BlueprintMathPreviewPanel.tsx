@@ -65,7 +65,7 @@ export function BlueprintMathPreviewPanel({
     /** Why the save-and-tune action is unavailable in the current editor state. */
     saveAndTuneDisabledReason?: string;
     /**
-     * Uniformly scale every authored paytable payout to a producer-selected exact RTP target. The scope
+     * Uniformly scale every authored paytable payout to a selected exact RTP target. The scope
      * is explicit because a free-games design has two legitimate RTP readings: paid entry and whole round.
      */
     onBalancePaytable?: (request: {targetRtp: number; scope: PaytableBalanceScope}) => void;

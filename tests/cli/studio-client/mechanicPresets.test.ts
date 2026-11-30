@@ -9,7 +9,7 @@ import {
 const symbols = ["A", "K", "Q", "J"];
 const wilds = ["W"];
 
-describe("producer mechanic presets", () => {
+describe("mechanic presets", () => {
     it("scales cascades, respins and collection from safe to generous", () => {
         expect(featureChainPreset("cascade", symbols, "safe")).toEqual({maxCascades: 20});
         expect(featureChainPreset("cascade", symbols, "conservative")).toEqual({maxCascades: 10});

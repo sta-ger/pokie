@@ -31,7 +31,7 @@ const JACKPOT_CONTRIBUTION: Readonly<Record<MechanicStartingPreset, number>> = {
 const JACKPOT_MINIMUM: Readonly<Record<MechanicStartingPreset, number>> = {safe: 1, conservative: 2, generous: 1};
 
 /**
- * Producer-facing starting points for the authored mechanics. The exact preview remains the
+ * User-facing starting points for the authored mechanics. The exact preview remains the
  * authority: these presets only replace the raw numeric defaults that previously forced an author to
  * invent award ladders, caps and contribution rates before seeing any effect on the math.
  */

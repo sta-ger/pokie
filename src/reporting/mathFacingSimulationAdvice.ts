@@ -1,5 +1,5 @@
 // Simulation recommendations are authored by the core builder for both the CLI and saved reports, so
-// they legitimately mention terminal flags. Rendered math reports are read by game-math authors who
+// they legitimately mention terminal flags. Rendered math reports are read by game teams who
 // may never open a terminal; translate the known command-line advice at the report-rendering boundary
 // instead of changing the persisted recommendation text.
 export function describeMathFacingRecommendation(recommendation: string): string {

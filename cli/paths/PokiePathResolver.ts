@@ -65,6 +65,12 @@ export class PokiePathResolver {
         if (trimmedName.length === 0) {
             return {status: "invalid-name", message: "A project name is required."};
         }
+        // A managed project name becomes a directory segment. Reject one that cannot fit on the target
+        // filesystem up front; otherwise saveManaged only failed later with a raw ENAMETOOLONG from
+        // mkdir, which the editor could only surface as a generic "try again" message.
+        if (trimmedName.length > 255 || new TextEncoder().encode(trimmedName).byteLength > 255) {
+            return {status: "invalid-name", message: "The project name is too long to use as a folder name. Use 255 characters or fewer, then try again."};
+        }
         if (trimmedName.includes("/") || trimmedName.includes("\\") || trimmedName === "." || trimmedName === "..") {
             return {status: "invalid-name", message: `"${name}" is not a valid project name. Use a plain directory name, e.g. "sample-slot".`};
         }

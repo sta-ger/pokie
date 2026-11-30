@@ -3,7 +3,7 @@ import {IconRoute} from "@tabler/icons-react";
 import {Link} from "react-router-dom";
 
 // A compact orientation card for the guided Design Game path. It deliberately names the three
-// decisions a math author actually makes -- shape, math, proof -- instead of explaining Studio's
+// decisions an author actually makes -- shape, math, proof -- instead of explaining Studio's
 // implementation. The glossary is collapsed so it helps a first-time reader without pushing the
 // starter form further down the page.
 export function GettingStartedGuide() {
@@ -50,7 +50,7 @@ export function GettingStartedGuide() {
                         </List.Item>
                         <List.Item>
                             <Text span fw={600}>No code needed</Text> for design, exact math, simulation, play or PAR export. TypeScript and WASM
-                        are only for developers shipping the game.
+                        are only for teams shipping the game.
                         </List.Item>
                     </List>
                     <Text size="xs" c="dimmed" mt="xs">

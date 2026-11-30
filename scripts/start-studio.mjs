@@ -6,7 +6,7 @@ import {fileURLToPath} from "node:url";
 
 // A small double-click/one-command launcher for a checkout. The shell/PowerShell wrapper provisions a
 // pinned portable Node when the host has none; this script assumes Node is running, checks its version,
-// installs/builds on first use and then runs the same CLI a developer would run. Nothing here publishes,
+// installs/builds on first use and then runs the same CLI you would run. Nothing here publishes,
 // deploys or changes a game design.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cli = path.join(root, "dist", "cli", "pokie.js");

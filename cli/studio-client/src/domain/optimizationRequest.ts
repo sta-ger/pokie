@@ -22,7 +22,7 @@ export type OptimizationMetricOption = {
 // feature/bonus frequency is exposed with an explicit feature-event selector.
 export const OPTIMIZATION_METRICS: readonly OptimizationMetricOption[] = [
     // A typical slot brief is 96%, not 95%; starting at 95 made the first default search look like
-    // an arbitrary internal demo rather than the number a producer is actually asked to hit.
+    // an arbitrary internal demo rather than the number you are actually asked to hit.
     {metric: "rtp", unit: "ratio", label: "RTP", scale: 100, valueSuffix: "%", toleranceSuffix: "pp", defaultValue: 96, defaultTolerance: 0.5, step: 0.01},
     {metric: "hitFrequency", unit: "ratio", label: "Hit frequency", scale: 100, valueSuffix: "%", toleranceSuffix: "pp", defaultValue: 25, defaultTolerance: 1, step: 0.01},
     {metric: "volatility", unit: "standardDeviation", label: "Volatility (std. deviation, bet units)", scale: 1, valueSuffix: "", toleranceSuffix: "", defaultValue: 3, defaultTolerance: 0.1, step: 0.01},
@@ -155,7 +155,7 @@ export function optimizationScopeLabel(scope: OptimizationPolicy["scope"]): stri
 
 /**
  * A design with free games has two legitimate RTP readings. A request that still targets paid-entry
- * RTP after a feature was added is valid, but it is almost never the number a producer means by
+ * RTP after a feature was added is valid, but it is almost never the number an author means by
  * "the game's RTP" -- recommend the whole-round scope instead of silently keeping the stale choice.
  */
 export function recommendsWholeRoundScope(

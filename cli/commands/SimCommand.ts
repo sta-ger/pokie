@@ -641,7 +641,7 @@ export class SimCommand implements CliCommandHandling {
     }
 
     private printSummary(report: SimulationReport, brief = false): void {
-        // Headline first: a producer reads the result before the methodology, especially in a long
+        // Headline first: an author reads the result before the methodology, especially in a long
         // terminal session where the diagnostic preamble would otherwise scroll the RTP off-screen.
         this.log(`Simulated "${report.game.name}" (id: "${report.game.id}", v${report.game.version})`);
         const accepted = report.sampling?.acceptedSubrounds;

@@ -3,7 +3,7 @@ import type {MathDefinitionSnapshot} from "../../src/diff/MathDefinitionDiff.js"
 
 function snapshot(infoName: string, payout: number): MathDefinitionSnapshot {
     const model = {
-        info: {id: "test-game", name: infoName, version: "1.0.0", author: "Valera"},
+        info: {id: "test-game", name: infoName, version: "1.0.0", author: "Test Author"},
         reels: 5,
         rows: 3,
         symbols: ["A"],

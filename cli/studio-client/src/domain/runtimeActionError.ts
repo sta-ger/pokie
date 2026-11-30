@@ -5,7 +5,7 @@
 // string-concatenated into the response body (StudioPlayService's own caught-exception text).
 // Classified into a stable reason so a caller's remediation copy stays consistent across call sites
 // instead of echoing the raw text back.
-export type RuntimeActionErrorReason = "network" | "schema" | "unsupported" | "scenario-not-found" | "other";
+export type RuntimeActionErrorReason = "network" | "schema" | "unsupported" | "scenario-not-found" | "blocked" | "other";
 
 export function classifyRuntimeActionErrorReason(message: string): RuntimeActionErrorReason {
     if ((/failed to fetch|networkerror|econnrefused|enotfound/i).test(message)) {
@@ -25,6 +25,12 @@ export function classifyRuntimeActionErrorReason(message: string): RuntimeAction
     if ((/no matching round was found within \d+ spins\./i).test(message)) {
         return "scenario-not-found";
     }
+    // A game-level blocked outcome is not a transient runtime failure. The common case is a paid spin
+    // whose bet/credits no longer allow another round (canPlayNextGame() is false); telling the author
+    // to "try again" would just repeat the same refusal. Keep the remediation on the bet/credits.
+    if ((/cannot play the next round|canplaynextgame|insufficient (?:credits|balance)|not enough credits/i).test(message)) {
+        return "blocked";
+    }
     return "other";
 }
 
@@ -40,6 +46,10 @@ const RUNTIME_ACTION_ISSUE_COPY: Record<RuntimeActionErrorReason, (subject: stri
     "scenario-not-found": (subject) => ({
         status: `${subject} didn't find a matching round.`,
         remediation: "Check the game feature configuration, then start a new session.",
+    }),
+    blocked: (subject) => ({
+        status: `${subject} was blocked by the game.`,
+        remediation: "Check the selected bet, bet mode and remaining credits, then try again.",
     }),
     other: (subject) => ({
         status: `${subject} couldn't be completed.`,

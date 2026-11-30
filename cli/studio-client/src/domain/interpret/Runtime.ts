@@ -13,7 +13,7 @@ import type {StudioRuntimeSessionView} from "../../api/types";
 // never sends an expectedVersion — see StudioServer.sendPlayErrorResult's own doc comment).
 export type PlaySessionResultView =
     | {status: "idle"}
-    // A failed reset must not erase the session/round the designer was already inspecting.  The
+    // A failed reset must not erase the session/round the author was already inspecting.  The
     // optional snapshot lets Play keep that context visible while it explains the failed action.
     | {status: "loading"; previousSession?: StudioRuntimeSessionView}
     | {status: "error"; message: string; subject?: string; previousSession?: StudioRuntimeSessionView}

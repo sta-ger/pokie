@@ -1,7 +1,7 @@
 // Simulation recommendations are authored by the core report builder and are also rendered by the CLI,
 // so they describe terminal flags. Studio has equivalent controls; translate the known CLI phrasing at
 // the browser boundary without changing the persisted report text.
-// A simulation's own 95% interval tells the reader how noisy the sample is. A math author usually
+// A simulation's own 95% interval tells the reader how noisy the sample is. An author usually
 // wants to know how many rounds a tighter interval would need, not just that the current one is wide.
 // Uses the same normal approximation as the interval itself, so this stays a planning estimate derived
 // from the report rather than a second statistical model. The interval and target are proportions

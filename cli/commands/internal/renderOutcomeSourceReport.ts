@@ -12,7 +12,7 @@ import type {OutcomeSourceProjectModeAnalysis, OutcomeSourceProjectReport} from 
 //
 // Coverage is deliberately part of the report, not an assumption: a native bundle records whether its
 // weights came from a complete sweep ("exact") or a deterministic sample of a larger space
-// ("capped-coverage"). Calling a sampled bundle "exact" would invite a producer to treat a sample estimate
+// ("capped-coverage"). Calling a sampled bundle "exact" would invite an author to treat a sample estimate
 // as the game's RTP, which is exactly the mistake this boundary must prevent.
 
 function coverageLabel(mode: OutcomeSourceProjectModeAnalysis): string {

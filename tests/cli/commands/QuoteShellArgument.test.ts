@@ -3,7 +3,7 @@ import {quoteShellArgument} from "../../../cli/commands/internal/quoteShellArgum
 describe("quoteShellArgument", () => {
     it("keeps safe paths readable", () => {
         expect(quoteShellArgument("./demo-package")).toBe("./demo-package");
-        expect(quoteShellArgument("/tmp/valera/slot")).toBe("/tmp/valera/slot");
+        expect(quoteShellArgument("/tmp/test/slot")).toBe("/tmp/test/slot");
     });
 
     it("quotes spaces and apostrophes for copy-paste", () => {

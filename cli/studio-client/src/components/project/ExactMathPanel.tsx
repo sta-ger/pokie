@@ -142,7 +142,7 @@ export function ExactMathPanel({
     onGenerated?: () => void;
     /** Lets Overview's structure/math badges say "exact", "stale" or "not checked" truthfully. */
     onStatusChange?: (status: ProjectMathStatus) => void;
-    /** Lifts the exact headline so the producer summary can lead with it instead of a sampled RTP. */
+    /** Lifts the exact headline so the round summary can lead with it instead of a sampled RTP. */
     onSummaryChange?: (summary: ExactMathSummary | undefined) => void;
     /** The compact key-numbers card's single primary action; omitted for read-only surfaces. */
     onOpenPlay?: () => void;
@@ -444,7 +444,7 @@ export function ExactMathPanel({
         startRef.current?.();
     }, [autoRebuildExact, view?.status, starting, active]);
 
-    // An ordinary Save keeps the one-shot prompt: a producer may prefer to keep working and rebuild
+    // An ordinary Save keeps the one-shot prompt: a caller may prefer to keep working and rebuild
     // later. (A reviewed Apply uses the automatic path above.)
     useEffect(() => {
         if (autoRefreshStale === undefined || view?.status !== "stale" || starting || active) return;
@@ -1144,7 +1144,7 @@ function KeyNumbersCard({
     outcomes: number;
     exactScope: ExactMathScope;
     uncapped: boolean;
-    /** Present when the exact table derives additive free-games RTP; surfaces producer-facing bonus metrics. */
+    /** Present when the exact table derives additive free-games RTP; surfaces user-facing bonus metrics. */
     freeGames?: {triggerProbability: number; expectedAward: number; expectedFreeSpins: number; maxFreeGames?: number};
     /** Inline link to the Simulation tab for whole-round hit frequency/volatility, which exact math cannot derive. */
     simulationHref?: string;
@@ -1169,7 +1169,7 @@ function KeyNumbersCard({
             "This exact RTP covers paid entry spins only. A paid spin starts a round; use Simulation for whole-round RTP.";
     }
     return (
-        <Paper withBorder p="md" radius="md" className="studio-key-numbers" data-pokie-producer-summary="true">
+        <Paper withBorder p="md" radius="md" className="studio-key-numbers" data-pokie-overview-summary="true">
             <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
                 <div>
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
@@ -1271,7 +1271,7 @@ function KeyNumbersCard({
                         )}
                     </SimpleGrid>
                     {uncapped && (
-                        <Text size="sm" mt="sm" data-pokie-producer-uncapped-note="true">
+                        <Text size="sm" mt="sm" data-pokie-overview-uncapped-note="true">
                             The average RTP is exact, but this game has no hard cap on free games: one round can run
                             indefinitely. The paid-spin maximum above is not the game&apos;s whole-round maximum; use
                             Simulation to see whole-round hit frequency, volatility and the largest observed win.

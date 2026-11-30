@@ -25,7 +25,7 @@ export function describeJobOperation(operation: string): string {
 }
 
 // Backend diagnostics are precise and useful in an audit log. In the main card they read like a
-// stack trace, so map the few shapes a math author can actually act on and keep the raw text in a
+// stack trace, so map the few shapes an author can actually act on and keep the raw text in a
 // technical-detail disclosure.
 export function describeJobDiagnostic(message: string): string {
     if ((/ENOTDIR/i).test(message)) {

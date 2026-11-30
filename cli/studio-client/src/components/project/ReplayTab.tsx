@@ -344,7 +344,7 @@ export function ReplayTab({
     const [selectedSpin, setSelectedSpin] = useState<StudioRuntimeSessionView>();
     const [recordedReplayError, setRecordedReplayError] = useState<string>();
     const [pendingRecordedReplay, setPendingRecordedReplay] = useState<string>();
-    const [autoReproduceRequested, setAutoReproduceRequested] = useState(false);
+    const [autoReplayRequested, setAutoReplayRequested] = useState(false);
     const [selectedSimulationMode, setSelectedSimulationMode] = useState<string>();
     const [selectedSimEntry, setSelectedSimEntry] = useState<StudioSimulationReportListEntry>();
     const [simRound, setSimRound] = useState(1);
@@ -362,7 +362,7 @@ export function ReplayTab({
     // scanning past every other session's rounds first. "all" (the default) shows the unfiltered list,
     // same newest-first order recentSpins already arrives in.
     const [spinSessionFilter, setSpinSessionFilter] = useState<string>("all");
-    // Producers usually arrive here to show a winning round, not to audit every losing spin. This is a
+    // Authors usually arrive here to show a winning round, not to audit every losing spin. This is a
     // display-only filter; it never drops the matching round from history.
     const [winsOnly, setWinsOnly] = useState(false);
     // A paid round can contain many free-game steps (retriggers, cascades, ...). Those are real audit
@@ -492,7 +492,7 @@ export function ReplayTab({
         setSelectedSpin(paidEntry ?? entry);
         setRecordedReplayError(undefined);
         setPendingRecordedReplay(`${entry.sessionId}:${entry.studioRound ?? entry.studioRequestId}`);
-        setAutoReproduceRequested(reproduceAfterLoad);
+        setAutoReplayRequested(reproduceAfterLoad);
         markLoaded("spin", false);
         onLoadExpectedFromPaste(JSON.stringify({
             ...debug.recording,
@@ -513,7 +513,7 @@ export function ReplayTab({
             setFindMethod("artifact");
             markLoaded("artifact", false);
         } else if (expected.status === "error") {
-            setAutoReproduceRequested(false);
+            setAutoReplayRequested(false);
             setRecordedReplayError(expected.message);
         }
     }, [expected, markLoaded, pendingRecordedReplay]);
@@ -598,8 +598,8 @@ export function ReplayTab({
     // "Reproduce whole round" is one author action: after the recorded descriptor validates, run the
     // same Reproduce request the shared action bar would run. A failed load never auto-runs.
     useEffect(() => {
-        if (!autoReproduceRequested || expected.status !== "loaded" || findMethod !== "artifact" || reproduceTarget === undefined) return;
-        setAutoReproduceRequested(false);
+        if (!autoReplayRequested || expected.status !== "loaded" || findMethod !== "artifact" || reproduceTarget === undefined) return;
+        setAutoReplayRequested(false);
         if (reproduceDisabled) return;
         onRun(
             reproduceTarget.round,
@@ -611,7 +611,7 @@ export function ReplayTab({
             expected.recording,
         );
         setJobLoaded(true);
-    }, [autoReproduceRequested, expected, findMethod, onRun, reproduceDisabled, reproduceTarget]);
+    }, [autoReplayRequested, expected, findMethod, onRun, reproduceDisabled, reproduceTarget]);
     // What the run result's own "Reproducibility" row (below) reports -- only "Replay record" ever
     // has a known prior result loaded to actually compare a fresh run against (`comparison`, built from
     // `expected`); Recreate from seed/Recent Simulation are always a fresh forward replay with nothing to

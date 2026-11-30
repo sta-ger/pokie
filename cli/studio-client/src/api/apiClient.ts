@@ -354,7 +354,7 @@ export async function registerProjectImport(fetchImpl: FetchLike, location: stri
 
 // Duplicates a managed Blueprint Project under a new Game id and display name. This copies the design
 // (and the artwork it references) into a fresh POKIE Projects directory; the source is untouched. A
-// game-design project is the producer's unit of iteration, so duplicating one must not require rebuilding
+// game-design project is the project's unit of iteration, so duplicating one must not require rebuilding
 // it by hand from the starter.
 export async function duplicateProjectRegistryEntry(fetchImpl: FetchLike, location: string): Promise<StudioProjectDuplicateResult> {
     const response = await fetchImpl("/api/home/projects/registry/duplicate", {
@@ -1198,6 +1198,14 @@ async function readPlaySpinResult(response: {status: number; ok: boolean; json()
     // They preserve the settled view and never request a replacement session.
     const body = await response.json() as {code?: string; error?: string; status?: string; session?: StudioRuntimeSessionView; scenario?: PlayScenarioSummary; retryDisposition?: "rejected" | "safe-to-retry"; committedProgress?: {roundId: string; cursor: number; requestId: string; nextRequestId?: string}};
     const recovery = {...(body.retryDisposition ? {retryDisposition: body.retryDisposition} : {}), ...(body.committedProgress ? {committedProgress: body.committedProgress} : {}), ...(body.committedProgress && body.session ? {session: body.session} : {})};
+    // StudioServer.sendPlayErrorResult marks a game-level refusal (canPlayNextGame(), a rejected
+    // bet/mode, an insufficient balance, ...) with code "blocked" and HTTP 400. That is the one
+    // machine code which is a domain outcome, not a broken command/session: keep it in the typed
+    // "blocked" branch so Play can show the game's own reason instead of the generic session-error
+    // copy and a "check the command" remediation that cannot fix a bet above the balance.
+    if (body.code === "blocked") {
+        return {status: "blocked", code: body.code, ...recovery, message: body.error ?? "Spin rejected."};
+    }
     if (body.code !== undefined && (body.code !== "not-found" || body.committedProgress)) {
         const actions: Record<string, string> = {
             "incompatible-state": "Load the matching game version or explicitly start a new session.",

@@ -12,7 +12,7 @@ import {
 // The Deployment Configure step's own "current build" contract, mirrored server-side so a deployment
 // request can be checked against it even when it never went through the Configure UI at all -- but
 // unlike the Configure UI's own client-side inspectProject -> loadBlueprint -> betModes lookup (whose
-// whole point is to reflect the *editable* tracked source blueprint while a developer works on it),
+// whole point is to reflect the *editable* tracked source blueprint while you work on it),
 // this loads the project's own currently built package (via loadPokieGame -- the exact same executable
 // entry module every other server-side "run the current build" concern already loads, e.g.
 // StudioSimulationService/StudioOutcomeLibraryGenerateService) and reads its declared bet modes

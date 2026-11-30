@@ -18,10 +18,10 @@ function entry(overrides: Partial<StudioSimulationReportListEntry> = {}): Studio
 
 describe("describeReportListEntry", () => {
     it("shows the round count and seed that distinguish otherwise similar runs", () => {
-        const label = describeReportListEntry(entry({actualRounds: 100_000, seed: "valera-1"}));
+        const label = describeReportListEntry(entry({actualRounds: 100_000, seed: "test-seed-1"}));
         expect(label).toContain("starter-slot v0.1.0");
         expect(label).toContain("100000 paid rounds / 10000 spins");
-        expect(label).toContain("seed valera-1");
+        expect(label).toContain("seed test-seed-1");
     });
 
     it("makes a missing seed explicit", () => {

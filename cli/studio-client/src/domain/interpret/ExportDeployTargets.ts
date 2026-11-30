@@ -79,7 +79,7 @@ const ARTIFACT_TARGET_CARD_INFO: Readonly<
     },
     tsPackage: {
         label: "TypeScript Game Package",
-        purpose: "Create a runnable game package for developers. For a math review, use the PAR sheet instead.",
+        purpose: "Create a runnable game package for integration. For a math review, use the PAR sheet instead.",
         destination: "Choose a folder for the finished game package, or use the default destination.",
         technicalDestination: "A new package directory (default: a \"tsPackage\" sibling of this project).",
         unavailableReason: "This project cannot build a TypeScript Game Package. Open an editable game-design project to create one.",
@@ -123,7 +123,7 @@ const ARTIFACT_TARGET_CARD_INFO: Readonly<
 function unavailableReasonsForArtifactTarget(entry: StudioOutputFormatView, fallbackReason: string): readonly string[] {
     if (entry.supported) return [];
     // The planner's generic "no conversion edge" wording is accurate but reads like a compiler error
-    // for the one case a non-programmer is most likely to hit: a Blueprint project trying to build a
+    // for the one case a non-technical reader is most likely to hit: a Blueprint project trying to build a
     // Blueprint. Say what that actually means and what to choose instead.
     if (entry.target === "blueprint" && entry.plan?.source.kind === "blueprint") {
         return ["This project is already an editable game design. Use Game design to edit it, or choose another output such as PAR sheet (.xlsx) or TypeScript Game Package."];
@@ -135,7 +135,7 @@ function unavailableReasonsForArtifactTarget(entry: StudioOutputFormatView, fall
 }
 
 // Math-author order: the PAR workbook is the primary review artifact, so it must not sit behind three
-// developer outputs. Blueprint remains next because it is the editable source; package/integration
+// technical outputs. Blueprint remains next because it is the editable source; package/integration
 // targets follow.
 const ARTIFACT_CARD_ORDER: readonly StudioOutputFormat[] = ["parWorkbook", "blueprint", "tsPackage", "stakeAdapter", "wasm"];
 

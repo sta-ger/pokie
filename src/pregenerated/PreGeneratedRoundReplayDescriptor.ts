@@ -20,7 +20,7 @@ export type PreGeneratedRoundReplayDescriptor = {
     readonly weight: number;
     readonly totalWin: number;
     readonly payoutMultiplier: number;
-    // Current producers always persist these fields. They remain optional only so an older saved
+    // Current generators always persist these fields. They remain optional only so an older saved
     // descriptor can be inspected; absence is not an exact-comparison success.
     readonly stake?: number;
     readonly screen?: unknown[][];

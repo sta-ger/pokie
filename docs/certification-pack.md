@@ -102,7 +102,7 @@ package is required for runtime-report and runtime-replay evidence. Native sampl
 a Blueprint/PAR/WASM definition alone does not grant arbitrary execution. Unsupported codecs or missing
 captures remain unavailable or partial.
 
-Compatibility is explicit: pack format 1 supports POKIE **2.0.x** producer and build runtimes (including
+Compatibility is explicit: pack format 1 supports POKIE **2.0.x** generation and build runtimes (including
 prerelease/build labels), with saved **1.3.x** reading compatibility for internal engineering
 evidence. Other runtime lanes and malformed versions reject with a rebuild diagnostic; origin metadata
 must never be relabelled. The independent interfaces remain: descriptor and Blueprint schema 1,

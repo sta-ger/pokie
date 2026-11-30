@@ -17,7 +17,7 @@ export interface VideoSlotWinDetermining<T extends string | number | symbol = st
 
     getScattersWinning(): number;
 
-    // Optional so existing implementers of this interface (VideoSlotSession, custom
+    // Optional so existing implementations of this interface (VideoSlotSession, custom
     // VideoSlotWinCalculating implementations, etc.) keep compiling unchanged. Cluster-pay wins
     // (adjacent same-symbol groups anywhere on the grid) are opt-in via a ClusterWinCalculating
     // implementation, e.g. ClusterWinCalculator.

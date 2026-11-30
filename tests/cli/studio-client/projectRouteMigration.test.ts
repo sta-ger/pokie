@@ -9,7 +9,7 @@ describe("project route migration", () => {
 
     it("recovers a path-shaped legacy URL that carried the project path before the tab", () => {
         const migration = legacyProjectRouteMigration(
-            "/home/stager/POKIE Projects/valera-math-1/blueprint.json/gameModel",
+            "/home/user/POKIE Projects/sample-math-1/blueprint.json/gameModel",
         );
         expect(migration?.destination).toBe("gameModel");
         expect(migration?.message).toBeUndefined();

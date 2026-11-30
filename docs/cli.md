@@ -1030,14 +1030,14 @@ output is locally loadable immediately through a link to the running POKIE insta
 dependency keeps a later `npm install` bound to that installation, including local checkouts without a registry release.
 Keep the installation at its recorded relative location. For a package that will be copied or published on its own,
 rebuild with `--portable` to get a normal version-range dependency; otherwise explicitly select an available POKIE
-archive or installation on the destination before installing developer dependencies.
+archive or installation on the destination before installing local dependencies.
 See [the package dependency interface](game-packages.md#native-imports-and-moving-a-generated-package) and the generated README.
 Direct `GamePackageGenerator` library callers must supply/install runtime dependencies themselves or
 pass `runtimePackageRoot` in the generation options. No TypeScript compile step is required for the generated entry:
 
 ```
 pokie build sample-slot.blueprint.json --target tsPackage --out sample-slot
-# Optional for local developer dependencies: cd sample-slot && npm install && cd..
+# Optional for local dependencies: cd sample-slot && npm install && cd..
 
 pokie inspect./sample-slot
 
@@ -1066,8 +1066,7 @@ workflow](#workflow) below.
 
 ## `pokie par import <input.xlsx>` / `pokie par export <config.json>`
 
-Builds/exports a `GameBlueprint` to, and imports one from, a "PAR sheet" — a workbook laid out the way a game
-designer would author symbols/reel strips/paytable/paylines/bets in Excel, instead of hand-writing JSON. A Blueprint
+Builds/exports a `GameBlueprint` to, and imports one from, a "PAR sheet" — a workbook laid out the way you would define symbols/reel strips/paytable/paylines/bets in Excel, instead of hand-writing JSON. A Blueprint
 can create the workbook through either `pokie par export` or `pokie build <blueprint> --target parWorkbook`.
 PAR workbooks carry literal reel strips, so literal, generated (`reelStripGeneration`), weighted
 (`symbolWeights`), and default reel sources become a deterministic literal workbook snapshot. The authored Blueprint
@@ -1753,8 +1752,8 @@ Exit code is non-zero if any issue is `error`-severity; warnings/info are printe
 ## `pokie init [directory]`
 
 Turns the current or given `[directory]` into a **prepared, immediately valid** [game package](game-packages.md) —
-in place, with **no game-id subdirectory** — the "programmer-first" package workflow: a real, editable
-`src/index.ts` a developer owns, installed and built and verified on the spot. For an editable `GameBlueprint` JSON
+in place, with **no game-id subdirectory** — the "package-first" package workflow: a real, editable
+`src/index.ts` you own, installed and built and verified on the spot. For an editable `GameBlueprint` JSON
 file instead, see [`pokie create`](#pokie-create-name) above.
 
 The scaffold starts from a small balanced five-line demo (mid-90s RTP), not a production-certified model.
@@ -2159,7 +2158,7 @@ Options:
  complete simulation report (including every mode of an all-modes simulation report set) or source-analysis
  payload; Markdown and HTML are readable documents.
 - `--details` — include the full technical/audit appendix in Markdown reports. It is omitted by default so the
- producer-facing summary stays readable (a feature-level Breakdown table still remains); HTML keeps its collapsible
+ user-facing summary stays readable (a feature-level Breakdown table still remains); HTML keeps its collapsible
  appendix.
 - `--out <file>` — also write the complete printed output to `<file>`. The command writes atomically and only
  announces the destination after success; for a write error choose an existing writable directory and rerun the
@@ -2173,7 +2172,7 @@ total win, RTP, hit frequency, max win, duration, and spins per second. The HTML
 
 With `--details`, a report with a `reproducibility` block gains a **Reproducibility** section with the game, seed,
 requested/actual rounds, and a ready-to-run `pokie sim` command. A report with a `breakdown` block keeps its
-producer-facing **Breakdown** table (rounds/total bet/total win/RTP/contribution/hit frequency/max win per category,
+user-facing **Breakdown** table (rounds/total bet/total win/RTP/contribution/hit frequency/max win per category,
 e.g. `base`, `freeGames`) in the default Markdown summary; the full sampling/line-level/feature-analytics appendix
 is what `--details` adds. When `warnings`/`recommendations` are non-empty, matching **Warnings**/**Recommendations**
 sections list them. All sections are omitted when the report doesn't have the corresponding field
@@ -3420,7 +3419,7 @@ While a project stays open, Studio keeps one leased runtime for its unchanged `p
 it for the Overview load, validation and Play instead of creating a fresh isolated package snapshot for each tab
 action. Runtime snapshots honor a dependency's simple `package.json` `files` prefixes (for example the local POKIE
 checkout's `dist`/`src`/`docs`), so a source checkout does not copy `coverage`, `tests`, `cli` or other unpublished
-developer trees; packages using globs/negations retain the full-copy fallback. Declared-model validation runs in a
+source trees; packages using globs/negations retain the full-copy fallback. Declared-model validation runs in a
 worker thread, so a multi-second check no longer blocks Play, health or other HTTP routes on the event loop. The
 runtime lease is released when Studio stops or the entry changes; reopening Studio is still the way to pick up a
 dependency-only rebuild.
@@ -3429,7 +3428,7 @@ A browser tab opens automatically (same best-effort `open`/`start`/`xdg-open` me
 same `--no-open` escape hatch) showing the opened package's Project Dashboard. Home is task-oriented, with exactly
 2 tabs — **Design Game** (`/home/design`, the default) and **Projects** (`/home/projects`).
 Home offers one editable design path, including loading an existing Blueprint. Package scaffolding with
-`pokie init` remains a CLI developer workflow. Saving a game design opens its workspace; its
+`pokie init` remains a CLI local workflow. Saving a game design opens its workspace; its
 **Build/Export** section owns package builds and PAR exports.
 
 - **Design Game** is the guided happy path: start with a recommended starter, a blank design, a generated structural template,
@@ -3943,7 +3942,7 @@ client, even for a load/validation failure.
  `round`/`seed`; `409 {"error": "No active project."}` in Home mode.
 - `GET /api/project/rounds` — the active project's shared, cross-tab recent-spins list (see
  [Played rounds](#replay) above), most-recent-first: `StudioRuntimeSessionView[]`, each including `studioRound`
- (session-local round index), `studioRequestId` (when the producer supplied one), `studioRecordedAt`,
+ (session-local round index), `studioRequestId` (when the author supplied one), `studioRecordedAt`,
  `studioSource` (which tab/route produced it — `"play"`, `"play-outcome-source"`, `"outcome-source-sample"`, or
  `"simulation-sample"`). Always `200`, possibly an empty array (nothing played yet, or the project was since
  switched) — never an error for "nothing to show". `409 {"error": "No active project."}` in Home mode.

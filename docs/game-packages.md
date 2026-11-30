@@ -106,7 +106,7 @@ without assuming a registry release exists, and `package.json`/`package-lock.jso
 host path. Keep that installation at its recorded relative location. When moving the package on its own,
 rebuild with `--portable` to get a normal version-range dependency, or explicitly select the same candidate
 archive with `npm install /absolute/path/to/fromstan-pokie.tgz` or an available installed runtime directory,
-then install the remaining developer dependencies. The relative local dependency is not portable by itself.
+then install the remaining local dependencies. The relative local dependency is not portable by itself.
 `pokie validate` warns when that `file:` target no longer resolves; the host POKIE installation may still
 run the package, but a plain `node`/`npm` copy will not, so treat the warning as a packaging bug before
 handing the build to someone else.

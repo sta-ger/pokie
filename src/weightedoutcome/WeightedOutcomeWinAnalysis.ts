@@ -22,7 +22,7 @@ export type WeightedOutcomeWinContributionTable = {
 };
 
 // A distinct win event and the exact probability that one round contains it. This is the event-level
-// answer a slot mathematician needs ("P(A × 5)", "P(3 scatters)"), not a total-payout bucket: a round can
+// answer a win analysis needs ("P(A × 5)", "P(3 scatters)"), not a total-payout bucket: a round can
 // contain several events, so the rows overlap and their probabilities do not sum to 1.
 export type WeightedOutcomeWinEvent = {
     readonly kind: "line" | "scatter" | "other";

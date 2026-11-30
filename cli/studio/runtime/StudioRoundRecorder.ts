@@ -5,7 +5,7 @@ import type {StudioRuntimeSessionView} from "./StudioRuntimeSessionView.js";
 // Outcome Source Analysis tab's one-shot "Sample" draw, and the Replay tab's "Recent Simulation" source
 // (a real forward reproduction of a round selected from a completed simulation report -- see
 // StudioReplayExecutionService's own onCompleted hook). Kept a closed union (rather than a free-form
-// string) so a new producer is a compile-time-visible decision, never an implicit fourth thing that
+// string) so a new source is a compile-time-visible decision, never an implicit fourth thing that
 // happens to also write into the shared history. "live"/"pre-generated" are vestigial -- the now-removed
 // Runtime tab's own two sources -- kept only so any already-recorded round from before its removal still
 // type-checks; nothing produces them anymore.
@@ -23,8 +23,8 @@ export type StudioRoundSource = "live" | "pre-generated" | "play" | "play-outcom
 // "find-free-games") it never needs a second, more specific operation name of its own.
 export type StudioRoundOperation = "spin" | "find-any-win" | "find-symbol-win" | "find-free-games" | "find-free-games-win" | "outcome-source-sample" | "simulation-sample";
 
-// What a producer actually knows about a round beyond the StudioRuntimeSessionView itself -- `projectRoot`/
-// `seed` are only ever attached when the producer genuinely has them (a Play session's own creation
+// What a caller actually knows about a round beyond the StudioRuntimeSessionView itself -- `projectRoot`/
+// `seed` are only ever attached when the caller genuinely has them (a Play session's own creation
 // parameters; there is no session, and therefore no seed, for a one-shot outcome-source sample unless the
 // caller supplied one directly), never invented to fill the shape out. `modeName` is the real outcome-
 // library mode (resolveOutcomeLibraryModeName's own resolved value, never a raw unvalidated request field)
@@ -55,9 +55,9 @@ export class StudioRoundRecorder {
     private readonly identities = new Map<string, RecordedIdentity>();
     private records: StudioRuntimeSessionView[] = [];
     // Session-local round counters, keyed by sessionId -- strictly increasing regardless of MAX_RECORDS'
-    // own eviction. Safe to share across every producer's sessionIds: each producer mints its own
+    // own eviction. Safe to share across every caller's sessionIds: each author mints its own
     // sessionId from a separate, effectively-collision-free space (crypto.randomUUID()), so two
-    // different producers' sessions can never collide on the same key here.
+    // different callers' sessions can never collide on the same key here.
     private roundCounters = new Map<string, number>();
 
     // Retrying the *same* accepted screen -- same (sessionId, logical round, delivery cursor) -- replays

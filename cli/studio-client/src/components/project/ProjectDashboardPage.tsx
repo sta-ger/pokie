@@ -684,7 +684,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         validationAbortRef.current = controller;
         const current = () => requestId === validationRequestRef.current && !controller.signal.aborted;
         setValidation({status: "loading"});
-        // A normal local check settles in a few seconds. Never leave the producer staring at an
+        // A normal local check settles in a few seconds. Never leave the author staring at an
         // indefinite "Checking project…" spinner: after this grace period, show an actionable state
         // while still letting the original request finish and replace it with the real result.
         const slowCheckTimer = window.setTimeout(() => {
@@ -1180,7 +1180,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     // It is a one-shot token, never a loop: choosing Rebuild does not itself save the design.
     const [autoRefreshStaleExactMathKey, setAutoRefreshStaleExactMathKey] = useState<number | undefined>(undefined);
     // A reviewed optimization Apply rebuilds automatically; an ordinary Save keeps the one-shot
-    // prompt so a producer can choose Later. These are separate tokens because the two paths have
+    // prompt so you can choose Later. These are separate tokens because the two paths have
     // different cost/frequency (Apply is a deliberate reviewed action, Save can happen often).
     const [autoRebuildExactMathKey, setAutoRebuildExactMathKey] = useState<number | undefined>(undefined);
     // A completed exact-math generation should refresh the optimizer's RTP hint without resetting

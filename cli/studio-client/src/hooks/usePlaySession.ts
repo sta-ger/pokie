@@ -72,7 +72,7 @@ export function usePlaySession(onRoundRecorded?: () => void) {
                     if (result.status === "error") {
                         // Session creation can fail after a previously confirmed session has completed a
                         // round. That failed reset has not invalidated the confirmed session, so retain
-                        // its identity and round while giving the designer actionable recovery copy.
+                        // its identity and round while giving the author actionable recovery copy.
                         setSession({status: "error", message: result.message, subject, ...(previousSession === undefined ? {} : {previousSession})});
                         return;
                     }

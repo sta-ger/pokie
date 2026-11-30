@@ -210,7 +210,7 @@ export class MarkdownSimulationReportRenderer implements SimulationReportRenderi
         const includeTechnicalAppendix = options?.includeTechnicalAppendix ?? this.includeTechnicalAppendixByDefault;
         const appendixIndex = lines.indexOf("## Technical appendix (audit details)");
         if (!includeTechnicalAppendix && appendixIndex >= 0) {
-            // Breakdown is producer-facing math (per-category base/feature stake, win and contribution),
+            // Breakdown is user-facing math (per-category base/feature stake, win and contribution),
             // not audit noise. Keep that table in the default summary; omit the full sampling/line-level
             // appendix unless --details asks for it.
             const breakdownIndex = lines.indexOf("### Breakdown");

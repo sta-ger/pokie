@@ -41,7 +41,7 @@ export default defineConfig({
     webServer: {
         command: serverCommand,
         url: `http://127.0.0.1:${port}/api/health`,
-        // Never attach to a developer's real Studio instance: this suite owns a disposable HOME.
+        // Never attach to a local Studio instance: this suite owns a disposable HOME.
         reuseExistingServer,
         timeout: 120_000,
         env: {
@@ -55,7 +55,9 @@ export default defineConfig({
     projects: [
         {
             name: "chromium",
-            use: {...devices["Desktop Chrome"]},
+            // devices["Desktop Chrome"] carries its own 1280×720 viewport, which would otherwise
+            // override the suite's intended 1440×1000 desktop layout checks.
+            use: {...devices["Desktop Chrome"], viewport: {width: 1440, height: 1000}},
         },
     ],
 });

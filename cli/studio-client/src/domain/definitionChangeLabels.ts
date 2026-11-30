@@ -1,6 +1,6 @@
 import type {MathDefinitionChange, MathDefinitionValue} from "../../../../src/diff/MathDefinitionDiff.js";
 
-// Human-readable names for the definition-diff paths a math author actually reviews. The raw RFC 6901
+// Human-readable names for the definition-diff paths an author actually reviews. The raw RFC 6901
 // pointer stays available in the technical disclosure; the main comparison should read like a game
 // model, not like a JSON patch. Unknown paths stay deterministic and still show the path segments rather
 // than silently collapsing to a generic label.

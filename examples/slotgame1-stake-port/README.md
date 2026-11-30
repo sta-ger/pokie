@@ -7,7 +7,7 @@ POKIE Stake Engine export and a comparison against the original checked-in artif
 The original source lives outside this repository at:
 
 ```
-/home/stager/Work/reelwin/math-sdk/games/slotgame-1
+/path/to/math-sdk/games/slotgame-1
 ```
 
 ## What is ported
