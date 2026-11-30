@@ -157,6 +157,22 @@ export class StakeEngineOutcomeSourceReader implements StakeEngineOutcomeSourceR
     // StakeEngineStandaloneValidator independently re-checks the same raw filenames directly and is what actually
     // surfaces a specific, user-facing diagnostic for this -- the "unreadable" result here is this method's own
     // defense-in-depth backstop.
+    // Decode newline-delimited UTF-8 without ever materializing the whole buffer as one JS string.
+    // Node's maximum string length (~512 MiB) is below the decompressed size of a real 1,000,000-book
+    // mode, so `buffer.toString().split("\n")` makes large Stake directories unreadable with an opaque
+    // "Cannot create a string longer than 0x1fffffe8 characters" error. Slicing per line keeps the same
+    // resulting strings/order while bounding each temporary allocation to one line.
+    private splitLines(buffer: Buffer): string[] {
+        const lines: string[] = [];
+        let start = 0;
+        for (let index = 0; index <= buffer.length; index++) {
+            if (index !== buffer.length && buffer[index] !== 0x0a) continue;
+            if (index > start) lines.push(buffer.toString("utf-8", start, index));
+            start = index + 1;
+        }
+        return lines;
+    }
+
     private readCsvFile(stakeDir: string, fileName: string): StakeEngineStandaloneFileResult<readonly string[]> {
         const resolvedPath = resolveSafeStakeEngineFilePath(stakeDir, fileName);
         if (resolvedPath === undefined) {
@@ -167,8 +183,7 @@ export class StakeEngineOutcomeSourceReader implements StakeEngineOutcomeSourceR
         }
         try {
             const raw = this.readFile(resolvedPath);
-            const lines = raw.toString("utf-8").split("\n").filter((line) => line.length > 0);
-            return {status: "ok", value: lines};
+            return {status: "ok", value: this.splitLines(raw)};
         } catch (error) {
             return {status: "unreadable", error: error instanceof Error ? error.message : String(error)};
         }
@@ -197,17 +212,13 @@ export class StakeEngineOutcomeSourceReader implements StakeEngineOutcomeSourceR
             return {status: "invalid", error: error instanceof Error ? error.message : String(error)};
         }
 
-        const lines: StakeEngineStandaloneBookLineResult[] = decompressed
-            .toString("utf-8")
-            .split("\n")
-            .filter((line) => line.length > 0)
-            .map((line) => {
-                try {
-                    return {status: "ok", value: JSON.parse(line)};
-                } catch (error) {
-                    return {status: "invalid", error: error instanceof Error ? error.message : String(error)};
-                }
-            });
+        const lines: StakeEngineStandaloneBookLineResult[] = this.splitLines(decompressed).map((line) => {
+            try {
+                return {status: "ok", value: JSON.parse(line)};
+            } catch (error) {
+                return {status: "invalid", error: error instanceof Error ? error.message : String(error)};
+            }
+        });
         return {status: "ok", value: lines};
     }
 

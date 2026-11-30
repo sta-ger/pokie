@@ -14,6 +14,8 @@ import {parseStakeEngineOutcomeId} from "./internal/parseStakeEngineOutcomeId.js
 import {capturePublishDirectoryOwnership, preflightAtomicDirectoryPublication, publishDirectoryAtomically, removePublishedDirectoryIfOwned, withPublishedDirectoryOwnership, type PublishedDirectoryOwnership, type PublishDirectoryAtomicallyOwnership} from "./internal/publishDirectoryAtomically.js";
 import {renderStakeEngineLookupCsv} from "./internal/renderStakeEngineLookupCsv.js";
 import type {StakeEngineBookLine} from "./StakeEngineBookLine.js";
+import type {StakeEngineBookLineExtras, StakeEngineBookLineExtrasProjecting} from "./StakeEngineBookLineExtrasProjecting.js";
+import {resolveStakeEngineBookLineExtras} from "./internal/resolveStakeEngineBookLineExtras.js";
 import type {StakeEngineEvent} from "./StakeEngineEvent.js";
 import {StakeEngineExportInvariantError} from "./StakeEngineExportInvariantError.js";
 import type {StakeEngineExportModeInput} from "./StakeEngineExportModeInput.js";
@@ -68,6 +70,7 @@ export class StakeEngineExporter<T extends string | number = string> implements 
     private readonly renameDirectory: (from: string, to: string) => void;
     private readonly removeDirectory: (dirPath: string) => void;
     private readonly beforeCommit: (() => void) | undefined;
+    private bookLineExtrasProjector: StakeEngineBookLineExtrasProjecting<T> | undefined;
 
     constructor(
         pokieVersion: string,
@@ -89,6 +92,17 @@ export class StakeEngineExporter<T extends string | number = string> implements 
         this.renameDirectory = renameDirectory;
         this.removeDirectory = removeDirectory;
         this.beforeCommit = beforeCommit;
+        this.bookLineExtrasProjector = undefined;
+    }
+
+    /**
+     * Optional game-specific top-level book fields (for example slotgame-1's
+     * criteria/baseGameWins/freeGameWins/state). Stake's own required schema remains
+     * {id, events, payoutMultiplier}; extras are supplied explicitly and may not shadow those keys.
+     */
+    public withBookLineExtrasProjector(projector: StakeEngineBookLineExtrasProjecting<T>): this {
+        this.bookLineExtrasProjector = projector;
+        return this;
     }
 
     /** Re-export exact imported UInt64 payloads without constructing numeric libraries. */
@@ -310,7 +324,22 @@ export class StakeEngineExporter<T extends string | number = string> implements 
                 );
             }
 
-            bookLines.push({id, events, payoutMultiplier: stakePayoutMultiplier});
+            const extrasResult = resolveStakeEngineBookLineExtras(this.bookLineExtrasProjector, outcome.record, {
+                cost: mode.cost,
+                modeName: mode.modeName,
+                outcomeId: outcome.id,
+            });
+            if (extrasResult.issue !== undefined) {
+                issues.push(extrasResult.issue);
+                continue;
+            }
+            const bookLine: StakeEngineBookLine & StakeEngineBookLineExtras = {
+                id,
+                events,
+                payoutMultiplier: stakePayoutMultiplier,
+                ...(extrasResult.extras ?? {}),
+            };
+            bookLines.push(bookLine);
             csvRows.push({simulationId: id, weight: outcome.weight, payoutMultiplier: stakePayoutMultiplier});
             processed++;
             options?.onProgress?.({phase: "Building Stake books", unit: "outcome records", total, completed: completedBefore + processed, message: `Building Stake mode ${mode.modeName}`});

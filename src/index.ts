@@ -772,6 +772,7 @@ export * from "./simulation/playstrategy/PlayUntilSymbolWinStrategy.js";
 export * from "./simulation/recordAnalyticsObservation.js";
 export * from "./stakeengine/PublishedDirectoryOwnership.js";
 export * from "./stakeengine/StakeEngineBookLine.js";
+export * from "./stakeengine/StakeEngineBookLineExtrasProjecting.js";
 export * from "./stakeengine/StakeEngineBundleModeInput.js";
 export * from "./stakeengine/StakeEngineBundleStreamingExporter.js";
 export * from "./stakeengine/StakeEngineBundleStreamingExporting.js";

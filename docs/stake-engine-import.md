@@ -22,6 +22,7 @@ this importer. Rather than invent plausible-looking stand-ins, the importer uses
 | `roundId` | synthesized deterministically as `` `stakeengine-import:<modeName>:<id>` `` |
 | `wins` | one synthetic win component per step with `totalWin > 0`, flagged via `metadata.stakeEngineImportSynthetic: true` — see below |
 | `origin.pokieVersion` | substituted with `pokie-info.json`'s own `pokieVersion` |
+| game-specific top-level extras (`criteria`, `state`, …) | read off the book line but ignored; not reconstructed into the `RoundRecord`, so a generic re-export drops them (see [game-specific book-line fields](stake-engine-export.md#game-specific-book-line-fields)) |
 
 Within the supported format, Stake-facing outcome IDs, weights and raw integer payout multipliers
 round-trip exactly. Package fields (`cost`, `betMode`, `stake`, `libraryId`, game and config identity)

@@ -12,6 +12,8 @@ import {convertRatioToStakeUnits} from "./internal/convertRatioToStakeUnits.js";
 import {parseStakeEngineOutcomeId} from "./internal/parseStakeEngineOutcomeId.js";
 import {capturePublishDirectoryOwnership, preflightAtomicDirectoryPublication, publishDirectoryAtomically, removePublishedDirectoryIfOwned, withPublishedDirectoryOwnership} from "./internal/publishDirectoryAtomically.js";
 import type {StakeEngineBookLine} from "./StakeEngineBookLine.js";
+import type {StakeEngineBookLineExtras, StakeEngineBookLineExtrasProjecting} from "./StakeEngineBookLineExtrasProjecting.js";
+import {resolveStakeEngineBookLineExtras} from "./internal/resolveStakeEngineBookLineExtras.js";
 import type {StakeEngineBundleModeInput} from "./StakeEngineBundleModeInput.js";
 import type {StakeEngineEvent} from "./StakeEngineEvent.js";
 import {StakeEngineExportCancelledError, type StakeEngineExportOptions} from "./StakeEngineExporting.js";
@@ -134,6 +136,7 @@ export class StakeEngineBundleStreamingExporter<T extends string | number = stri
     private readonly renameDirectory: (from: string, to: string) => void;
     private readonly removeDirectory: (dirPath: string) => void;
     private readonly beforeCommit: (() => void) | undefined;
+    private bookLineExtrasProjector: StakeEngineBookLineExtrasProjecting<T> | undefined;
 
     constructor(
         pokieVersion: string,
@@ -154,6 +157,16 @@ export class StakeEngineBundleStreamingExporter<T extends string | number = stri
         this.renameDirectory = renameDirectory;
         this.removeDirectory = removeDirectory;
         this.beforeCommit = beforeCommit;
+        this.bookLineExtrasProjector = undefined;
+    }
+
+    /**
+     * Optional game-specific top-level book fields, mirroring StakeEngineExporter's own
+     * withBookLineExtrasProjector. The reserved Stake keys id/events/payoutMultiplier always win.
+     */
+    public withBookLineExtrasProjector(projector: StakeEngineBookLineExtrasProjecting<T>): this {
+        this.bookLineExtrasProjector = projector;
+        return this;
     }
 
     public async exportToDirectory(modes: readonly StakeEngineBundleModeInput[], outDir: string, options?: StakeEngineExportOptions): Promise<StakeEngineExportResult> {
@@ -355,7 +368,7 @@ export class StakeEngineBundleStreamingExporter<T extends string | number = stri
 
         let completed = BigInt(0);
         let sawError = false;
-        let firstRecord: {betMode: string; stake: number; payoutMultiplier: number; provenance: {game: StakeEngineInfo["game"]; configHash?: string; pokieVersion: string}} | undefined;
+        let firstRecord: {betMode: string; stake: number; payoutMultiplier: number; origin: {game: StakeEngineInfo["game"]; configHash?: string; pokieVersion: string}} | undefined;
 
         try {
             for await (const outcome of this.reader.iterateModeOutcomes(mode.libraryDir, mode.libraryModeName)) {
@@ -436,6 +449,17 @@ export class StakeEngineBundleStreamingExporter<T extends string | number = stri
                     continue;
                 }
 
+                const extrasResult = resolveStakeEngineBookLineExtras(this.bookLineExtrasProjector, outcome.record, {
+                    cost: mode.cost,
+                    modeName: mode.modeName,
+                    outcomeId: outcome.id,
+                });
+                if (extrasResult.issue !== undefined) {
+                    issues.push(extrasResult.issue);
+                    sawError = true;
+                    continue;
+                }
+
                 if (sawError) {
                     // An earlier outcome in this same mode already failed — this mode is discarded regardless,
                     // so writing any more content is pointless — but the for-await loop keeps consuming the
@@ -445,7 +469,12 @@ export class StakeEngineBundleStreamingExporter<T extends string | number = stri
 
                 assertNotCancelled(options);
                 fs.writeSync(csvFd, `${id},${outcome.weight},${stakePayoutMultiplier}\n`);
-                const bookLine: StakeEngineBookLine = {id, events, payoutMultiplier: stakePayoutMultiplier};
+                const bookLine: StakeEngineBookLine & StakeEngineBookLineExtras = {
+                    id,
+                    events,
+                    payoutMultiplier: stakePayoutMultiplier,
+                    ...(extrasResult.extras ?? {}),
+                };
                 const canWriteMore = zstdStream.write(`${JSON.stringify(bookLine)}\n`);
                 if (!canWriteMore) {
                     await waitForStreamEvent(zstdStream, "drain", options?.signal);
@@ -480,7 +509,7 @@ export class StakeEngineBundleStreamingExporter<T extends string | number = stri
                 weights: csvFileName,
                 ...(mode.generator === undefined ? {} : {generator: mode.generator}),
             },
-            provenance: firstRecord.provenance,
+            provenance: firstRecord.origin,
         };
     }
 }

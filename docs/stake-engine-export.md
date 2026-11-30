@@ -150,6 +150,30 @@ implement `StakeEngineRoundEventsProjecting<T>` directly, the same way you'd imp
 representation. Whatever a custom projector returns is still checked for canonical-JSON-safety before anything
 is written (see Validation below), so it can't smuggle a `NaN`/`Infinity`/cycle/other non-JSON value into a book.
 
+## Game-specific book-line fields
+
+Stake's own book line only requires `{id, events, payoutMultiplier}`. Real math-sdk games often add
+game-specific top-level fields that their client reads — `slotgame-1`, for example, adds `criteria`,
+`baseGameWins`, `freeGameWins` and a compact frontend `state` trace. Those fields are not part of Stake's
+standard schema, so POKIE never invents them. A game can supply them with
+`StakeEngineBookLineExtrasProjecting<T>`:
+
+```ts
+const exporter = new StakeEngineExporter(pokieVersion);
+exporter.withBookLineExtrasProjector({
+ project(record) {
+  return {criteria: "basegame", state: buildMyGameState(record)};
+ },
+});
+```
+
+Both `StakeEngineExporter` and `StakeEngineBundleStreamingExporter` expose
+`withBookLineExtrasProjector(...)`. The returned object is merged at the top level of each book line; it must be
+canonical-JSON-safe, and `id`, `events` and `payoutMultiplier` are reserved and rejected. Without a projector
+the output remains exactly the minimal `{id, events, payoutMultiplier}` shape. `StakeEngineImporter` reads the
+required fields and ignores extras, so a generic import/re-export does not preserve them (Stake's own format has
+no schema for them); the game-specific projector belongs to the game that owns the field vocabulary.
+
 ## Validation
 
 `StakeEngineExportValidator` runs `WeightedOutcomeLibraryValidator` against every mode's library first (forwarding
@@ -170,6 +194,9 @@ checks on top:
 | `stakeengine-outcome-payout-multiplier-not-representable` | error | an outcome's `record.payoutMultiplier * cost * 100` isn't a non-negative safe integer |
 | `stakeengine-outcome-events-invalid` | error | the events projector (standard or custom) threw while projecting an outcome's artifact — e.g. an event amount that isn't representable in Stake units |
 | `stakeengine-outcome-events-not-json-safe` | error | the events projector's output for an outcome isn't canonical-JSON-safe — a `NaN`/`Infinity`, `bigint`, `symbol`, function, `undefined`, circular reference, or other non-JSON value (see `toCanonicalJson`) |
+| `stakeengine-outcome-book-extras-invalid` | error | the optional book-line extras projector threw while projecting an outcome |
+| `stakeengine-outcome-book-extras-reserved-key` | error | book-line extras tried to define `id`, `events` or `payoutMultiplier` |
+| `stakeengine-outcome-book-extras-not-json-safe` | error | book-line extras aren't canonical-JSON-safe |
 
 `StakeEngineExporter.exportToDirectory` runs the structural checks above first; if none of them are errors, it
 then builds every mode fully in memory (running the events projector and the canonical-JSON check per outcome —
