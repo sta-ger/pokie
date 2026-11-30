@@ -48,6 +48,16 @@ This page explains the words POKIE uses. If a term is missing, the page that int
   free-game wins) are not part of this figure.
 - **Whole-round RTP** — RTP that also includes feature wins and retriggers. When a game has free games,
   this is the number a player experiences over full rounds.
+- **RTP contribution** — the number of RTP percentage points a win event, symbol or feature adds to the
+  selected RTP scope. Contributions add up to that scope's RTP; they are not shares of the total. A
+  feature with a 30% contribution to a 96% game adds 30 percentage points, while a feature with a
+  3,000% contribution to a 4,000% test game is a warning that the design is far outside a normal range.
+- **Feature event** — a recorded trigger such as free games or a bonus. Exact math counts its outcomes;
+  Simulation and Optimize math can report its frequency per paid spin or per paid round. A high trigger
+  frequency is a design choice, not by itself an error.
+- **Standard deviation (σ)** — the quantitative volatility measure used by Studio: the standard
+  deviation of payout per paid round, in bet units. The `σ` in a metric label is the same number, not
+  a second metric.
 - **Derived total** — a whole-round RTP derived from an exact paid-spin library plus an exact feature
   model (for example additive free games), rather than sampled. The derivation is shown with its
   assumptions.

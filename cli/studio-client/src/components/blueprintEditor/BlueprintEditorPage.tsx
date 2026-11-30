@@ -10,6 +10,7 @@ import {clearPersistedBlueprintDraft, loadPersistedBlueprintDraft, savePersisted
 import {createRecommendedBlueprint} from "../../domain/blueprintEditorState";
 import type {BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
 import {errorMessage} from "../../domain/errorMessage";
+import {balanceMetricsFromView, type PaytableBalanceNotice, type PaytableBalanceScope} from "../../domain/paytableBalance";
 import {
     describeExistingProjectOpenError,
     describeManagedSaveFailure,
@@ -29,6 +30,7 @@ import {useBlueprintEditor, type BlueprintMutate} from "../../hooks/useBlueprint
 import {useConfirm} from "../../hooks/useConfirm";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
+import {readFreeGames} from "../../domain/blueprintFormOps";
 import {ProjectSwitchCancelledError, useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
 import {ErrorState} from "../common/ErrorState";
 import {QuickActions} from "../common/QuickActions";
@@ -50,6 +52,7 @@ import {ParSheetImportExportPanel} from "./ParSheetImportExportPanel";
 import {PaylinesEditor} from "./PaylinesEditor";
 import {PaytableEditor} from "./PaytableEditor";
 import {ReelGenerationModeSelector} from "./ReelGenerationModeSelector";
+import {SaveAsNewProjectModal} from "./SaveAsNewProjectModal";
 import {SectionedFormEditor} from "./SectionedFormEditor";
 import {SymbolsTable} from "./SymbolsTable";
 
@@ -57,8 +60,8 @@ type StarterModeNotice = "lines20" | "ways" | "clusters" | "ways6x5" | "clusters
 
 type ShapeBalanceNotice =
     | {status: "idle"}
-    | {status: "loading"}
-    | {status: "ok"; rtp: number}
+    | {status: "loading"; phase: "before" | "after"; processed?: bigint; total?: bigint}
+    | ({status: "ok"; rtp: number} & Extract<PaytableBalanceNotice, {status: "ok"}>)
     | {status: "error"; message: string};
 
 function starterModeTitle(mode: StarterModeNotice): string {
@@ -266,6 +269,7 @@ export function BlueprintEditorPage({
     const [startingPointDismissed, setStartingPointDismissed] = useState(false);
     const [starterModeNotice, setStarterModeNotice] = useState<StarterModeNotice | undefined>(undefined);
     const [shapeBalanceNotice, setShapeBalanceNotice] = useState<ShapeBalanceNotice>({status: "idle"});
+    const [saveAsNewProjectOpen, setSaveAsNewProjectOpen] = useState(false);
     const shapeBalanceRequestRef = useRef(0);
     const shapeBalanceAbortRef = useRef<AbortController | undefined>(undefined);
     const latestBlueprintContentRef = useRef(JSON.stringify(editor.state.blueprint));
@@ -416,6 +420,9 @@ export function BlueprintEditorPage({
     const mutateBlueprint: BlueprintMutate = (mutate) => {
         completedValidationRef.current = undefined;
         validationAbortRef.current?.abort();
+        // The scale result describes the exact draft it was computed from. Any ordinary edit makes it
+        // stale, so clear it (and the "exact preview available" badge) at the same event boundary.
+        setShapeBalanceNotice({status: "idle"});
         // A focus transfer to Create can commit a field's blur edit. Invalidate the rendered
         // result in that same batch, before the revision effect schedules the next check.
         setValidationView((previous) => {
@@ -430,27 +437,42 @@ export function BlueprintEditorPage({
         editRedoRef.current = [];
         setEditHistoryAvailability({canUndo: true, canRedo: false});
     };
-    const handleBalancePaytable = async (): Promise<void> => {
+    const handleBalancePaytable = async (
+        targetRtp: number = 0.96,
+        scope: PaytableBalanceScope = readFreeGames(editor.state.blueprint) === undefined ? "paid" : "whole",
+    ): Promise<void> => {
         const sourceJson = JSON.stringify(editor.state.blueprint);
         const source = JSON.parse(sourceJson) as Record<string, unknown>;
         shapeBalanceAbortRef.current?.abort();
         const controller = new AbortController();
         shapeBalanceAbortRef.current = controller;
         const request = ++shapeBalanceRequestRef.current;
-        setShapeBalanceNotice({status: "loading"});
+        setShapeBalanceNotice({status: "loading", phase: "before"});
         try {
-            const sourceView = await previewBlueprintMath(fetchImpl, source, controller.signal);
+            const sourceView = await previewBlueprintMath(fetchImpl, source, controller.signal, (processed, total) => {
+                if (request === shapeBalanceRequestRef.current) {
+                    setShapeBalanceNotice({status: "loading", phase: "before", processed, total});
+                }
+            });
             if (request !== shapeBalanceRequestRef.current) return;
-            if (sourceView.status !== "ok" || !Number.isFinite(sourceView.analysis.rtp) || sourceView.analysis.rtp <= 0) {
+            if (sourceView.status !== "ok") {
+                const capGuidance = (/exact preview cap/i).test(sourceView.message)
+                    ? " The one-click scale needs an exact current RTP. Save the design, compute its exact table on Overview, then use Optimize math for a field-level adjustment."
+                    : "";
+                setShapeBalanceNotice({status: "error", message: `${sourceView.message}${capGuidance}`});
+                return;
+            }
+            const before = balanceMetricsFromView(sourceView, scope);
+            if (before === undefined || !Number.isFinite(before.rtp) || before.rtp <= 0) {
                 setShapeBalanceNotice({
                     status: "error",
-                    message: sourceView.status === "ok"
-                        ? "This shape has no positive exact RTP to scale from."
-                        : sourceView.message,
+                    message: scope === "whole"
+                        ? "This draft has no finite exact whole-round RTP to scale from. Check the free-games cap and awards."
+                        : "This shape has no positive exact paid-spin RTP to scale from.",
                 });
                 return;
             }
-            const scale = 0.96 / sourceView.analysis.rtp;
+            const scale = targetRtp / before.rtp;
             const balanced = JSON.parse(sourceJson) as Record<string, unknown>;
             const paytable = balanced.paytable as Record<string, Record<string, unknown>> | undefined;
             if (paytable === undefined) {
@@ -461,13 +483,23 @@ export function BlueprintEditorPage({
                 const value = payouts[count];
                 if (typeof value === "number" && value > 0) payouts[count] = Math.max(0.0001, Math.round(value * scale * 10000) / 10000);
             }
-            const balancedView = await previewBlueprintMath(fetchImpl, balanced, controller.signal);
+            setShapeBalanceNotice({status: "loading", phase: "after"});
+            const balancedView = await previewBlueprintMath(fetchImpl, balanced, controller.signal, (processed, total) => {
+                if (request === shapeBalanceRequestRef.current) {
+                    setShapeBalanceNotice({status: "loading", phase: "after", processed, total});
+                }
+            });
             if (request !== shapeBalanceRequestRef.current) return;
-            if (balancedView.status !== "ok" || !Number.isFinite(balancedView.analysis.rtp)) {
-                setShapeBalanceNotice({
-                    status: "error",
-                    message: balancedView.status === "ok" ? "The balanced preview did not report an exact RTP." : balancedView.message,
-                });
+            if (balancedView.status !== "ok") {
+                const capGuidance = (/exact preview cap/i).test(balancedView.message)
+                    ? " The scaled draft would exceed the draft exact-preview cap; save the design and compute its exact table on Overview, or reduce the reel space."
+                    : "";
+                setShapeBalanceNotice({status: "error", message: `${balancedView.message}${capGuidance}`});
+                return;
+            }
+            const after = balanceMetricsFromView(balancedView, scope);
+            if (after === undefined || !Number.isFinite(after.rtp)) {
+                setShapeBalanceNotice({status: "error", message: "The balanced preview did not report a finite exact RTP for the selected scope."});
                 return;
             }
             if (latestBlueprintContentRef.current !== sourceJson) {
@@ -477,7 +509,10 @@ export function BlueprintEditorPage({
             mutateBlueprint((draft) => {
                 draft.paytable = balanced.paytable;
             });
-            setShapeBalanceNotice({status: "ok", rtp: balancedView.analysis.rtp});
+            setShapeBalanceNotice({status: "ok", rtp: after.rtp, targetRtp, scope, before, after});
+            // The scale action computed exact math for the applied draft; keep the readiness badge honest
+            // until the next edit clears this notice.
+            setMathPreviewStatus("ok");
         } catch (error) {
             if (request !== shapeBalanceRequestRef.current || controller.signal.aborted) return;
             setShapeBalanceNotice({status: "error", message: errorMessage(error)});
@@ -1552,17 +1587,31 @@ export function BlueprintEditorPage({
         !advancedOpened &&
         initialParSheetPath === undefined &&
         recoveryRequest === undefined;
-    // A uniform paytable scale is only a true RTP normalizer for the featureless base game. Feature
-    // mechanics may add fixed or capped awards that do not scale linearly, so those still use the
-    // explicit optimization search instead of a one-click "scale everything" action.
-    const hasConfiguredMechanics = Object.keys(editor.state.blueprint.mechanics ?? {}).length > 0;
-    const canBalanceSavedPaytable = guided && blueprintPath !== undefined && !hasConfiguredMechanics;
-    let balancePaytableNotice: {status: "ok"; rtp: number} | {status: "error"; message: string} | undefined;
+    // A uniform paytable scale is exact for paytable-driven wins, including free-game wins. Fixed feature
+    // awards do not scale, so the panel shows the exact before/after result and recommends reviewing it
+    // instead of hiding the action whenever a mechanic exists (the old behavior forced feature games into
+    // the much slower multi-field optimizer for even a simple uniform RTP move).
+    const canBalanceSavedPaytable = guided && blueprintPath !== undefined;
+    const hasFreeGamesConfigured = readFreeGames(editor.state.blueprint) !== undefined;
+    let balancePaytableNotice: PaytableBalanceNotice | undefined;
     if (shapeBalanceNotice.status === "ok") {
-        balancePaytableNotice = {status: "ok", rtp: shapeBalanceNotice.rtp};
+        balancePaytableNotice = {
+            status: "ok",
+            targetRtp: shapeBalanceNotice.targetRtp,
+            scope: shapeBalanceNotice.scope,
+            before: shapeBalanceNotice.before,
+            after: shapeBalanceNotice.after,
+        };
     } else if (shapeBalanceNotice.status === "error") {
         balancePaytableNotice = {status: "error", message: shapeBalanceNotice.message};
     }
+    const balancePaytableProgress = shapeBalanceNotice.status === "loading"
+        ? {
+            phase: shapeBalanceNotice.phase,
+            ...(shapeBalanceNotice.processed === undefined ? {} : {processed: shapeBalanceNotice.processed}),
+            ...(shapeBalanceNotice.total === undefined ? {} : {total: shapeBalanceNotice.total}),
+        }
+        : undefined;
     const editSavePending = managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending;
     const editHistoryBlocked = jsonDraftDirty || sequenceDraftDirty || sourceDrift !== undefined || editSavePending;
     const canUndoEdit = editHistoryAvailability.canUndo && !editHistoryBlocked;
@@ -1641,6 +1690,16 @@ export function BlueprintEditorPage({
                             >
                                 Redo edit
                             </Button>
+                            {savingBackToSource && (
+                                <Button
+                                    variant="default"
+                                    onClick={() => setSaveAsNewProjectOpen(true)}
+                                    title="Create a separate managed project from this draft with a fresh Game id. The current project is not changed."
+                                    data-pokie-save-as-new-project="true"
+                                >
+                                    Save as new project
+                                </Button>
+                            )}
                             {savingBackToSource && (
                                 <Button variant="default" onClick={openAdvanced}>
                                 Save JSON copy
@@ -2059,11 +2118,14 @@ export function BlueprintEditorPage({
                 onStatusChange={setMathPreviewStatus}
                 onSaveAndTune={guided ? () => handleGuidedSave(true) : undefined}
                 saveAndTuneDisabledReason={guided ? saveAndTuneDisabledReason : undefined}
-                onBalancePaytable={canBalanceSavedPaytable ? () => {
-                    handleBalancePaytable().catch(() => undefined);
+                onBalancePaytable={canBalanceSavedPaytable ? (request) => {
+                    handleBalancePaytable(request.targetRtp, request.scope).catch(() => undefined);
                 } : undefined}
                 balancePaytablePending={shapeBalanceNotice.status === "loading"}
                 balancePaytableNotice={canBalanceSavedPaytable ? balancePaytableNotice : undefined}
+                balancePaytableProgress={canBalanceSavedPaytable ? balancePaytableProgress : undefined}
+                hasFreeGames={hasFreeGamesConfigured}
+                onSaveAsNewProject={canBalanceSavedPaytable ? () => setSaveAsNewProjectOpen(true) : undefined}
                 onOpenOverview={savingBackToSource ? () => {
                     const root = blueprintPath?.replace(/[\\/][^\\/]*$/, "");
                     if (root !== undefined && root.length > 0) {
@@ -2098,6 +2160,14 @@ export function BlueprintEditorPage({
                     blockedMessage={buildBlockedMessage}
                 />
             </Collapse>
+            <SaveAsNewProjectModal
+                opened={saveAsNewProjectOpen}
+                onClose={() => setSaveAsNewProjectOpen(false)}
+                blueprint={editor.state.blueprint}
+                onCreated={(registeredProject) => onManagedProjectSaved?.(registeredProject)}
+                onOpenProject={openProject}
+                onOpen={() => setSaveAsNewProjectOpen(false)}
+            />
         </div>
     );
 }

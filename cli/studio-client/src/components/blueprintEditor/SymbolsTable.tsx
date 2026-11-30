@@ -4,7 +4,7 @@ import {useState} from "react";
 import {importSymbolArtwork, pickNativePath} from "../../api/apiClient";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {asStringList} from "../../domain/asStringList";
-import {addSymbol, duplicateSymbolAt, getSymbolDeletionBlockers, moveSymbolAt, payingScatterSymbols, placeWildOnEveryReel, removeSymbolAt, renameSymbol, toggleScatterSymbol, toggleWildSymbol} from "../../domain/blueprintFormOps";
+import {addSymbol, duplicateSymbolAt, getSymbolDeletionBlockers, moveSymbolAt, payingScatterSymbols, placeScatterOnEveryReel, placeWildOnEveryReel, removeSymbolAt, renameSymbol, toggleScatterSymbol, toggleWildSymbol} from "../../domain/blueprintFormOps";
 import {setRememberedBrowseLocation} from "../../domain/rememberedBrowseLocation";
 import {resolveBrowseStartLocation} from "../../domain/resolveBrowseStartLocation";
 import {useConfirm} from "../../hooks/useConfirm";
@@ -204,6 +204,41 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                                                         notifications.show({
                                                             color: "gray",
                                                             title: "Wild already placed",
+                                                            message: result.reason,
+                                                        });
+                                                    } else if (result !== undefined) {
+                                                        setDiagnostic(result.reason);
+                                                    }
+                                                },
+                                            )}
+                                        >
+                                            Place on all reels
+                                        </Button>
+                                    )}
+                                    {scatters.includes(symbolId) && (
+                                        <Button
+                                            size="compact-xs"
+                                            variant="default"
+                                            mb={4}
+                                            onClick={() => confirm(
+                                                `Make "${symbolId}" a scatter and add one ${symbolId} stop to every literal reel? This changes the reel strips, feature trigger frequency and RTP (and skips reels that already contain it). Use Preview exact math afterwards.`,
+                                                () => {
+                                                    let result: ReturnType<typeof placeScatterOnEveryReel> | undefined;
+                                                    mutate((b) => {
+                                                        result = placeScatterOnEveryReel(b, symbolId);
+                                                    });
+                                                    if (result?.status === "applied") {
+                                                        setDiagnostic(undefined);
+                                                        notifications.show({
+                                                            color: "teal",
+                                                            title: "Scatter placed on the reels",
+                                                            message: `"${symbolId}" now appears on ${result.reels} reel${result.reels === 1 ? "" : "s"}. Check trigger frequency and Exact math before saving.`,
+                                                        });
+                                                    } else if (result?.status === "unchanged") {
+                                                        setDiagnostic(undefined);
+                                                        notifications.show({
+                                                            color: "gray",
+                                                            title: "Scatter already placed",
                                                             message: result.reason,
                                                         });
                                                     } else if (result !== undefined) {

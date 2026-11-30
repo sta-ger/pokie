@@ -175,6 +175,10 @@ rounds and playing a game in-process. The guided design covers line, ways and cl
 its **Mechanics** section holds free games, weighted bonuses, cascades, respins, collection, wild
 modifiers, Hold & Win and jackpots. Projects can duplicate a saved game design with a fresh Game id,
 and a saved design can reopen in the full editor for PAR import and write back to the same project.
+The full editor can uniformly scale the paytable to a 90–98% target with an explicit paid-spin or
+whole-round scope, shows exact before/after shape metrics, and can keep the result as a separate
+managed project. Multi-spin recorded rounds open in a step-through spin inspector, and the reviewed
+optimizer can save a candidate as a new project without changing the source.
 Overview labels exact tables as whole-round or paid-spin scope, marks wide simulation intervals as
 rough samples, and can apply optional portfolio volatility bands. It is a local development tool, not
 a hosted service or production RGS.

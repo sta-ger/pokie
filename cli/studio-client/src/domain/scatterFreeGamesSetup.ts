@@ -12,6 +12,17 @@ export function suggestScatterSymbolId(blueprint: Record<string, unknown>): stri
     return `S${suffix}`;
 }
 
+/** A conventional, unused wild id for the guided wild + scatter + free-games starter. */
+export function suggestWildSymbolId(blueprint: Record<string, unknown>): string {
+    const symbols = new Set(asStringList(blueprint.symbols));
+    for (const candidate of ["W", "Wild", "X", "Y"]) {
+        if (!symbols.has(candidate)) return candidate;
+    }
+    let suffix = 2;
+    while (symbols.has(`W${suffix}`)) suffix++;
+    return `W${suffix}`;
+}
+
 // Three reels are the minimum needed for the 3/4/5-scatter award table. Spread them across the strip
 // instead of always taking the first three, so the default placement does not look like an accident.
 export function defaultScatterReels(reelCount: number): number[] {

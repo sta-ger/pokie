@@ -123,6 +123,22 @@ describe("Studio blueprint form operations", () => {
         ]);
     });
 
+    it("can extend selected reels to an exact length for a capped demo preview", () => {
+        const blueprint: Record<string, unknown> = {
+            reelStrips: [
+                ["A", "K", "Q", "J", "A"],
+                ["K", "Q", "A", "J", "K"],
+            ],
+        };
+
+        repeatSelectedReelStrips(blueprint, [0], 7, {exactLength: true});
+
+        expect(blueprint.reelStrips).toEqual([
+            ["A", "K", "Q", "J", "A", "A", "K"],
+            ["K", "Q", "A", "J", "K"],
+        ]);
+    });
+
     it("reports only scatters that also have paytable entries", () => {
         const blueprint: Record<string, unknown> = {
             scatters: ["Q", "S"],

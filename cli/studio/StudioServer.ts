@@ -1362,7 +1362,7 @@ export class StudioServer implements StudioServerHandling {
             return;
         }
 
-        const optimizationRoute = (/^\/api\/project\/optimization\/(support|start|save|apply|undo)$/).exec(url.pathname);
+        const optimizationRoute = (/^\/api\/project\/optimization\/(support|start|save|apply|undo|publish-new)$/).exec(url.pathname);
         if (optimizationRoute) {
             const context = this.currentContext;
             if (context.mode !== "project") {
@@ -1380,7 +1380,7 @@ export class StudioServer implements StudioServerHandling {
                 }
             }
             this.optimizationService ??= new StudioOptimizationService(this.jobService);
-            const result = await this.optimizationService.handle(method, optimizationRoute[1] as "support" | "start" | "save" | "apply" | "undo", await this.readJsonBody(req), {
+            const result = await this.optimizationService.handle(method, optimizationRoute[1] as "support" | "start" | "save" | "apply" | "undo" | "publish-new", await this.readJsonBody(req), {
                 projectRoot: context.projectRoot,
                 projectId: this.canonicalPathIdentity(context.projectRoot),
                 isCurrent: () => !this.stopping && !this.authoredRuntimeRefresh && this.currentContext === context && this.validationTransitions === 0 &&
@@ -1402,6 +1402,9 @@ export class StudioServer implements StudioServerHandling {
                         this.authoredRuntimeRefresh = false;
                     }
                 },
+                createManagedProject: (blueprint: unknown) => this.saveManagedBlueprintProject(
+                    validateSaveManagedBlueprintRequest({blueprint}),
+                ),
             });
             this.sendJson(res, result.status, result.body);
             return;
