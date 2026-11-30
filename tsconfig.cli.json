@@ -1,9 +1,0 @@
-{
-    "extends": "./tsconfig.prod.json",
-    "compilerOptions": {
-        "outDir": "dist",
-        "rootDir": "."
-    },
-    "include": ["cli", "src/simulation/parallel/internal/simulationWorkerEntry.ts"],
-    "exclude": ["cli/client", "cli/studio-client"]
-}
