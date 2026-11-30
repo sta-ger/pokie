@@ -579,9 +579,10 @@ you specifically need every outcome and have sized memory and storage for the fu
 conservative time estimate and that `--sample` alternative, so a very large exact enumeration is a deliberate choice
 rather than a surprise wait. When an exact Blueprint outcome library declares additive free games, the build
 summary also derives the **exact whole-round RTP** from the paid-spin trigger distribution and prints the
-paid-spin, free-games and trigger numbers. `pokie inspect` labels such a library as **paid-spin only** and points
-to `pokie sim` or Studio exact math; the derivation lives in the build summary because only the source Blueprint
-knows an authored `maxFreeGames` cap. Same-type Outcome, Stake, and PAR cells
+paid-spin, free-games and trigger numbers. The same derivation is printed when a Stake Engine export is built
+from that Blueprint. `pokie inspect` labels such a library as **paid-spin only** and points to `pokie sim` or
+Studio exact math; the derivation lives in the build summary because only the source Blueprint knows an authored
+`maxFreeGames` cap. Same-type Outcome, Stake, and PAR cells
 republish their recognized output to a new destination. Every writer is atomic and validates its input before
 publishing, never attempting to recover a game model from an outcome-based file.
 

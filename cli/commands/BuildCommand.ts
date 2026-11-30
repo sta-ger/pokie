@@ -500,7 +500,10 @@ export class BuildCommand implements CliCommandHandling {
             ? result.outcomeLibraryManifest ?? this.readOutcomeLibraryManifest(result.outputPath)
             : undefined;
         this.printOutcomeScope({...result, ...(manifest === undefined ? {} : {outcomeLibraryManifest: manifest})}, await this.sourceFeatureNames(project));
-        await this.printExactFreeGamesRtp(target, project, result.outputPath, manifest);
+        await this.printExactFreeGamesRtp(target, project, {
+            outputPath: result.outputPath,
+            prerequisiteProjectRoots: result.prerequisiteProjectRoots,
+        });
 
         const reusedElsewhere = result.reusedCompatibleProject === true &&
             result.requestedDestinationPath !== undefined &&
@@ -600,10 +603,15 @@ export class BuildCommand implements CliCommandHandling {
     private async printExactFreeGamesRtp(
         target: OutputFormat,
         project: PokieProject,
-        libraryDir: string,
-        manifest: ScopeManifestSummary | undefined,
+        result: {readonly outputPath: string; readonly prerequisiteProjectRoots?: readonly string[]},
     ): Promise<void> {
-        if (target !== "outcomeLibrary" || project.type !== "blueprint" || manifest === undefined) return;
+        if ((target !== "outcomeLibrary" && target !== "stakeAdapter") || project.type !== "blueprint") return;
+        const libraryDir = target === "outcomeLibrary"
+            ? result.outputPath
+            : result.prerequisiteProjectRoots?.find((root) => fs.existsSync(path.join(root, "index.json")));
+        if (libraryDir === undefined) return;
+        const manifest = this.readOutcomeLibraryManifest(libraryDir);
+        if (manifest === undefined) return;
         const mode = manifest.modes.find((candidate) =>
             (candidate.generator?.sourceFeatures ?? []).some((feature) => feature === "freeGames"));
         if (mode === undefined) return;
