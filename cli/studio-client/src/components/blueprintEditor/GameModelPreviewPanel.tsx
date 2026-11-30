@@ -74,6 +74,22 @@ export function GameModelPreviewPanel({blueprint, sourcePath, revision}: {bluepr
                 <summary>Compare mathematical definitions</summary>
                 <MathDefinitionDiffPreview sourcePath={sourcePath} draft={blueprint} revision={revision} />
             </details>
+            {sourcePath?.endsWith(".json") && (
+                <details>
+                    <summary>Compare current saved file with previous save (.bak)</summary>
+                    <Text size="xs" c="dimmed" mb="xs">
+                        Studio keeps the immediately previous version as <code>.bak</code> on each save. This compares
+                        that previous file with the current saved file; it is available after at least two saves.
+                    </Text>
+                    <MathDefinitionDiffPreview
+                        sourcePath={sourcePath}
+                        initialRightPath={`${sourcePath}.bak`}
+                        revision={revision}
+                        leftLabel="Current saved version"
+                        rightLabel="Previous save (.bak)"
+                    />
+                </details>
+            )}
             <QuickActions>
                 <Button onClick={() => handlePreview()} loading={state.status === "loading"}>
                     Review design data

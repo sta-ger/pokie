@@ -31,6 +31,7 @@ export function MathDefinitionDiffPreview({
     draft,
     revision = 0,
     autoCompare = false,
+    initialRightPath = "",
     leftLabel = "Saved source",
     rightLabel = "Current draft",
     swapSides = false,
@@ -39,8 +40,10 @@ export function MathDefinitionDiffPreview({
     projectRoot?: string;
     draft?: unknown;
     revision?: number;
-    /** Run once when the source and draft are both available, e.g. on an explicit PAR import preview step. */
+    /** Run once when the source and draft (or a prefilled right path) are available. */
     autoCompare?: boolean;
+    /** Prefills a saved-file comparison, e.g. the previous save `<blueprint>.bak`. */
+    initialRightPath?: string;
     /** Name of the diff's left snapshot (the `sourcePath`). PAR import passes "Imported PAR". */
     leftLabel?: string;
     /** Name of the diff's right snapshot (the draft, or the compared saved source when no draft is supplied). */
@@ -53,9 +56,12 @@ export function MathDefinitionDiffPreview({
 }) {
     const fetchImpl = useStudioApi();
     const compareExplanationId = useId();
-    const [rightPath, setRightPath] = useState("");
+    const [rightPath, setRightPath] = useState(initialRightPath);
     const [state, setState] = useState<PreviewState>({status: "idle"});
     const lifecycle = useRef({generation: 0, active: undefined as AbortController | undefined});
+    useEffect(() => {
+        setRightPath(initialRightPath);
+    }, [initialRightPath]);
     // Revision and source identity invalidate even transports which ignore AbortSignal.
     useEffect(() => {
         const requests = lifecycle.current;
@@ -95,9 +101,9 @@ export function MathDefinitionDiffPreview({
     }, [draft, fetchImpl, projectRoot, revision, rightPath, sourcePath]);
 
     useEffect(() => {
-        if (!autoCompare || !sourcePath || draft === undefined) return;
+        if (!autoCompare || !sourcePath || (draft === undefined && rightPath.trim().length === 0)) return;
         compare().catch(() => undefined);
-    }, [autoCompare, compare, draft, sourcePath]);
+    }, [autoCompare, compare, draft, rightPath, sourcePath]);
     let compareDisabledReason: string | undefined;
     if (!sourcePath) compareDisabledReason = "Load or save a source before comparing definitions.";
     else if (draft === undefined && !rightPath.trim()) compareDisabledReason = "Choose a saved source to compare with the current definition.";

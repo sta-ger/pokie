@@ -44,6 +44,13 @@ function diagnostic(
 ): MathDefinitionDiagnostic {
     return {code, message: message.slice(0, 2000), severity, path};
 }
+// Studio's save keeps the previous blueprint as `<blueprint>.json.bak`. The definition reader only
+// accepted `.json`, so a direct current-vs-previous-save comparison saw that backup as an unknown
+// source and reported every field as absent. The backup is the same JSON object, just with a suffix.
+function isBlueprintFilePath(filePath: string): boolean {
+    return filePath.endsWith(".json") || filePath.endsWith(".json.bak");
+}
+
 function effectiveDefaults(model: Partial<GameBlueprint>, fields: PackageBlueprintExtractionResult["fields"]): Record<string, unknown> {
     const result = {...model} as Record<string, unknown>;
     for (const key of ["wilds", "scatters", "betModes"]) if (result[key] === undefined) result[key] = [];
@@ -119,7 +126,7 @@ export class MathDefinitionSourceReader implements MathDefinitionSourceReading {
         try {
             if (typeof input === "string") snapshot.identity = {kind: "unknown", location: input};
             check();
-            if (typeof input === "string" && input.endsWith(".json") && fs.statSync(input).isFile()) return await this.blueprint(
+            if (typeof input === "string" && isBlueprintFilePath(input) && fs.statSync(input).isFile()) return await this.blueprint(
                 {
                     kind: "blueprint",
                     location: input,
@@ -137,7 +144,7 @@ export class MathDefinitionSourceReader implements MathDefinitionSourceReading {
                 if (!project) {
                     // The validator must retain malformed authored fields instead of a resolver hiding
                     // them. Explicit definition reads of JSON always go through the Blueprint reader.
-                    if (typeof input === "string" && input.endsWith(".json")) return await this.blueprint(
+                    if (typeof input === "string" && isBlueprintFilePath(input)) return await this.blueprint(
                         {
                             kind: "blueprint",
                             location: input,
