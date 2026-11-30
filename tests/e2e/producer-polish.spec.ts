@@ -467,22 +467,25 @@ test("a bet above the session's credits is blocked with an actionable message, n
     await page.getByRole("button", {name: "Start playing"}).click();
     await expect(page.getByRole("button", {name: "Select bet 5"})).toBeVisible({timeout: 30_000});
     await page.getByRole("button", {name: "Select bet 5"}).click();
-
-    const notice = page.locator('[data-pokie-insufficient-credits="true"]');
-    await expect(notice).toBeVisible();
-    await expect(notice).toContainText(/This session has 2\.00 credits, but the selected bet is 5/);
     const spin = page.getByRole("button", {name: "Spin", exact: true});
-    await expect(spin).toBeDisabled();
-    await expect(page.getByRole("button", {name: "Find any win", exact: true})).toBeDisabled();
-
-    // The guard is about this bet, not the session: a lower available bet must still play, and the
-    // stale warning must disappear instead of permanently disabling Spin.
-    await page.getByRole("button", {name: "Select bet 1"}).click();
-    await expect(notice).toHaveCount(0);
     await expect(spin).toBeEnabled();
     await spin.click();
-    await expect(page.getByText(/This paid round is complete/).first()).toBeVisible({timeout: 30_000});
+
+    // The server is the authority on canPlayNextGame(): a balance below the bet is not enough to
+    // pre-emptively disable Spin, because custom sessions may still allow a free/bonus round. The
+    // blocked response must nevertheless explain the bet/credits fix instead of the old generic
+    // "try again" copy (readPlaySpinResult used to turn the "blocked" code into a session error).
+    const blocked = page.getByRole("alert").filter({hasText: /blocked by the game/i});
+    await expect(blocked).toBeVisible({timeout: 30_000});
+    await expect(blocked).toContainText(/Check the selected bet, bet mode and remaining credits/);
     await expect(page.getByText(/couldn't be completed/i)).toHaveCount(0);
+    await blocked.getByText("Technical details", {exact: true}).click();
+    await expect(blocked).toContainText(/cannot play the next round/i);
+
+    // The refusal belongs to this bet, not the session: a lower available bet must still play.
+    await page.getByRole("button", {name: "Select bet 1"}).click();
+    await spin.click();
+    await expect(page.getByText(/This paid round is complete/).first()).toBeVisible({timeout: 30_000});
 });
 
 test("symbol artwork can be selected by typing a path", async ({page}) => {
