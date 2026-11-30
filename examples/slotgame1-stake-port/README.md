@@ -45,10 +45,10 @@ The port uses POKIE's public APIs, not a fork of its line math:
 - `StakeEngineOutcomeSourceReader`/`StakeEngineStandaloneAnalyzer` (through `pokie report`) to read
   both artifacts, including the foreign original one.
 
-POKIE's built-in `VideoSlotWithHoldAndWinSession` is **not** used: it models reel-respin locks, not
+POKIE's built-in `VideoSlotWithLockAndSpinSession` is **not** used: it models reel-respin locks, not
 per-cell coin spawning with accumulating collectors, a side Grand bank and per-mode feature
 distributions. POKIE's Blueprint → Stake projection also explicitly rejects any blueprint with
-`mechanics.holdAndWin` (`BlueprintStakeOutcomeLibraryWorkflow`), so this game cannot be expressed
+`mechanics.lockAndSpin` (`BlueprintStakeOutcomeLibraryWorkflow`), so this game cannot be expressed
 through the current declarative Blueprint path. That is the main product-level gap surfaced by this
 exercise.
 
@@ -156,7 +156,7 @@ books.
    `cli/commands/internal/recognizeStandaloneStakeOutcomeDirectory.ts`), with a regression test in
    `tests/cli/commands/DiffCommand.test.ts`. Both commands now run the same bounded-memory
    standalone reader/analyzer/differ pipeline on foreign artifacts.
-5. The authored Blueprint Hold&Win gap and exact-enumeration gap are described below.
+5. The authored Blueprint Lock & Spin gap and exact-enumeration gap are described below.
 
 ## Known differences / limitations
 

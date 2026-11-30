@@ -69,13 +69,13 @@ const createFreeGamesSessionWithNoNaturalTriggers = (): VideoSlotWithFreeGamesSe
 };
 
 describe("VideoSlotWithBetModesSession", () => {
-    it.each(["hold-flat-modes", "fixed-holdAndWin-modes"])("F1g %s explicit restoration after rejection agrees with fresh restoration", id => {
+    it.each(["lock-flat-modes", "fixed-lockAndSpin-modes"])("F1g %s explicit restoration after rejection agrees with fresh restoration", id => {
         const blueprint = existingMechanicsBlueprint(AUTHORED_MECHANIC_CATALOG.find(row => row.id === id)!);
         blueprint.availableBets = [1e-7, 7.5];
         blueprint.reelStrips = [["C"], ["A"], ["A"]];
         blueprint.wilds = ["C"];
         blueprint.paytable = {A: {3: Number.MAX_VALUE / 2}};
-        blueprint.mechanics!.holdAndWin!.symbolEffects = {C: {kind: "value", amount: 3}};
+        blueprint.mechanics!.lockAndSpin!.symbolEffects = {C: {kind: "value", amount: 3}};
         const game = generatedMechanicsGame(blueprint);
         const session = mechanicsSession(game);
         session.setBet(1e-7);
@@ -91,7 +91,7 @@ describe("VideoSlotWithBetModesSession", () => {
         fresh.setCreditsAmount(credits);
         fresh.fromSessionState(state);
         const serializer = new VideoSlotSessionSerializer();
-        expect(serializer.getRoundData(fresh).holdAndWin?.payout).toBe(3);
+        expect(serializer.getRoundData(fresh).lockAndSpin?.payout).toBe(3);
         expect(fresh.getWinEvaluationResult().getWinComponents()).toHaveLength(1);
         // The command recovery restores this same successful snapshot, then recursively
         // invalidates historical observations. Explicit restoration must be distinct.
@@ -100,7 +100,7 @@ describe("VideoSlotWithBetModesSession", () => {
             expect(session.toSessionState()).toEqual(state);
             expect(session.getWinAmount()).toBe(0);
             expect(session.getWinEvaluationResult().getWinComponents()).toEqual([]);
-            expect(serializer.getRoundData(session).holdAndWin?.payout).toBe(0);
+            expect(serializer.getRoundData(session).lockAndSpin?.payout).toBe(0);
             expect(runtime.execute(entry)).toEqual(saved);
             expect(session.getWinAmount()).toBe(0);
             session.fromSessionState(state);

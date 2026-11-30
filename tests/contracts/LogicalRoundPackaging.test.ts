@@ -144,7 +144,7 @@ describe("logical-round delivery and mathematical boundaries", () => {
         expect(snapshot(session)).toEqual(current);
     });
 
-    it.each(["hold-flat", "hold-flat-modes", "fixed-holdAndWin", "fixed-holdAndWin-modes"].flatMap(id =>
+    it.each(["lock-flat", "lock-flat-modes", "fixed-lockAndSpin", "fixed-lockAndSpin-modes"].flatMap(id =>
         [undefined, "stepwise", "composite"].flatMap(delivery => [false, true].map(prepared => ({id, delivery: delivery as api.SessionCommand["delivery"], prepared}))),
     ))("F1f $id/$delivery prepared=$prepared restores command state without reviving a completed feature", ({id, delivery, prepared}) => {
         const b = existingMechanicsBlueprint(api.AUTHORED_MECHANIC_CATALOG.find(row => row.id === id)!);
@@ -153,7 +153,7 @@ describe("logical-round delivery and mathematical boundaries", () => {
         b.reelStrips = [["C"], ["A"], ["A"]];
         b.wilds = ["C"];
         b.paytable = {A: {3: Number.MAX_VALUE / 2}};
-        b.mechanics!.holdAndWin!.symbolEffects = {C: {kind: "value", amount: 3}};
+        b.mechanics!.lockAndSpin!.symbolEffects = {C: {kind: "value", amount: 3}};
         if (b.mechanics!.jackpot) {
             b.mechanics!.jackpot.pool = {id: "mini", type: "fixed", amount: 10};
             b.mechanics!.jackpot.contribution.percentage = 0;
@@ -169,7 +169,7 @@ describe("logical-round delivery and mathematical boundaries", () => {
         expect(session.getWinAmount()).toBe(expectedWin);
         const serializer = new api.VideoSlotSessionSerializer();
         const settledData = serializer.getRoundData(session);
-        expect(settledData.holdAndWin?.payout).toBe(6);
+        expect(settledData.lockAndSpin?.payout).toBe(6);
         const before = JSON.parse(JSON.stringify(session.toSessionState()));
         const credits = session.getCreditsAmount();
         const reference = mechanicsSession(model);
@@ -178,7 +178,7 @@ describe("logical-round delivery and mathematical boundaries", () => {
         reference.setCreditsAmount(credits);
         // Successful snapshot restoration must keep its legitimate feature payout and award.
         expect(reference.getWinAmount()).toBe(expectedWin);
-        expect(serializer.getRoundData(reference).holdAndWin?.payout).toBe(6);
+        expect(serializer.getRoundData(reference).lockAndSpin?.payout).toBe(6);
         expect(serializer.getRoundData(reference).jackpot?.award).toEqual(settledData.jackpot?.award);
         expect(runtime.execute({kind: "spin", bet: 99})).toMatchObject({status: "invalid-command"});
         expect(serializer.getRoundData(session)).toEqual(settledData);
@@ -206,12 +206,12 @@ describe("logical-round delivery and mathematical boundaries", () => {
             const data = serializer.getRoundData(session);
             expect(data.totalWin).toBe(0);
             expect(data.winningPositions).toEqual([]);
-            expect(data.holdAndWin?.payout).toBe(0);
+            expect(data.lockAndSpin?.payout).toBe(0);
             expect(data.jackpot?.award).toBeUndefined();
             const artifact = api.buildRoundRecordFromSession(session, {roundId: "failed", origin: {game: b.info, pokieVersion: "1.3.0"}});
             expect(artifact.totalWin).toBe(0);
             expect(artifact.wins).toEqual([]);
-            expect(artifact.featureEvents).toContainEqual({type: "holdAndWin", data: expect.objectContaining({payout: 0})});
+            expect(artifact.featureEvents).toContainEqual({type: "lockAndSpin", data: expect.objectContaining({payout: 0})});
             expect(artifact.featureEvents?.find(event => event.type === "jackpot")?.data ?? {}).not.toHaveProperty("award");
             expect(runtime.execute(entry)).toEqual(saved);
             expect(session.getWinAmount()).toBe(0); // Duplicate output cannot revive live observations.

@@ -72,7 +72,7 @@ export function validateDeclaredContinuation(before: Record<string, unknown>, af
         }
         unsupported.push(`${path}.freeGames: grant and win evaluation are absent from the codec.`);
     }
-    if (schema.kind === "hold-and-win") {
+    if (schema.kind === "lock-and-spin") {
         if (before.active === true) {
             require(after.entryBet === before.entryBet, "entryBet", before.entryBet, after.entryBet);
             const prior = before.lockedSymbols as {position: number[]}[];
@@ -125,7 +125,7 @@ export function declaredAccountingOwnership(before: Record<string, unknown>, aft
         if (collection && (Number(before.value) >= collection.threshold || Number(after.value) < Number(before.value))) minimum += collection.payout;
         return {continuation, ...(typeof bet === "number" && bet > 0 ? {bet} : {}), multiplier: 1, complete: false, payout: {minimum}};
     }
-    if (schema.kind === "hold-and-win") {
+    if (schema.kind === "lock-and-spin") {
         const continuation = before.active === true;
         const outcome = after.lastOutcome as {kind: string; payout?: number; baseWinAmount?: number};
         let bet = after.active === true || outcome.kind === "completed" ? after.entryBet : undefined;

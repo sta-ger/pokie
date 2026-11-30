@@ -35,7 +35,7 @@ dev` are local/reference tools, not production infrastructure.
 9. **[Resizable grid](resizable-grid.md)** — growing and shrinking grids between rounds.
 10. **Bet modes** — base, ante and buy-feature runtime semantics. See
  [Supported mechanics](supported-mechanics.md).
-11. **Hold & Win / Lock & Spin** — respin-and-collect mechanics. See
+11. **Lock & Spin** — respin-and-collect mechanics. See
  [Supported mechanics](supported-mechanics.md).
 12. **Jackpots** — fixed, local and progressive pools. See [Supported mechanics](supported-mechanics.md).
 
@@ -93,7 +93,7 @@ dev` are local/reference tools, not production infrastructure.
 | Free spins / bonus rounds | `VideoSlotWithFreeGamesSession` |
 | Grids that grow or shrink | `VideoSlotWithResizableGridSession`, `GridResizeHandling` |
 | Ante bet / buy-feature semantics | `BetMode.runtimeType`, `VideoSlotWithBetModesSession` |
-| Respin-and-collect features | `VideoSlotWithHoldAndWinSession` |
+| Respin-and-collect features | `VideoSlotWithLockAndSpinSession` |
 | Fixed/local/progressive jackpots | `VideoSlotWithJackpotSession` |
 | Bulk RTP testing and target scenarios | `Simulation`, play strategies |
 | Sending round results to a client | network serializers |

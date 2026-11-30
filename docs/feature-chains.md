@@ -70,7 +70,7 @@ paytable awards, while the collection award remains 10.
 | Cascade, respins, collection, all combinations with each other | Yes |
 | Line, ways, cluster evaluation; literal/generated reels and weighted whole sequences | Yes |
 | Standard rectangular geometry, explicit missing/zero payouts, fractional stakes | Yes |
-| Free games, Hold & Win, jackpots, bet modes, screen modifiers, nonstandard geometry with these new rules | Rejected before execution |
+| Free games, Lock & Spin, jackpots, bet modes, screen modifiers, nonstandard geometry with these new rules | Rejected before execution |
 | Opaque generators, custom evaluator callbacks or config subclasses in the bounded connector | Rejected; use a custom session with its own complete codec instead |
 | WASM | Supported through the shared feature runtime |
 | Paid-grid outcome-library / Stake conversion | Rejected before publication |

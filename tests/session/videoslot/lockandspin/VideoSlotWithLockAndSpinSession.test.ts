@@ -5,21 +5,21 @@ import {
     GameBlueprintValidator,
     observeVideoSlotFeatures,
     VideoSlotSessionSerializer,
-    type VideoSlotWithHoldAndWinSessionHandling,
+    type VideoSlotWithLockAndSpinSessionHandling,
     AggregateSimulationRunner,
-    MinimumCountHoldAndWinTrigger,
-    SumWithMultiplierHoldAndWinPayoutAggregator,
+    MinimumCountLockAndSpinTrigger,
+    SumWithMultiplierLockAndSpinPayoutAggregator,
     SymbolsCombination,
-    SymbolSetHoldAndWinCollector,
+    SymbolSetLockAndSpinCollector,
     ValueWinComponent,
-    VideoSlotWithHoldAndWinSession,
+    VideoSlotWithLockAndSpinSession,
     WinEvaluationResult,
     WinningValue,
     type BuildableFromSessionState,
     type ConvertableToSessionState,
-    type HoldAndWinPayoutAggregating,
+    type LockAndSpinPayoutAggregating,
     type VideoSlotSessionHandling,
-    type VideoSlotWithHoldAndWinSessionState,
+    type VideoSlotWithLockAndSpinSessionState,
     type WinningLineDescribing,
 } from "@fromstan/pokie";
 
@@ -29,7 +29,7 @@ import {
 // real VideoSlotSession accounting (debit bet, credit winAmount) closely enough for these tests without
 // needing a full random combinations generator stack. Also implements ConvertableToSessionState/
 // BuildableFromSessionState (capturing just {credits}) so the decorator's own "base?: unknown" nesting
-// convention (see VideoSlotWithHoldAndWinSessionState) has something real to exercise.
+// convention (see VideoSlotWithLockAndSpinSessionState) has something real to exercise.
 class ScriptedFakeVideoSlotSession implements VideoSlotSessionHandling<string>, ConvertableToSessionState<{credits: number}>, BuildableFromSessionState<{credits: number}> {
     private readonly grids: string[][][];
     private readonly wins: number[];
@@ -141,7 +141,7 @@ class ScriptedFakeVideoSlotSession implements VideoSlotSessionHandling<string>, 
     }
 
     public getPaytable(): never {
-        throw new Error("not used by VideoSlotWithHoldAndWinSession tests");
+        throw new Error("not used by VideoSlotWithLockAndSpinSession tests");
     }
 
     public getAvailableSymbols(): string[] {
@@ -177,11 +177,11 @@ class ScriptedFakeVideoSlotSession implements VideoSlotSessionHandling<string>, 
     }
 
     public getLinesDefinitions(): never {
-        throw new Error("not used by VideoSlotWithHoldAndWinSession tests");
+        throw new Error("not used by VideoSlotWithLockAndSpinSession tests");
     }
 
     public getLinesPatterns(): never {
-        throw new Error("not used by VideoSlotWithHoldAndWinSession tests");
+        throw new Error("not used by VideoSlotWithLockAndSpinSession tests");
     }
 }
 
@@ -208,17 +208,17 @@ function fiveSpinScript(): string[][][] {
     return [triggerGrid, allBlank(), respinWithNewCollect, allBlank(), allBlank()];
 }
 
-function createDecorator(baseSession: VideoSlotSessionHandling<string>): VideoSlotWithHoldAndWinSession<string> {
-    return new VideoSlotWithHoldAndWinSession<string>(
+function createDecorator(baseSession: VideoSlotSessionHandling<string>): VideoSlotWithLockAndSpinSession<string> {
+    return new VideoSlotWithLockAndSpinSession<string>(
         baseSession,
         2,
-        new SymbolSetHoldAndWinCollector<string>({C: valueEffect}),
-        new MinimumCountHoldAndWinTrigger<string>(3),
-        new SumWithMultiplierHoldAndWinPayoutAggregator<string>(),
+        new SymbolSetLockAndSpinCollector<string>({C: valueEffect}),
+        new MinimumCountLockAndSpinTrigger<string>(3),
+        new SumWithMultiplierLockAndSpinPayoutAggregator<string>(),
     );
 }
 
-describe("VideoSlotWithHoldAndWinSession", () => {
+describe("VideoSlotWithLockAndSpinSession", () => {
     it("trigger: a base spin landing enough collectible symbols activates the feature and reports a zero stake going forward", () => {
         const base = new ScriptedFakeVideoSlotSession(fiveSpinScript());
         const session = createDecorator(base);
@@ -228,10 +228,10 @@ describe("VideoSlotWithHoldAndWinSession", () => {
 
         session.play();
 
-        expect(session.isHoldAndWinActive()).toBe(true);
-        expect(session.getHoldAndWinRespinsRemaining()).toBe(2);
+        expect(session.isLockAndSpinActive()).toBe(true);
+        expect(session.getLockAndSpinRespinsRemaining()).toBe(2);
         expect(session.getStakeAmount()).toBe(0);
-        expect(session.getSimulationCategory()).toBe("holdAndWin");
+        expect(session.getSimulationCategory()).toBe("lockAndSpin");
     });
 
     it("locking: respins render accumulated locked positions on top of the freshly generated grid via getSymbolsCombination()", () => {
@@ -253,11 +253,11 @@ describe("VideoSlotWithHoldAndWinSession", () => {
 
         session.play(); // trigger, respins = 2
         session.play(); // blank, respins = 1
-        expect(session.getHoldAndWinRespinsRemaining()).toBe(1);
+        expect(session.getLockAndSpinRespinsRemaining()).toBe(1);
 
         session.play(); // new collect at (0,1), respins reset to 2
-        expect(session.getHoldAndWinRespinsRemaining()).toBe(2);
-        expect(session.getLockedHoldAndWinSymbols()).toHaveLength(4);
+        expect(session.getLockAndSpinRespinsRemaining()).toBe(2);
+        expect(session.getLockedSpinSymbols()).toHaveLength(4);
     });
 
     it("termination and payout: the feature completes once respins run out, pays out the aggregated locked value once, and reverts to a normal paid spin", () => {
@@ -269,9 +269,9 @@ describe("VideoSlotWithHoldAndWinSession", () => {
             session.play();
         }
 
-        expect(session.isHoldAndWinActive()).toBe(false);
-        expect(session.getHoldAndWinRespinsRemaining()).toBe(0);
-        expect(session.getHoldAndWinPayout()).toBe(40); // 4 locked C's * 10 each
+        expect(session.isLockAndSpinActive()).toBe(false);
+        expect(session.getLockAndSpinRespinsRemaining()).toBe(0);
+        expect(session.getLockAndSpinPayout()).toBe(40); // 4 locked C's * 10 each
         // 5 spins total (1 charged trigger + 4 free respins) plus the aggregated payout.
         expect(session.getCreditsAmount()).toBe(creditsBeforeFeature - 1 + 40);
         expect(session.getStakeAmount()).toBe(session.getBet());
@@ -286,9 +286,9 @@ describe("VideoSlotWithHoldAndWinSession", () => {
         live.play(); // blank respin
         live.play(); // new collect, respins reset
 
-        const captured: VideoSlotWithHoldAndWinSessionState<string> = live.toSessionState();
+        const captured: VideoSlotWithLockAndSpinSessionState<string> = live.toSessionState();
         // Only the trigger spin ever actually charges (499); every respin since restores credits to their
-        // pre-play value before this handler's own logic runs (see HoldAndWinRoundHandler), so credits stay
+        // pre-play value before this handler's own logic runs (see LockAndSpinRoundHandler), so credits stay
         // pinned at 499 through both of the two respins played so far.
         expect(captured.base).toEqual({credits: 499});
 
@@ -296,16 +296,16 @@ describe("VideoSlotWithHoldAndWinSession", () => {
         const restored = createDecorator(restoredBase);
         restored.fromSessionState(captured);
 
-        expect(restored.isHoldAndWinActive()).toBe(true);
-        expect(restored.getHoldAndWinRespinsRemaining()).toBe(2);
-        expect(restored.getLockedHoldAndWinSymbols()).toEqual(live.getLockedHoldAndWinSymbols());
+        expect(restored.isLockAndSpinActive()).toBe(true);
+        expect(restored.getLockAndSpinRespinsRemaining()).toBe(2);
+        expect(restored.getLockedSpinSymbols()).toEqual(live.getLockedSpinSymbols());
         expect(restored.getCreditsAmount()).toBe(499); // nested base state actually restored, not the fresh session's own 0
 
         restored.play(); // blank respin (grids[3]) — respins 2 -> 1
         restored.play(); // blank respin (grids[4]) — respins 1 -> 0, completes
 
-        expect(restored.isHoldAndWinActive()).toBe(false);
-        expect(restored.getHoldAndWinPayout()).toBe(40);
+        expect(restored.isLockAndSpinActive()).toBe(false);
+        expect(restored.getLockAndSpinPayout()).toBe(40);
     });
 
     it("deterministic replay: capturing mid-feature and resuming on a fresh instance reproduces the exact same final outcome as an uninterrupted run", () => {
@@ -328,8 +328,8 @@ describe("VideoSlotWithHoldAndWinSession", () => {
         sessionC.play();
         sessionC.play();
 
-        expect(sessionC.getLockedHoldAndWinSymbols()).toEqual(sessionA.getLockedHoldAndWinSymbols());
-        expect(sessionC.getHoldAndWinPayout()).toBe(sessionA.getHoldAndWinPayout());
+        expect(sessionC.getLockedSpinSymbols()).toEqual(sessionA.getLockedSpinSymbols());
+        expect(sessionC.getLockAndSpinPayout()).toBe(sessionA.getLockAndSpinPayout());
         expect(sessionC.getCreditsAmount()).toBe(sessionA.getCreditsAmount());
     });
 
@@ -344,20 +344,20 @@ describe("VideoSlotWithHoldAndWinSession", () => {
         fillGrid[2][1] = "C";
 
         const base = new ScriptedFakeVideoSlotSession([triggerGrid, fillGrid], {credits: 1000, bet: 1});
-        const session = new VideoSlotWithHoldAndWinSession<string>(
+        const session = new VideoSlotWithLockAndSpinSession<string>(
             base,
             10, // generous respins — board-full must win the race, not respin exhaustion
-            new SymbolSetHoldAndWinCollector<string>({C: valueEffect}),
-            new MinimumCountHoldAndWinTrigger<string>(3),
-            new SumWithMultiplierHoldAndWinPayoutAggregator<string>(),
+            new SymbolSetLockAndSpinCollector<string>({C: valueEffect}),
+            new MinimumCountLockAndSpinTrigger<string>(3),
+            new SumWithMultiplierLockAndSpinPayoutAggregator<string>(),
         );
 
         session.play();
         session.play();
 
-        expect(session.isHoldAndWinActive()).toBe(false);
-        expect(session.getLockedHoldAndWinSymbols()).toHaveLength(6);
-        expect(session.getHoldAndWinPayout()).toBe(60);
+        expect(session.isLockAndSpinActive()).toBe(false);
+        expect(session.getLockedSpinSymbols()).toHaveLength(6);
+        expect(session.getLockAndSpinPayout()).toBe(60);
     });
 
     describe("outcome stabilization: getWinAmount()/getWinEvaluationResult() reflect what was actually paid", () => {
@@ -368,7 +368,7 @@ describe("VideoSlotWithHoldAndWinSession", () => {
 
             session.play();
 
-            expect(session.isHoldAndWinActive()).toBe(true); // feature started, but didn't complete this round
+            expect(session.isLockAndSpinActive()).toBe(true); // feature started, but didn't complete this round
             expect(session.getWinAmount()).toBe(15);
             expect(session.getCreditsAmount()).toBe(creditsBefore - session.getBet() + 15);
         });
@@ -386,7 +386,7 @@ describe("VideoSlotWithHoldAndWinSession", () => {
             expect(session.getCreditsAmount()).toBe(creditsAfterTrigger); // zero-stake round, credits delta === getWinAmount() === 0
         });
 
-        it("the completing respin returns the aggregated Hold & Win payout via getWinAmount(), with a coherent win breakdown whose own total matches", () => {
+        it("the completing respin returns the aggregated Lock & Spin payout via getWinAmount(), with a coherent win breakdown whose own total matches", () => {
             const base = new ScriptedFakeVideoSlotSession(fiveSpinScript(), {credits: 1000, bet: 1});
             const session = createDecorator(base);
             for (let i = 0; i < 4; i++) {
@@ -396,7 +396,7 @@ describe("VideoSlotWithHoldAndWinSession", () => {
 
             session.play(); // 5th spin: respins exhausted, completes with payout 40
 
-            expect(session.isHoldAndWinActive()).toBe(false);
+            expect(session.isLockAndSpinActive()).toBe(false);
             expect(session.getWinAmount()).toBe(40);
             expect(session.getWinEvaluationResult().getTotalWin()).toBe(40);
             expect(session.getCreditsAmount()).toBe(creditsBeforeFinalRespin + 40); // zero-stake round: credits delta === getWinAmount()
@@ -414,8 +414,8 @@ describe("VideoSlotWithHoldAndWinSession", () => {
 
             session.play();
 
-            expect(session.isHoldAndWinActive()).toBe(false); // completed within the same, single triggering spin
-            expect(session.getHoldAndWinPayout()).toBe(60); // 6 locked C's * 10 each
+            expect(session.isLockAndSpinActive()).toBe(false); // completed within the same, single triggering spin
+            expect(session.getLockAndSpinPayout()).toBe(60); // 6 locked C's * 10 each
             expect(session.getWinAmount()).toBe(25 + 60);
             expect(session.getWinEvaluationResult().getTotalWin()).toBe(25 + 60);
             expect(session.getCreditsAmount()).toBe(creditsBefore - session.getBet() + 85);
@@ -452,8 +452,8 @@ describe("VideoSlotWithHoldAndWinSession", () => {
                 session.play();
             }
 
-            expect(session.isHoldAndWinActive()).toBe(false);
-            expect(session.getHoldAndWinPayout()).toBe(40);
+            expect(session.isLockAndSpinActive()).toBe(false);
+            expect(session.getLockAndSpinPayout()).toBe(40);
             expect(session.getWinningLines()).toEqual({});
             expect(session.getLinesWinning()).toBe(0);
         });
@@ -469,7 +469,7 @@ describe("VideoSlotWithHoldAndWinSession", () => {
 
             session.play();
 
-            expect(session.isHoldAndWinActive()).toBe(false);
+            expect(session.isLockAndSpinActive()).toBe(false);
             expect(session.getLinesWinning()).toBe(12);
             expect(Object.keys(session.getWinningLines())).toEqual(["L1"]);
         });
@@ -483,19 +483,19 @@ describe("VideoSlotWithHoldAndWinSession", () => {
         const base = new ScriptedFakeVideoSlotSession([triggerGrid, allBlank()], {credits: 1000, bet: 1});
         // A payout deliberately unrelated to rawSum/3 — forces genuinely uneven proportional shares
         // (10/30 * 100 = 33.333... repeating) rather than a suspiciously round number.
-        const fixedPayoutAggregator: HoldAndWinPayoutAggregating<string> = {aggregate: () => 100};
-        const session = new VideoSlotWithHoldAndWinSession<string>(
+        const fixedPayoutAggregator: LockAndSpinPayoutAggregating<string> = {aggregate: () => 100};
+        const session = new VideoSlotWithLockAndSpinSession<string>(
             base,
             1,
-            new SymbolSetHoldAndWinCollector<string>({C: valueEffect}),
-            new MinimumCountHoldAndWinTrigger<string>(3),
+            new SymbolSetLockAndSpinCollector<string>({C: valueEffect}),
+            new MinimumCountLockAndSpinTrigger<string>(3),
             fixedPayoutAggregator,
         );
 
         session.play(); // trigger, 1 respin granted
         session.play(); // blank respin -> respins exhausted -> completes, payout 100
 
-        expect(session.getHoldAndWinPayout()).toBe(100);
+        expect(session.getLockAndSpinPayout()).toBe(100);
         const components = session.getWinEvaluationResult().getWinComponents();
         expect(components).toHaveLength(3);
         const total = components.reduce((sum, component) => sum + component.getWinAmount(), 0);
@@ -509,7 +509,7 @@ describe("VideoSlotWithHoldAndWinSession", () => {
         expect(components[2].getWinAmount()).not.toBe(components[0].getWinAmount());
     });
 
-    it("completion payout is attributed to the AggregateSimulationRunner breakdown's 'holdAndWin' category and counted in overall RTP, exactly once, at the round it actually completed", () => {
+    it("completion payout is attributed to the AggregateSimulationRunner breakdown's 'lockAndSpin' category and counted in overall RTP, exactly once, at the round it actually completed", () => {
         const base = new ScriptedFakeVideoSlotSession(fiveSpinScript(), {credits: 1000, bet: 1, wins: [15, 0, 0, 0, 0]});
         const session = createDecorator(base);
 
@@ -522,13 +522,13 @@ describe("VideoSlotWithHoldAndWinSession", () => {
         expect(breakdown).toBeDefined();
         expect(breakdown?.base).toMatchObject({rounds: 1, totalWin: 15});
         // 4 respins total: 3 pay nothing (suppressed), the 4th (round 5) pays the aggregated 40.
-        expect(breakdown?.holdAndWin).toMatchObject({rounds: 4, totalWin: 40, hitFrequency: 0.25});
+        expect(breakdown?.lockAndSpin).toMatchObject({rounds: 4, totalWin: 40, hitFrequency: 0.25});
     });
 });
 
-describe("canonical HoldAndWin continuation", () => {
+describe("canonical LockAndSpin continuation", () => {
     it.each([0.05, 7.5, 1e-7])("binds values to entry bet %s through fresh-instance restoration and direct bet changes", bet => {
-        const b = existingMechanicsBlueprint(AUTHORED_MECHANIC_CATALOG.find(row => row.id === "hold-bet")!);
+        const b = existingMechanicsBlueprint(AUTHORED_MECHANIC_CATALOG.find(row => row.id === "lock-bet")!);
         b.reelStrips = [["C"], ["A"], ["A"]];
         const game = generatedMechanicsGame(b),
             first = mechanicsSession(game);
@@ -556,7 +556,7 @@ describe("canonical HoldAndWin continuation", () => {
     });
 
     it("rejects corrupt locks, denomination and nested RNG without changing the live state", () => {
-        const b = existingMechanicsBlueprint(AUTHORED_MECHANIC_CATALOG.find(row => row.id === "hold-flat")!);
+        const b = existingMechanicsBlueprint(AUTHORED_MECHANIC_CATALOG.find(row => row.id === "lock-flat")!);
         b.reelStrips = [["C"], ["A"], ["A"]];
         const session = mechanicsSession(generatedMechanicsGame(b));
         session.play();
@@ -578,8 +578,8 @@ describe("canonical HoldAndWin continuation", () => {
 });
 
 
-describe("HoldAndWin synchronous rollback", () => {
-    const compositions = ["hold-flat", "hold-flat-modes", "fixed-holdAndWin", "fixed-holdAndWin-modes"];
+describe("LockAndSpin synchronous rollback", () => {
+    const compositions = ["lock-flat", "lock-flat-modes", "fixed-lockAndSpin", "fixed-lockAndSpin-modes"];
     function fixture(id: string, overflowingBase = false) {
         const b = existingMechanicsBlueprint(AUTHORED_MECHANIC_CATALOG.find(row => row.id === id)!);
         b.reelStrips = [["C"], ["A"], ["A"]];
@@ -588,7 +588,7 @@ describe("HoldAndWin synchronous rollback", () => {
             b.rows = 2;
             b.wilds = ["C"];
             b.paytable = {A: {3: Number.MAX_VALUE}};
-            b.mechanics!.holdAndWin!.symbolEffects = {C: {kind: "value", amount: 3}};
+            b.mechanics!.lockAndSpin!.symbolEffects = {C: {kind: "value", amount: 3}};
         }
         if (b.mechanics!.jackpot) {
             b.mechanics!.jackpot.contribution.percentage = 0;
@@ -600,33 +600,33 @@ describe("HoldAndWin synchronous rollback", () => {
         expect(new GameBlueprintValidator().validate(b).filter(issue => issue.severity === "error")).toEqual([]);
         const game = generatedMechanicsGame(b);
         const create = () => {
-            const session = mechanicsSession(game) as ReturnType<typeof mechanicsSession> & VideoSlotWithHoldAndWinSessionHandling;
+            const session = mechanicsSession(game) as ReturnType<typeof mechanicsSession> & VideoSlotWithLockAndSpinSessionHandling;
             if (b.betModes) session.setBetMode!("ante");
             return session;
         };
         return {b, create};
     }
-    function expectNoPayout(session: VideoSlotWithHoldAndWinSessionHandling, b: ReturnType<typeof existingMechanicsBlueprint>) {
+    function expectNoPayout(session: VideoSlotWithLockAndSpinSessionHandling, b: ReturnType<typeof existingMechanicsBlueprint>) {
         expect(session.getWinAmount()).toBe(0);
         expect(session.getWinEvaluationResult().getWinComponents()).toEqual([]);
         expect(session.getWinningLines()).toEqual({});
         expect(session.getWinningScatters()).toEqual({});
         expect(session.getLinesWinning()).toBe(0);
         expect(session.getScattersWinning()).toBe(0);
-        expect(session.getHoldAndWinPayout()).toBe(0);
-        expect(session.getHoldAndWinLastRoundOutcome()).toEqual({kind: "ordinary"});
+        expect(session.getLockAndSpinPayout()).toBe(0);
+        expect(session.getLockAndSpinLastRoundOutcome()).toEqual({kind: "ordinary"});
         const data = new VideoSlotSessionSerializer().getRoundData(session);
         expect(data.totalWin).toBe(0);
         expect(data.winningPositions).toEqual([]);
-        expect(data.holdAndWin!.payout).toBe(0);
+        expect(data.lockAndSpin!.payout).toBe(0);
         expect(data.jackpot?.award).toBeUndefined();
         const artifact = buildRoundRecordFromSession(session, {roundId: "rejected", origin: {game: b.info, pokieVersion: "1.3.0"}});
         expect(artifact.totalWin).toBe(0);
         expect(artifact.wins).toEqual([]);
-        expect(artifact.featureEvents).toContainEqual({type: "holdAndWin", data: expect.objectContaining({payout: 0})});
+        expect(artifact.featureEvents).toContainEqual({type: "lockAndSpin", data: expect.objectContaining({payout: 0})});
     }
 
-    it.each(["fixed-holdAndWin", "fixed-holdAndWin-modes"])("F1e %s outer jackpot rejection cannot grant a free continuation", id => {
+    it.each(["fixed-lockAndSpin", "fixed-lockAndSpin-modes"])("F1e %s outer jackpot rejection cannot grant a free continuation", id => {
         const {b, create} = fixture(id);
         const session = create();
         session.setCreditsAmount(Number.MAX_VALUE);
@@ -636,10 +636,10 @@ describe("HoldAndWin synchronous rollback", () => {
             expect(() => session.play()).toThrow("Jackpot payout or balance overflow");
             expect(session.toSessionState()).toEqual(before);
             expect(session.getCreditsAmount()).toBe(Number.MAX_VALUE);
-            expect(session.isHoldAndWinActive()).toBe(false);
-            expect(session.getLockedHoldAndWinSymbols()).toEqual([]);
-            expect(session.getHoldAndWinRespinsRemaining()).toBe(0);
-            expect(session.getHoldAndWinEntryBet?.()).toBe(0);
+            expect(session.isLockAndSpinActive()).toBe(false);
+            expect(session.getLockedSpinSymbols()).toEqual([]);
+            expect(session.getLockAndSpinRespinsRemaining()).toBe(0);
+            expect(session.getLockAndSpinEntryBet?.()).toBe(0);
             expect(session.getStakeAmount()).toBe(stake);
             expectNoPayout(session, b);
         }
@@ -648,8 +648,8 @@ describe("HoldAndWin synchronous rollback", () => {
         for (const candidate of [session, restored]) {
             candidate.setCreditsAmount(10000);
             candidate.play();
-            expect(candidate.isHoldAndWinActive()).toBe(true);
-            expect(candidate.getHoldAndWinEntryBet?.()).toBe(0.05);
+            expect(candidate.isLockAndSpinActive()).toBe(true);
+            expect(candidate.getLockAndSpinEntryBet?.()).toBe(0.05);
             expect(candidate.getStakeAmount()).toBe(0);
             expect(observeVideoSlotFeatures(candidate).jackpot!.statistics.mini.awardCount).toBe(1);
         }
@@ -658,7 +658,7 @@ describe("HoldAndWin synchronous rollback", () => {
         expect(session.getWinEvaluationResult()).toEqual(restored.getWinEvaluationResult());
     });
 
-    it.each(["fixed-holdAndWin", "fixed-holdAndWin-modes"].flatMap(id => ["active", "completed"].map(phase => ({id, phase}))))("F1e $id outer settlement restores a pre-call $phase feature", ({id, phase}) => {
+    it.each(["fixed-lockAndSpin", "fixed-lockAndSpin-modes"].flatMap(id => ["active", "completed"].map(phase => ({id, phase}))))("F1e $id outer settlement restores a pre-call $phase feature", ({id, phase}) => {
         const {b, create} = fixture(id);
         const setupBlueprint = JSON.parse(JSON.stringify(b));
         Reflect.deleteProperty(setupBlueprint.mechanics, "jackpot");
@@ -673,10 +673,10 @@ describe("HoldAndWin synchronous rollback", () => {
         expect(() => session.play()).toThrow("Jackpot payout or balance overflow");
         expect(session.toSessionState()).toEqual(before);
         expect(session.getCreditsAmount()).toBe(Number.MAX_VALUE);
-        expect(session.isHoldAndWinActive()).toBe(phase === "active");
-        expect(session.getLockedHoldAndWinSymbols()).toEqual(observeVideoSlotFeatures(setup).holdAndWin!.locks);
-        expect(session.getHoldAndWinRespinsRemaining()).toBe(phase === "active" ? 2 : 0);
-        expect(session.getHoldAndWinEntryBet?.()).toBe(0.05);
+        expect(session.isLockAndSpinActive()).toBe(phase === "active");
+        expect(session.getLockedSpinSymbols()).toEqual(observeVideoSlotFeatures(setup).lockAndSpin!.locks);
+        expect(session.getLockAndSpinRespinsRemaining()).toBe(phase === "active" ? 2 : 0);
+        expect(session.getLockAndSpinEntryBet?.()).toBe(0.05);
         expectNoPayout(session, b);
         const restored = create();
         restored.fromSessionState(before);
@@ -695,7 +695,7 @@ describe("HoldAndWin synchronous rollback", () => {
         const session = create();
         session.setBet(1e-7);
         session.play();
-        expect(session.isHoldAndWinActive()).toBe(true);
+        expect(session.isLockAndSpinActive()).toBe(true);
         const before = JSON.parse(JSON.stringify(session.toSessionState()));
         session.setBet(1);
         session.setCreditsAmount(0);
@@ -703,10 +703,10 @@ describe("HoldAndWin synchronous rollback", () => {
             expect(() => session.play()).toThrow(/overflow/);
             expect(session.getCreditsAmount()).toBe(0);
             expect(session.toSessionState()).toEqual(before);
-            expect(session.isHoldAndWinActive()).toBe(true);
-            expect(session.getHoldAndWinEntryBet?.()).toBe(1e-7);
-            expect(session.getHoldAndWinRespinsRemaining()).toBe(2);
-            expect(session.getLockedHoldAndWinSymbols()).toHaveLength(2);
+            expect(session.isLockAndSpinActive()).toBe(true);
+            expect(session.getLockAndSpinEntryBet?.()).toBe(1e-7);
+            expect(session.getLockAndSpinRespinsRemaining()).toBe(2);
+            expect(session.getLockedSpinSymbols()).toHaveLength(2);
             expect(session.getStakeAmount()).toBe(0);
             expectNoPayout(session, b);
         }
@@ -716,12 +716,12 @@ describe("HoldAndWin synchronous rollback", () => {
             candidate.setBet(1e-7);
             candidate.setCreditsAmount(0);
             candidate.play();
-            expect(candidate.getHoldAndWinRespinsRemaining()).toBe(1);
+            expect(candidate.getLockAndSpinRespinsRemaining()).toBe(1);
             expect(candidate.getCreditsAmount()).toBe(0);
             candidate.play();
             expect(candidate.getWinAmount()).toBe(6);
             expect(candidate.getCreditsAmount()).toBe(6);
-            expect(candidate.isHoldAndWinActive()).toBe(false);
+            expect(candidate.isLockAndSpinActive()).toBe(false);
         }
         expect(session.toSessionState()).toEqual(restored.toSessionState());
         expect(session.getWinEvaluationResult()).toEqual(restored.getWinEvaluationResult());
@@ -733,7 +733,7 @@ describe("HoldAndWin synchronous rollback", () => {
         session.setBet(1e-7);
         for (let step = 0; step < 3; step++) session.play();
         expect(session.getWinAmount()).toBe(6);
-        expect(session.getHoldAndWinPayout()).toBe(6);
+        expect(session.getLockAndSpinPayout()).toBe(6);
         const before = JSON.parse(JSON.stringify(session.toSessionState()));
         const credits = session.getCreditsAmount();
         const restored = create();
@@ -742,7 +742,7 @@ describe("HoldAndWin synchronous rollback", () => {
         expect(() => session.play()).toThrow(/overflow/);
         expect(session.toSessionState()).toEqual(before);
         expect(session.getCreditsAmount()).toBe(credits);
-        expect(session.isHoldAndWinActive()).toBe(false);
+        expect(session.isLockAndSpinActive()).toBe(false);
         expectNoPayout(session, b);
         session.setCreditsAmount(0);
         session.play(); // An unaffordable paid spin cannot revive the retained completion.
@@ -751,8 +751,8 @@ describe("HoldAndWin synchronous rollback", () => {
             candidate.setBet(1e-7);
             candidate.setCreditsAmount(10000);
             candidate.play();
-            expect(candidate.isHoldAndWinActive()).toBe(true);
-            expect(candidate.getHoldAndWinPayout()).toBe(0);
+            expect(candidate.isLockAndSpinActive()).toBe(true);
+            expect(candidate.getLockAndSpinPayout()).toBe(0);
         }
         expect(session.toSessionState()).toEqual(restored.toSessionState());
         expect(session.getCreditsAmount()).toBe(restored.getCreditsAmount());
@@ -766,13 +766,13 @@ describe("HoldAndWin synchronous rollback", () => {
             if (reject) throw new Error("custom payout rejection");
             return 6;
         });
-        const session = new VideoSlotWithHoldAndWinSession(base, 2, new SymbolSetHoldAndWinCollector({C: {kind: "value", amount: 6}}), new MinimumCountHoldAndWinTrigger(1), {aggregate});
+        const session = new VideoSlotWithLockAndSpinSession(base, 2, new SymbolSetLockAndSpinCollector({C: {kind: "value", amount: 6}}), new MinimumCountLockAndSpinTrigger(1), {aggregate});
         const before = session.toSessionState();
         expect(session.isSessionStateRestorable()).toBe(false);
         expect(() => session.play()).toThrow("custom payout rejection");
         expect(session.toSessionState()).toEqual(before);
         expect(session.getCreditsAmount()).toBe(10);
-        expect(session.isHoldAndWinActive()).toBe(false);
+        expect(session.isLockAndSpinActive()).toBe(false);
         reject = false;
         session.play();
         expect(session.getWinAmount()).toBe(6);
@@ -782,13 +782,13 @@ describe("HoldAndWin synchronous rollback", () => {
     it.each(["payout", "balance", "combined-win"])("rejects nonfinite feature %s before completion commits", failure => {
         const base = new ScriptedFakeVideoSlotSession([[["C"]]], {credits: failure === "balance" ? Number.MAX_VALUE : 10, wins: [failure === "combined-win" ? Number.MAX_VALUE : 0]});
         if (failure === "combined-win") jest.spyOn(base, "play").mockImplementation(() => base.setCreditsAmount(0));
-        const session = new VideoSlotWithHoldAndWinSession(base, 2, new SymbolSetHoldAndWinCollector({C: {kind: "value", amount: 6}}), new MinimumCountHoldAndWinTrigger(1), {aggregate: () => failure === "payout" ? Infinity : Number.MAX_VALUE});
+        const session = new VideoSlotWithLockAndSpinSession(base, 2, new SymbolSetLockAndSpinCollector({C: {kind: "value", amount: 6}}), new MinimumCountLockAndSpinTrigger(1), {aggregate: () => failure === "payout" ? Infinity : Number.MAX_VALUE});
         const before = session.toSessionState();
         const credits = session.getCreditsAmount();
-        expect(() => session.play()).toThrow("HoldAndWin payout or balance overflow");
+        expect(() => session.play()).toThrow("LockAndSpin payout or balance overflow");
         expect(session.toSessionState()).toEqual(before);
         expect(session.getCreditsAmount()).toBe(credits);
-        expect(session.getHoldAndWinPayout()).toBe(0);
+        expect(session.getLockAndSpinPayout()).toBe(0);
         expect(session.getWinAmount()).toBe(0);
     });
 });

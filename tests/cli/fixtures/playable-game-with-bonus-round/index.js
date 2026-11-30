@@ -3,7 +3,7 @@
 // directly (getSimulationCategory()) instead of StakeAmountDetermining — every 7th round is an
 // explicitly declared "bonus" round. There's no free-games mechanic here at all; "bonus" is just a
 // label the session hands AggregateSimulationRunner for round r before r is played, same as a real
-// game might label a pick-me bonus, a hold-and-win respin, or a jackpot round it doesn't want lumped
+// game might label a pick-me bonus, a lock-and-spin respin, or a jackpot round it doesn't want lumped
 // into "base". A plain hand-rolled session (not VideoSlotSession) is used deliberately, to show the
 // contract works for any GameSessionHandling, not just video slots.
 module.exports = {

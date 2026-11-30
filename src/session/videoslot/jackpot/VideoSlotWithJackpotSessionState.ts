@@ -13,7 +13,7 @@ import type {JackpotPoolStatisticsSnapshot} from "../../JackpotStatisticsSnapsho
 // deliberately-not-serialized shared/progressive pool simply never appears here. Absent entirely when none
 // of the configured pools support capture at all. "base" nests whatever the wrapped session's own
 // toSessionState() produced, the same "base?: unknown" convention
-// VideoSlotWithBetModesSession/VideoSlotWithHoldAndWinSession already use, so this decorator composes
+// VideoSlotWithBetModesSession/VideoSlotWithLockAndSpinSession already use, so this decorator composes
 // correctly regardless of what it wraps or what wraps it.
 //
 // "awardCount"/"totalAwarded": deprecated, additive-only remnants of this type's previous flat shape (before

@@ -7,7 +7,7 @@ guide, not a certification.
 | Family | Support |
 | --- | --- |
 | Free games and retriggers | Zero and additive grants, retrigger policies and free-game session state — see [free games](free-games.md). |
-| Hold&Win | Flat and entry-bet awards, lock coordinates, reset and exhaustion — see [game session](game-session.md). |
+| Lock & Spin | Flat and entry-bet awards, lock coordinates, reset and exhaustion — see [game session](game-session.md). |
 | Jackpots | Fixed and accumulating pools, contribution, award and reset — see [game session](game-session.md). |
 | Bet modes | Base, ante and explicit purchase status — see [game session](game-session.md). |
 | Screen modifiers and wild variants | Expanding, sticky, restricted, multiplier, transform and reel rules — see [authored wilds](math-modeling.md#authored-wilds-and-screen-modifiers). |

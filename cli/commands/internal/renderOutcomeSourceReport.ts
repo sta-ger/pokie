@@ -42,7 +42,7 @@ function analysisHeading(report: OutcomeSourceProjectReport): string {
 }
 
 function scopeNote(): string {
-    return "Outcome weights describe one paid entry spin; feature payouts that settle in later rounds (free games, respins, Hold & Win and similar) are outside this source and must be analysed separately.";
+    return "Outcome weights describe one paid entry spin; feature payouts that settle in later rounds (free games, respins, Lock & Spin and similar) are outside this source and must be analysed separately.";
 }
 
 function coverageRows(report: OutcomeSourceProjectReport): string[] {

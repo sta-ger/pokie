@@ -173,7 +173,7 @@ CI should also require the optional deeper feature check to reach a proof.
 `pokie` opens a local web app for designing a game, building outputs, running simulations, replaying
 rounds and playing a game in-process. The guided design covers line, ways and cluster win models, and
 its **Mechanics** section holds free games, weighted bonuses, cascades, respins, collection, wild
-modifiers, Hold & Win and jackpots. Projects can duplicate a saved game design with a fresh Game id,
+modifiers, Lock & Spin and jackpots. Projects can duplicate a saved game design with a fresh Game id,
 and a saved design can reopen in the full editor for PAR import and write back to the same project.
 The full editor can uniformly scale the paytable to a 90–98% target with an explicit paid-spin or
 whole-round scope, shows exact before/after shape metrics, and can keep the result as a separate

@@ -138,7 +138,7 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
             // Editing must be a round trip, not a rebuild: start from every field the loaded blueprint
             // already carried, then replace only the fields this wizard actually asked about. This keeps
             // metadata such as info.description/info.author, top-level declarations such as betModes, and
-            // mechanics the wizard has no question for (cascade/holdAndWin/jackpot/respins/collection/
+            // mechanics the wizard has no question for (cascade/lockAndSpin/jackpot/respins/collection/
             // modifiers) intact. A field the wizard cannot edit is preserved or left for the canonical
             // validator to reject, never silently deleted.
             const preserved: Record<string, unknown> = editing ? {...this.defaults} : {};
@@ -637,7 +637,7 @@ export class GameBlueprintWizard implements GameBlueprintWizarding {
     //
     // Editing merges into the loaded mechanics object instead of replacing it. The wizard owns only
     // freeGames.scatterSymbol/awardsByCount; maxFreeGames, retriggerPolicy, and every other mechanic
-    // (cascade/holdAndWin/jackpot/respins/collection/modifiers) must survive an Enter-only edit.
+    // (cascade/lockAndSpin/jackpot/respins/collection/modifiers) must survive an Enter-only edit.
     private async askMechanics(prompt: PromptAdapting, scatters: string[], editing?: boolean): Promise<GameBlueprintMechanics | undefined> {
         const existingMechanics = editing ? this.defaults.mechanics : undefined;
         if (scatters.length === 0) {

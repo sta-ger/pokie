@@ -1,14 +1,14 @@
-import type {HoldAndWinPayoutAggregating} from "./HoldAndWinPayoutAggregating.js";
-import type {LockedHoldAndWinSymbol} from "./LockedHoldAndWinSymbol.js";
+import type {LockAndSpinPayoutAggregating} from "./LockAndSpinPayoutAggregating.js";
+import type {LockedSpinSymbol} from "./LockedSpinSymbol.js";
 
-// The common real-world Hold & Win payout rule: sum every locked "value" symbol's own amount, then
+// The common real-world Lock & Spin payout rule: sum every locked "value" symbol's own amount, then
 // multiply that sum by the product of every locked "multiplier" symbol's own factor (an empty/absent
 // multiplier set leaves the sum unscaled — multiplying by 1, not 0). "amountsAreBetMultiples" mirrors
 // ValueWinCalculator's own convention (positions.length * valuePerSymbol * bet) — set it true to interpret
 // each "value" amount as a multiple of the triggering bet rather than a flat credit amount; defaults to
 // false (flat credits), the simpler and more common real-world convention for a coin-value symbol's own
 // displayed amount.
-export class SumWithMultiplierHoldAndWinPayoutAggregator<T extends string | number | symbol = string> implements HoldAndWinPayoutAggregating<T> {
+export class SumWithMultiplierLockAndSpinPayoutAggregator<T extends string | number | symbol = string> implements LockAndSpinPayoutAggregating<T> {
     private readonly amountsAreBetMultiples: boolean;
 
     constructor(amountsAreBetMultiples = false) {
@@ -16,10 +16,10 @@ export class SumWithMultiplierHoldAndWinPayoutAggregator<T extends string | numb
     }
 
     public isStatelessForSessionRestoration(): boolean {
-        return this.constructor === SumWithMultiplierHoldAndWinPayoutAggregator;
+        return this.constructor === SumWithMultiplierLockAndSpinPayoutAggregator;
     }
 
-    public aggregate(lockedSymbols: readonly LockedHoldAndWinSymbol<T>[], bet: number): number {
+    public aggregate(lockedSymbols: readonly LockedSpinSymbol<T>[], bet: number): number {
         let sum = 0;
         let multiplier = 1;
         for (const locked of lockedSymbols) {

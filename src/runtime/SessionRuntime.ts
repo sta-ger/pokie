@@ -65,9 +65,9 @@ export class SessionRuntime implements SessionRuntimeHandling {
 
     /** The executable progress authority is shared by restore, retry and settlement recovery. */
     public static validateLogicalRoundProgress(session: GameSessionHandling, round: LogicalRound): void {
-        const charged = session as {getChargedBetModeId?: () => string | undefined; isHoldAndWinActive?: () => boolean; getHoldAndWinEntryBet?: () => number; getHoldAndWinLastRoundOutcome?: () => {kind: string}};
+        const charged = session as {getChargedBetModeId?: () => string | undefined; isLockAndSpinActive?: () => boolean; getLockAndSpinEntryBet?: () => number; getLockAndSpinLastRoundOutcome?: () => {kind: string}};
         if (round.mode !== undefined && typeof charged.getChargedBetModeId === "function" && charged.getChargedBetModeId() !== round.mode) throw new Error("Charged bet mode differs from retained entry attribution.");
-        if ((charged.isHoldAndWinActive?.() || charged.getHoldAndWinLastRoundOutcome?.().kind === "completed") && charged.getHoldAndWinEntryBet?.() !== round.bet) throw new Error("HoldAndWin entry denomination differs from retained logical entry.");
+        if ((charged.isLockAndSpinActive?.() || charged.getLockAndSpinLastRoundOutcome?.().kind === "completed") && charged.getLockAndSpinEntryBet?.() !== round.bet) throw new Error("LockAndSpin entry denomination differs from retained logical entry.");
         const selections = (session as Partial<VideoSlotSessionHandling>).getSequenceSelections?.();
         const artifacts = round.subrounds[round.subrounds.length - 1]?.artifacts;
         const retained = artifacts?.[artifacts.length - 1]?.sequenceSelections;

@@ -4,7 +4,7 @@
 // under — see JackpotRoundHandler, which only ever builds this context for a round it's already decided to
 // evaluate contribution/trigger for), and "symbols" is the freshly played grid, reel-major
 // ([reelId][rowId]), matching every other grid-consuming primitive in this package (e.g.
-// SymbolsCombinationsAnalyzer, HoldAndWinCollecting).
+// SymbolsCombinationsAnalyzer, LockAndSpinCollecting).
 export type JackpotTriggerContext<T extends string | number | symbol = string> = {
     readonly bet: number;
     readonly stake: number;

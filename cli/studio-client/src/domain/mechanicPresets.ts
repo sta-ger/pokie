@@ -1,7 +1,7 @@
 import type {AuthoredCascade, AuthoredCollection, AuthoredRespins, FeatureChains} from "../../../../src/session/videoslot/authored/FeatureChains.js";
 import type {WeightedBonus} from "../../../../src/session/videoslot/authored/WeightedBonus.js";
 import type {ScreenModifiers} from "../../../../src/session/videoslot/modifiers/ScreenModifiers.js";
-import type {GameBlueprintHoldAndWin, GameBlueprintJackpot} from "../../../../src/generated/GameBlueprint.js";
+import type {GameBlueprintLockAndSpin, GameBlueprintJackpot} from "../../../../src/generated/GameBlueprint.js";
 
 export type MechanicStartingPreset = "safe" | "conservative" | "generous";
 export type FeatureChainPresetKey = "cascade" | "respins" | "collection";
@@ -100,7 +100,7 @@ export function wildModifiersPreset(wilds: readonly string[], preset: MechanicSt
     return {wilds: [factor === undefined ? {symbol: first} : {symbol: first, factor}], rules: []};
 }
 
-export function holdAndWinPreset(symbols: readonly string[], preset: MechanicStartingPreset): GameBlueprintHoldAndWin {
+export function lockAndSpinPreset(symbols: readonly string[], preset: MechanicStartingPreset): GameBlueprintLockAndSpin {
     const first = symbols[0] ?? "";
     return {
         minimumCount: HOLD_MINIMUM[preset],

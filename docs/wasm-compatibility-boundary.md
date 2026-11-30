@@ -41,11 +41,11 @@ selection and rejection sampling consume their actual draws; cascade refills
 and continuations retain the entry's selection context.
 
 All 36 launch catalogue rows are supported: free-game grants/additive retriggers,
-flat and entry-bet Hold&Win, fixed and session-local accumulating jackpots,
+flat and entry-bet Lock & Spin, fixed and session-local accumulating jackpots,
 base/ante/explicit purchases, six modifier variants, seven bounded compositions
 and finite weighted bonus. Supported modifier combinations retain free games,
 modes, jackpots, weighted reels and geometry. This is not universal stackability:
-conflicting progression owners, modifiers with Hold&Win, bounded decorators with
+conflicting progression owners, modifiers with Lock & Spin, bounded decorators with
 other progression decorators, and weighted-bonus schema exclusions remain errors.
 External wallet/shared-progressive services and arbitrary callbacks, evaluators,
 generators or opaque wrappers fail check.

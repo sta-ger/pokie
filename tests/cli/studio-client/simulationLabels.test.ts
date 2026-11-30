@@ -61,7 +61,7 @@ describe("simulation metric scope labels", () => {
         expect(simulationScopeSuffix(base)).toBe("");
         const withFreeGames = {
             ...base,
-            analytics: {features: {freeGames: {entries: 1}, holdAndWin: {entries: 0}}},
+            analytics: {features: {freeGames: {entries: 1}, lockAndSpin: {entries: 0}}},
         } as never;
         expect(simulationHasFeatures(withFreeGames)).toBe(true);
         expect(simulationScopeSuffix(withFreeGames)).toBe(" — whole paid round, incl. features");

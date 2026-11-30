@@ -159,11 +159,11 @@ test("mechanic presets start the other mechanics with explicit values", async ({
     await expect(page.getByLabel("Respin grant")).toHaveValue("5");
     await expect(page.getByLabel("Maximum executed respins")).toHaveValue("50");
 
-    const holdPreset = page.locator('[data-pokie-mechanic-preset="hold-and-win"]');
+    const holdPreset = page.locator('[data-pokie-mechanic-preset="lock-and-spin"]');
     await holdPreset.getByText("Generous", {exact: true}).click();
-    await page.getByRole("button", {name: "Add Hold & Win", exact: true}).click();
+    await page.getByRole("button", {name: "Add Lock & Spin", exact: true}).click();
     await expect(page.getByLabel("Initial and reset respins")).toHaveValue("5");
-    await expect(page.getByText(/Hold & Win minimum count/)).toBeVisible();
+    await expect(page.getByText(/Lock & Spin minimum count/)).toBeVisible();
 
     const bonusPreset = page.locator('[data-pokie-mechanic-preset="weighted-bonus"]');
     await bonusPreset.getByText("Conservative", {exact: true}).click();

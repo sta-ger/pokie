@@ -45,7 +45,7 @@ function renderBuiltGameModuleImpl(blueprint: GameBlueprint, pokieVersion: strin
     // calculator) — every existing blueprint keeps generating byte-identical output.
     const winModel = blueprint.winModel ?? {type: "lines" as const};
     const freeGames = blueprint.mechanics?.freeGames;
-    const holdAndWin = blueprint.mechanics?.holdAndWin;
+    const lockAndSpin = blueprint.mechanics?.lockAndSpin;
     const jackpot = blueprint.mechanics?.jackpot;
     const bounded = blueprint.mechanics && Object.fromEntries(Object.entries(blueprint.mechanics).filter(([key]) => ["cascade", "respins", "collection", "weightedBonus"].includes(key)));
     const hasBounded = bounded !== undefined && Object.keys(bounded).length > 0;
@@ -84,7 +84,7 @@ function renderBuiltGameModuleImpl(blueprint: GameBlueprint, pokieVersion: strin
             requireNames.push("FreeGamesForcedFeatureEntryHandler", "PerModeForcedFeatureEntryHandler");
         }
     }
-    if (holdAndWin) requireNames.push("VideoSlotWithHoldAndWinSession", "SymbolSetHoldAndWinCollector", "MinimumCountHoldAndWinTrigger", "SumWithMultiplierHoldAndWinPayoutAggregator");
+    if (lockAndSpin) requireNames.push("VideoSlotWithLockAndSpinSession", "SymbolSetLockAndSpinCollector", "MinimumCountLockAndSpinTrigger", "SumWithMultiplierLockAndSpinPayoutAggregator");
     if (jackpot) requireNames.push("VideoSlotWithJackpotSession", "FixedJackpotPool", "AccumulatingJackpotPool", "PercentageOfBetJackpotContributor", "SymbolCountJackpotTrigger", "SingleTierJackpotAwarding");
     if (blueprint.maxWin !== undefined) requireNames.push("VideoSlotWithMaxWinSession");
     if (hasBounded) {
@@ -119,8 +119,8 @@ function renderBuiltGameModuleImpl(blueprint: GameBlueprint, pokieVersion: strin
     const baseConstruction = hasBounded
         ? `new FeatureChainSession(config, combinationsGenerator, ${JSON.stringify(bounded)}, ${sharedMathModel || winModel.type !== "lines" ? "winCalculator" : "new VideoSlotWinCalculator(config)"})`
         : `new ${sessionClassName}(config, combinationsGenerator${winCalculatorArgs})`;
-    const sessionConstructionExpression = holdAndWin
-        ? `new VideoSlotWithHoldAndWinSession(${baseConstruction}, ${holdAndWin.initialRespins}, new SymbolSetHoldAndWinCollector(blueprint.mechanics?.holdAndWin?.symbolEffects), new MinimumCountHoldAndWinTrigger(${holdAndWin.minimumCount}), new SumWithMultiplierHoldAndWinPayoutAggregator(${holdAndWin.payout.amountsAreBetMultiples}))`
+    const sessionConstructionExpression = lockAndSpin
+        ? `new VideoSlotWithLockAndSpinSession(${baseConstruction}, ${lockAndSpin.initialRespins}, new SymbolSetLockAndSpinCollector(blueprint.mechanics?.lockAndSpin?.symbolEffects), new MinimumCountLockAndSpinTrigger(${lockAndSpin.minimumCount}), new SumWithMultiplierLockAndSpinPayoutAggregator(${lockAndSpin.payout.amountsAreBetMultiples}))`
         : baseConstruction;
     const wrapJackpot = (expression: string): string => jackpot
         ? `new VideoSlotWithJackpotSession(${expression}, [new ${jackpot.pool.type === "fixed" ? "FixedJackpotPool" : "AccumulatingJackpotPool"}(${JSON.stringify(jackpot.pool.id)}, ${jackpot.pool.type === "fixed" ? jackpot.pool.amount : jackpot.pool.seedValue})], new PercentageOfBetJackpotContributor(${jackpot.contribution.percentage}), new SymbolCountJackpotTrigger(${JSON.stringify(jackpot.trigger.symbolId)}, ${jackpot.trigger.minimumCount}), new SingleTierJackpotAwarding())`
@@ -232,7 +232,7 @@ ${winCalculatorDeclaration}        return ${wrapMaxWin(wrapJackpot(sessionConstr
     },`;
     }
 
-    if (hasBounded || holdAndWin || jackpot || blueprint.mechanics?.modifiers?.rules.some(rule => rule.type === "sticky")) exactEnumerationSessionExport = "";
+    if (hasBounded || lockAndSpin || jackpot || blueprint.mechanics?.modifiers?.rules.some(rule => rule.type === "sticky")) exactEnumerationSessionExport = "";
 
     // The only two lines that differ between "dist/index.js" (format "cjs") and "src/index.ts"
     // (format "ts"): a type-only "GameBlueprint" import (erased at compile time -- adds nothing to
@@ -253,7 +253,7 @@ ${winCalculatorDeclaration}        return ${wrapMaxWin(wrapJackpot(sessionConstr
     const baseStateSchema = {kind: "seeded-video-slot", ...(blueprint.mechanics?.weightedBonus ? {rows: blueprint.rows} : {}), ...(weightedReels?.length ? {weightedReels} : {}), reels: blueprint.reels, symbols: blueprint.symbols, ...(blueprint.mechanics?.modifiers ? {modifiers: blueprint.mechanics.modifiers, rows: blueprint.rows, wilds: blueprint.wilds ?? []} : {}), ...(blueprint.screenGeometry ? {screenGeometry: blueprint.screenGeometry} : {})};
     const progressionStateSchema = blueprint.mechanics?.freeGames !== undefined ? {kind: "free-games", base: baseStateSchema} : baseStateSchema;
     const featureStateSchema = hasBounded ? {kind: "feature-chains", rules: bounded, bets: blueprint.availableBets ?? [1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 100], base: baseStateSchema} : progressionStateSchema;
-    const holdStateSchema = holdAndWin ? {kind: "hold-and-win", reels: blueprint.reels, rows: blueprint.rows, bets: blueprint.availableBets ?? [1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 100], symbolEffects: holdAndWin.symbolEffects, initialRespins: holdAndWin.initialRespins, base: featureStateSchema} : featureStateSchema;
+    const holdStateSchema = lockAndSpin ? {kind: "lock-and-spin", reels: blueprint.reels, rows: blueprint.rows, bets: blueprint.availableBets ?? [1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 100], symbolEffects: lockAndSpin.symbolEffects, initialRespins: lockAndSpin.initialRespins, base: featureStateSchema} : featureStateSchema;
     const modeStateSchema = betModeWiring ? {kind: "bet-modes", ...(blueprint.betModes!.some(mode => (mode.costMultiplier ?? 1) !== 1 || mode.runtimeType === "buyFeature") ? {stakeModifying: true} : {}), base: holdStateSchema} : holdStateSchema;
     const stateSchema = jackpot ? {kind: "jackpot", pools: [jackpot.pool], base: modeStateSchema} : modeStateSchema;
     const ordinarySharedMath = sharedMathModel && !blueprint.screenGeometry && !blueprint.reelSequences && !blueprint.betModes?.length && !Object.values(blueprint.mechanics ?? {}).some(value => value !== undefined);

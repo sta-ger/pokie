@@ -96,7 +96,7 @@ export function renameSymbol(blueprint: Record<string, unknown>, from: string, t
     if (isRecord(mechanics.weightedBonus) && isRecord(mechanics.weightedBonus.trigger) && mechanics.weightedBonus.trigger.symbolId === from) mechanics.weightedBonus.trigger.symbolId = to;
     if (isRecord(mechanics.collection) && mechanics.collection.symbolId === from) mechanics.collection.symbolId = to;
     if (isRecord(mechanics.respins) && isRecord(mechanics.respins.trigger) && mechanics.respins.trigger.symbolId === from) mechanics.respins.trigger.symbolId = to;
-    const hold = mechanics.holdAndWin;
+    const hold = mechanics.lockAndSpin;
     if (isRecord(hold) && isRecord(hold.symbolEffects)) renameRecordKey(hold, "symbolEffects", from, to);
     const jackpot = mechanics.jackpot;
     if (isRecord(jackpot) && isRecord(jackpot.trigger) && jackpot.trigger.symbolId === from) jackpot.trigger.symbolId = to;
@@ -138,7 +138,7 @@ export function getSymbolDeletionBlockers(blueprint: Record<string, unknown>, id
     if (isRecord(mechanics.weightedBonus) && isRecord(mechanics.weightedBonus.trigger) && mechanics.weightedBonus.trigger.symbolId === id) blockers.push("mechanics.weightedBonus.trigger.symbolId");
     if (isRecord(mechanics.collection) && mechanics.collection.symbolId === id) blockers.push("mechanics.collection.symbolId");
     if (isRecord(mechanics.respins) && isRecord(mechanics.respins.trigger) && mechanics.respins.trigger.symbolId === id) blockers.push("mechanics.respins.trigger.symbolId");
-    if (isRecord(mechanics.holdAndWin) && isRecord(mechanics.holdAndWin.symbolEffects) && id in mechanics.holdAndWin.symbolEffects) blockers.push("mechanics.holdAndWin.symbolEffects");
+    if (isRecord(mechanics.lockAndSpin) && isRecord(mechanics.lockAndSpin.symbolEffects) && id in mechanics.lockAndSpin.symbolEffects) blockers.push("mechanics.lockAndSpin.symbolEffects");
     if (isRecord(mechanics.jackpot) && isRecord(mechanics.jackpot.trigger) && mechanics.jackpot.trigger.symbolId === id) blockers.push("mechanics.jackpot.trigger.symbolId");
     visitModifierSymbols(mechanics.modifiers, (value, _replace, location) => {
         if (value === id) blockers.push(location);

@@ -2,7 +2,7 @@
 //
 // The base-game line kernel is POKIE's own VideoSlotConfig/VideoSlotWinCalculator (same paytable,
 // 5 literal lines, no wild substitution). The Hold&Win feature is implemented here because POKIE's
-// built-in Hold&Win is a reel-respin/lock mechanic: it has no per-cell coin-spawn distributions,
+// built-in Lock & Spin is a reel-respin/lock mechanic: it has no per-cell coin-spawn distributions,
 // no accumulating collectors, no side Grand bank and no per-bet-mode feature distributions. The
 // resulting rounds are still POKIE RoundRecord/WeightedOutcomeLibrary values and are exported with
 // POKIE's StakeEngineExporter.

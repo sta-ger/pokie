@@ -50,7 +50,7 @@ export function describeGeneratedBlueprint(value: unknown): GeneratedBlueprintSu
     if (winModel === "ways") features.push("ways wins");
     if (winModel === "clusters") features.push("cluster wins");
     if (asRecord(mechanics.freeGames) !== undefined) features.push("free games");
-    if (asRecord(mechanics.holdAndWin) !== undefined) features.push("Hold & Win");
+    if (asRecord(mechanics.lockAndSpin) !== undefined) features.push("Lock & Spin");
     if (asRecord(mechanics.jackpot) !== undefined) features.push("jackpot");
     if (asRecord(mechanics.modifiers) !== undefined) features.push("screen modifiers");
     if (betModes > 0) features.push(`${betModes} bet mode${betModes === 1 ? "" : "s"}`);

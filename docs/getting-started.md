@@ -23,7 +23,7 @@ Run `npx --package @fromstan/pokie pokie` to open Home. Choose a starter, change
 its workspace. The Layout section chooses **lines**, **ways** or **clusters**. The Ways and Clusters
 starter variants are structural demos: they keep the line paytable until you retune it, so check exact
 RTP before treating one as balanced. **Mechanics** holds free games,
-weighted bonuses, cascades, respins, collection, wild modifiers, Hold & Win and jackpots. **Overview** starts with a round summary of the most representative completed simulation for the
+weighted bonuses, cascades, respins, collection, wild modifiers, Lock & Spin and jackpots. **Overview** starts with a round summary of the most representative completed simulation for the
 current saved design: whole-round RTP, hit frequency, volatility and the largest observed win including free games.
 It then checks the design and shows **Exact math** when a compatible Outcome Library exists; if none exists yet,
 **Save exact outcome table** generates one and then shows exact RTP, the complete payout distribution, and

@@ -1,6 +1,6 @@
 // Optional, feature-detected capability (same pattern as StakeAmountDetermining/FreeGamesStateDetermining):
 // a GameSessionHandling implementation MAY implement this to explicitly declare which simulation-breakdown
-// category its NEXT play() belongs to — e.g. "bonus", "respins", "holdAndWin", or anything else that doesn't
+// category its NEXT play() belongs to — e.g. "bonus", "respins", "lockAndSpin", or anything else that doesn't
 // fit the built-in base/freeGames split StakeBasedSimulationRoundCategoryDeterminer infers from
 // StakeAmountDetermining.
 //

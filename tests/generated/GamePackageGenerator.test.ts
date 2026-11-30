@@ -1331,7 +1331,7 @@ describe("GamePackageGenerator", () => {
 it("recompiles authored mechanic TypeScript against emitted public CommonJS declarations", () => {
     const runtime = emitPublicRuntime();
     try {
-        for (const id of ["hold-bet-modes", "accumulating-holdAndWin-bet-modes", "fixed-freeGames-modes"]) {
+        for (const id of ["lock-bet-modes", "accumulating-lockAndSpin-bet-modes", "fixed-freeGames-modes"]) {
             const b = existingMechanicsBlueprint(AUTHORED_MECHANIC_CATALOG.find(row => row.id === id)!);
             const built = new GamePackageGenerator("1.3.0").generate(b, runtime.directory);
             const file = path.join(built.projectRoot, "tsconfig.json");

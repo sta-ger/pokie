@@ -597,7 +597,7 @@ const accountingWrappers: Record<string, (fixture: ReturnType<typeof accountingF
     direct: ({base}) => base,
     free: ({base, config, generator, calculator}) => new VideoSlotWithFreeGamesSession(config, generator, calculator, base),
     bet: ({base}) => new VideoSlotWithBetModesSession(base),
-    hold: ({base}) => new api.VideoSlotWithHoldAndWinSession(base),
+    hold: ({base}) => new api.VideoSlotWithLockAndSpinSession(base),
     jackpot: ({base}) => new api.VideoSlotWithJackpotSession(base),
     nested: fixture => new api.VideoSlotWithJackpotSession(new VideoSlotWithBetModesSession(
         new VideoSlotWithFreeGamesSession(fixture.config, fixture.generator, fixture.calculator, fixture.base))),
@@ -710,7 +710,7 @@ describe("PAYOUT-CUSTOM accounting capability", () => {
             if (kind === "free") session = new VideoSlotWithFreeGamesSession(config, generator, calculator, base, {
                 beforeRoundPlayed: () => undefined, afterRoundPlayed: adjust,
             });
-            else if (kind === "hold") session = new api.VideoSlotWithHoldAndWinSession(base, 3, undefined, undefined, undefined, {
+            else if (kind === "hold") session = new api.VideoSlotWithLockAndSpinSession(base, 3, undefined, undefined, undefined, {
                 beforeRoundPlayed: () => undefined, afterRoundPlayed: adjust,
             });
             else if (kind === "jackpot") session = new api.VideoSlotWithJackpotSession(base, [], undefined, undefined, undefined, {afterRoundPlayed: adjust});

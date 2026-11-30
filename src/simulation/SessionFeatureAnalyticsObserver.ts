@@ -6,7 +6,7 @@ import {SessionRuntime} from "../runtime/SessionRuntime.js";
 import {observeVideoSlotFeatures} from "../net/videoslot/observeVideoSlotFeatures.js";
 import type {FreeGamesStateDetermining} from "../session/FreeGamesStateDetermining.js";
 import type {WonFreeGamesNumberDetermining} from "../session/WonFreeGamesNumberDetermining.js";
-import type {HoldAndWinStateDetermining} from "../session/videoslot/holdandwin/HoldAndWinStateDetermining.js";
+import type {LockAndSpinStateDetermining} from "../session/videoslot/lockandspin/LockAndSpinStateDetermining.js";
 import type {CascadeResultProviding} from "../session/videoslot/cascade/CascadeResultProviding.js";
 import {
     FEATURE_NAMES,
@@ -55,7 +55,7 @@ export interface SessionFeatureAnalyticsObserving {
 function sessionAnalyticsEnvelope(session: GameSessionHandling): AnalyticsEnvelope {
     const supported = new Set<AnalyticsFeature>();
     if (typeof (session as Partial<FreeGamesStateDetermining>).getFreeGamesSum === "function") supported.add("freeGames");
-    if (typeof (session as Partial<HoldAndWinStateDetermining>).isHoldAndWinActive === "function") supported.add("holdAndWin");
+    if (typeof (session as Partial<LockAndSpinStateDetermining>).isLockAndSpinActive === "function") supported.add("lockAndSpin");
     if (typeof (session as Partial<CascadeResultProviding>).getCascadeResult === "function") supported.add("cascade");
     let schema = resolveSessionStateSchema(session);
     for (let depth = 0; depth < 32; depth++) {
@@ -79,7 +79,7 @@ function sessionAnalyticsEnvelope(session: GameSessionHandling): AnalyticsEnvelo
 function initialHoldGrant(session: GameSessionHandling): number | undefined {
     let schema = resolveSessionStateSchema(session);
     for (let depth = 0; depth < 32; depth++) {
-        if (schema.kind === "hold-and-win") return schema.initialRespins;
+        if (schema.kind === "lock-and-spin") return schema.initialRespins;
         if (!("base" in schema)) break;
         schema = schema.base;
     }
@@ -130,13 +130,13 @@ export class SessionFeatureAnalyticsObserver implements SessionFeatureAnalyticsO
             !before.pending && (this.state.logicalKnown === true || Object.keys(this.state.active).length > 0) ||
             logicalContinuation && this.state.logicalKnown !== true) throw invalid();
         const supported = (name: AnalyticsFeature) => this.envelope.supportedFeatures.includes(name);
-        if (before.free !== (before.pending && supported("freeGames")) || before.hold !== (before.pending && supported("holdAndWin")) ||
+        if (before.free !== (before.pending && supported("freeGames")) || before.hold !== (before.pending && supported("lockAndSpin")) ||
             before.respins !== (before.pending && supported("respins")) || before.bonus !== (before.pending && supported("weightedBonus")) ||
             !supported("freeGames") && (before.freeNum !== 0 || before.freeSum !== 0) ||
-            !supported("holdAndWin") && (before.locks !== 0 || before.holdRemaining !== 0)) throw invalid();
+            !supported("lockAndSpin") && (before.locks !== 0 || before.holdRemaining !== 0)) throw invalid();
         if (supported("respins") ? !Number.isSafeInteger(before.respinsRemaining) || before.respinsRemaining! < 0 ||
             before.respins !== (before.respinsRemaining! > 0) : before.respinsRemaining !== undefined) throw invalid();
-        const active = {freeGames: before.free, holdAndWin: before.hold, respins: before.respins, weightedBonus: before.bonus};
+        const active = {freeGames: before.free, lockAndSpin: before.hold, respins: before.respins, weightedBonus: before.bonus};
         if (Object.keys(this.state.active).some(feature => Reflect.get(active, feature) !== true)) throw invalid();
         for (const [feature, wasActive] of Object.entries(active)) {
             const retained = this.state.active[feature as AnalyticsFeature];
@@ -173,7 +173,7 @@ export class SessionFeatureAnalyticsObserver implements SessionFeatureAnalyticsO
     public beforePlay(): SessionFeatureAnalyticsBeforePlay {
         const session = this.session;
         const free = session as Partial<FreeGamesStateDetermining>;
-        const hold = session as Partial<HoldAndWinStateDetermining>;
+        const hold = session as Partial<LockAndSpinStateDetermining>;
         const bounded = observeVideoSlotFeatures(session).featureChains;
         const pending = (session as Partial<LogicalRoundProgressProviding>).hasPendingLogicalRound?.() ?? false;
         return {
@@ -181,9 +181,9 @@ export class SessionFeatureAnalyticsObserver implements SessionFeatureAnalyticsO
             freeNum: free.getFreeGamesNum?.() ?? 0,
             freeSum: free.getFreeGamesSum?.() ?? 0,
             free: (free.getFreeGamesSum?.() ?? 0) > (free.getFreeGamesNum?.() ?? 0),
-            hold: hold.isHoldAndWinActive?.() ?? false,
-            locks: hold.getLockedHoldAndWinSymbols?.().length ?? 0,
-            holdRemaining: hold.getHoldAndWinRespinsRemaining?.() ?? 0,
+            hold: hold.isLockAndSpinActive?.() ?? false,
+            locks: hold.getLockedSpinSymbols?.().length ?? 0,
+            holdRemaining: hold.getLockAndSpinRespinsRemaining?.() ?? 0,
             respins: bounded?.respins ? bounded.respins.remaining > 0 : pending && this.envelope.supportedFeatures.includes("respins"),
             ...(bounded?.respins ? {respinsRemaining: bounded.respins.remaining} : {}),
             bonus: bounded?.weightedBonus ? bounded.weightedBonus.remaining > 0 : pending && this.envelope.supportedFeatures.includes("weightedBonus"),
@@ -206,7 +206,7 @@ export class SessionFeatureAnalyticsObserver implements SessionFeatureAnalyticsO
         if (!before.pending) this.state.logicalKnown = true;
         const logicalCompletion = this.envelope.lifecycle && !after.pending && !exhausted && this.state.logicalKnown === true;
         if (!after.pending || exhausted) this.state.logicalKnown = false;
-        const holdResult = (session as Partial<HoldAndWinStateDetermining>).getHoldAndWinLastRoundOutcome?.();
+        const holdResult = (session as Partial<LockAndSpinStateDetermining>).getLockAndSpinLastRoundOutcome?.();
         const forcedFreeEntry = !before.free && after.freeNum > 0;
         const holdBaseCount = holdResult?.kind === "completed" ? holdResult.baseRoundResult.winEvaluationResult.getWinComponents().length : Infinity;
         const canonical = components?.map((c, index) => {
@@ -272,14 +272,14 @@ export class SessionFeatureAnalyticsObserver implements SessionFeatureAnalyticsO
             before.free || forcedFreeEntry ? win : 0,
             forcedFreeEntry,
         );
-        const holdOutcome = (session as Partial<HoldAndWinStateDetermining>).getHoldAndWinLastRoundOutcome?.();
+        const holdOutcome = (session as Partial<LockAndSpinStateDetermining>).getLockAndSpinLastRoundOutcome?.();
         const holdEntry = !before.hold && (after.hold || holdOutcome?.kind === "completed");
         const holdRetrigger = before.hold && after.locks > before.locks;
         const holdReset = this.holdGrant ?? after.holdRemaining;
         let holdGrants = 0;
         if (holdEntry) holdGrants = holdReset;
         else if (holdRetrigger) holdGrants = Math.max(0, holdReset - Math.max(0, before.holdRemaining - 1));
-        update("holdAndWin", before.hold, after.hold, holdEntry, holdRetrigger, holdGrants, holdOutcome?.kind === "completed" ? holdOutcome.payout : 0);
+        update("lockAndSpin", before.hold, after.hold, holdEntry, holdRetrigger, holdGrants, holdOutcome?.kind === "completed" ? holdOutcome.payout : 0);
         update(
             "respins",
             before.respins,

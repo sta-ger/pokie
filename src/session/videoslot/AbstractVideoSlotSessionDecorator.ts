@@ -30,7 +30,7 @@ implements VideoSlotSessionHandling<T> {
         for (const name of ["getModifierObservation", "getBetModeId", "setBetMode", "getAvailableBetModeIds", "validateEntryAction",
             "getChargedBetModeId", "getSimulationCategory", "getJackpotStatisticsSnapshot", "getJackpotPools",
             "getJackpotLastRoundOutcome", "getJackpotPoolStatistics", "getJackpotAwardCount", "getJackpotTotalAwarded", "getJackpotTotalContributed",
-            "isHoldAndWinActive", "getHoldAndWinEntryBet", "getHoldAndWinLastRoundOutcome", "getLockedHoldAndWinSymbols", "getHoldAndWinRespinsRemaining", "getHoldAndWinPayout",
+            "isLockAndSpinActive", "getLockAndSpinEntryBet", "getLockAndSpinLastRoundOutcome", "getLockedSpinSymbols", "getLockAndSpinRespinsRemaining", "getLockAndSpinPayout",
             "getFreeGamesNum", "getFreeGamesSum", "getFreeGamesBank", "getMaxFreeGames", "getWonFreeGamesNumber"]) {
             const method: unknown = Reflect.get(baseSession, name);
             if (!(name in this) && typeof method === "function") Reflect.defineProperty(this, name, {value: name === "getModifierObservation"
@@ -239,7 +239,7 @@ implements VideoSlotSessionHandling<T> {
             schema = schema.base;
         }
         // Optional capabilities also identify legacy/custom wrappers with no built-in schema.
-        for (const [method, baseKind] of [["getJackpotPools", "jackpot"], ["getBetModeId", "bet-modes"], ["getFreeGamesSum", "free-games"], ["isHoldAndWinActive", "hold-and-win"]]) {
+        for (const [method, baseKind] of [["getJackpotPools", "jackpot"], ["getBetModeId", "bet-modes"], ["getFreeGamesSum", "free-games"], ["isLockAndSpinActive", "lock-and-spin"]]) {
             if (typeof Reflect.get(this.baseSession, method) === "function") kinds.push(baseKind);
         }
         return getSessionCompositionError(kind, kinds);

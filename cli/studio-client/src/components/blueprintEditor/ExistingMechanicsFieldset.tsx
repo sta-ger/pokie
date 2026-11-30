@@ -5,18 +5,18 @@ import {validateAuthoredMechanics} from "../../../../../src/generated/validateAu
 import {IssueList} from "../common/IssueList";
 import {Button, Checkbox, NumberInput, Select, Stack, Text, TextInput} from "@mantine/core";
 import {useState} from "react";
-import type {GameBlueprintHoldAndWin, GameBlueprintJackpot, GameBlueprintMechanics} from "../../../../../src/generated/GameBlueprint";
+import type {GameBlueprintLockAndSpin, GameBlueprintJackpot, GameBlueprintMechanics} from "../../../../../src/generated/GameBlueprint";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {PageSection} from "../common/PageSection";
 import {asStringList} from "../../domain/asStringList";
-import {holdAndWinPreset, jackpotPreset, type MechanicStartingPreset} from "../../domain/mechanicPresets";
+import {lockAndSpinPreset, jackpotPreset, type MechanicStartingPreset} from "../../domain/mechanicPresets";
 import {MechanicPresetSelect} from "./MechanicPresetSelect";
 
 /** Shared Home/Project draft controls. Persistence remains the editor's explicit Apply/Save. */
 export function ExistingMechanicsFieldset({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
     const mechanics = (blueprint.mechanics ?? {}) as GameBlueprintMechanics;
     const symbols = asStringList(blueprint.symbols);
-    const hold = mechanics.holdAndWin;
+    const hold = mechanics.lockAndSpin;
     const jackpot = mechanics.jackpot;
     const [holdPreset, setHoldPreset] = useState<MechanicStartingPreset>("safe");
     const [jackpotPresetValue, setJackpotPresetValue] = useState<MechanicStartingPreset>("safe");
@@ -29,7 +29,7 @@ export function ExistingMechanicsFieldset({blueprint, mutate}: {blueprint: Recor
         isObject(jackpot.trigger) && typeof jackpot.trigger.symbolId === "string" && typeof jackpot.trigger.minimumCount === "number" &&
         isObject(jackpot.contribution) && typeof jackpot.contribution.percentage === "number";
 
-    const set = (key: "holdAndWin" | "jackpot", value: GameBlueprintHoldAndWin | GameBlueprintJackpot | undefined): void => mutate(b => {
+    const set = (key: "lockAndSpin" | "jackpot", value: GameBlueprintLockAndSpin | GameBlueprintJackpot | undefined): void => mutate(b => {
         const next = {...(b.mechanics as GameBlueprintMechanics ?? {})};
         if (value === undefined) Reflect.deleteProperty(next, key);
         else Object.assign(next, {[key]: value});
@@ -40,38 +40,38 @@ export function ExistingMechanicsFieldset({blueprint, mutate}: {blueprint: Recor
         <WeightedBonusFieldset blueprint={blueprint} mutate={mutate} />
         <FeatureChainsFieldset blueprint={blueprint} mutate={mutate} />
         <WildModifiersFieldset blueprint={blueprint} mutate={mutate} />
-        <PageSection legend="Hold & Win">
+        <PageSection legend="Lock & Spin">
             {hold === undefined && <Stack gap="xs">
                 <MechanicPresetSelect
-                    mechanic="hold-and-win"
+                    mechanic="lock-and-spin"
                     value={holdPreset}
                     onChange={setHoldPreset}
                     description="Safe demo: collect 1 symbol, 3 respins, 1× values. Conservative: 2 symbols, 2 respins. Generous: 3 respins, 2× values."
                 />
-                <Button onClick={() => set("holdAndWin", holdAndWinPreset(symbols, holdPreset))}>Add Hold & Win</Button>
+                <Button onClick={() => set("lockAndSpin", lockAndSpinPreset(symbols, holdPreset))}>Add Lock & Spin</Button>
             </Stack>}
             {hold !== undefined && !holdEditable && <Stack>
-                <Text>The Hold & Win draft is incomplete or malformed. Correct mechanics.holdAndWin in JSON and Apply JSON, or remove the mechanic. Your draft is saved.</Text>
-                <Button onClick={() => set("holdAndWin", undefined)}>Remove Hold & Win</Button>
+                <Text>The Lock & Spin draft is incomplete or malformed. Correct mechanics.lockAndSpin in JSON and Apply JSON, or remove the mechanic. Your draft is saved.</Text>
+                <Button onClick={() => set("lockAndSpin", undefined)}>Remove Lock & Spin</Button>
             </Stack>}
             {hold !== undefined && holdEditable && <Stack>
-                <NumberInput label="Hold & Win minimum count" value={hold.minimumCount} onChange={v => set("holdAndWin", {...hold, minimumCount: Number(v)})} />
-                <NumberInput label="Initial and reset respins" value={hold.initialRespins} onChange={v => set("holdAndWin", {...hold, initialRespins: Number(v)})} />
+                <NumberInput label="Lock & Spin minimum count" value={hold.minimumCount} onChange={v => set("lockAndSpin", {...hold, minimumCount: Number(v)})} />
+                <NumberInput label="Initial and reset respins" value={hold.initialRespins} onChange={v => set("lockAndSpin", {...hold, initialRespins: Number(v)})} />
                 <Text>Retrigger policy: reset-on-new-lock. Payout: sum-with-multiplier.</Text>
-                <Checkbox label="Values are entry bet multiples" checked={hold.payout.amountsAreBetMultiples} onChange={e => set("holdAndWin", {...hold, payout: {...hold.payout, amountsAreBetMultiples: e.currentTarget.checked}})} />
+                <Checkbox label="Values are entry bet multiples" checked={hold.payout.amountsAreBetMultiples} onChange={e => set("lockAndSpin", {...hold, payout: {...hold.payout, amountsAreBetMultiples: e.currentTarget.checked}})} />
                 {symbols.map(symbol => {
                     const effect = hold.symbolEffects[symbol];
                     return <Stack key={symbol}>
-                        <Select label={`${symbol} Hold & Win effect`} data={[{value: "none", label: "Not collectible"}, {value: "value", label: "Value"}, {value: "multiplier", label: "Multiplier"}]} value={effect?.kind ?? "none"} onChange={kind => {
+                        <Select label={`${symbol} Lock & Spin effect`} data={[{value: "none", label: "Not collectible"}, {value: "value", label: "Value"}, {value: "multiplier", label: "Multiplier"}]} value={effect?.kind ?? "none"} onChange={kind => {
                             const effects = {...hold.symbolEffects};
                             if (kind === "none") Reflect.deleteProperty(effects, symbol);
                             else effects[symbol] = kind === "multiplier" ? {kind, factor: 1} : {kind: "value", amount: 1};
-                            set("holdAndWin", {...hold, symbolEffects: effects});
+                            set("lockAndSpin", {...hold, symbolEffects: effects});
                         }} />
-                        {effect && <NumberInput label={`${symbol} effect amount`} value={effect.kind === "value" ? effect.amount : effect.factor} onChange={v => set("holdAndWin", {...hold, symbolEffects: {...hold.symbolEffects, [symbol]: effect.kind === "value" ? {kind: "value", amount: Number(v)} : {kind: "multiplier", factor: Number(v)}}})} />}
+                        {effect && <NumberInput label={`${symbol} effect amount`} value={effect.kind === "value" ? effect.amount : effect.factor} onChange={v => set("lockAndSpin", {...hold, symbolEffects: {...hold.symbolEffects, [symbol]: effect.kind === "value" ? {kind: "value", amount: Number(v)} : {kind: "multiplier", factor: Number(v)}}})} />}
                     </Stack>;
                 })}
-                <Button onClick={() => set("holdAndWin", undefined)}>Remove Hold & Win</Button>
+                <Button onClick={() => set("lockAndSpin", undefined)}>Remove Lock & Spin</Button>
             </Stack>}
         </PageSection>
         <PageSection legend="Jackpot">

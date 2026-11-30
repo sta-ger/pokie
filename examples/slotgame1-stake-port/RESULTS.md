@@ -154,9 +154,9 @@ Mean feature win (original / POKIE artifact / POKIE model):
 - File names differ (`lookUpTable_<mode>_0.csv` vs POKIE's `lookup_<mode>.csv`); `index.json`
   names both, so Stake Engine can load either.
 - JSON key order differs because POKIE writes canonical JSON; object order is not semantic.
-- POKIE's authored Blueprint Hold&Win cannot express per-cell coin spawning, accumulating
+- POKIE's authored Blueprint Lock & Spin cannot express per-cell coin spawning, accumulating
   collectors, a side Grand bank or per-mode respin distributions; `BlueprintStakeOutcomeLibraryWorkflow`
-  rejects `mechanics.holdAndWin` for Stake projection. The port uses POKIE's public line kernel,
+  rejects `mechanics.lockAndSpin` for Stake projection. The port uses POKIE's public line kernel,
   RoundRecord/library and exporter APIs instead.
 - Exact enumeration is game-level: POKIE exposes `PokieGame.createExactEnumerationSession` for packages
   with a finite deterministic space, but this Hold&Win feature adds respin/coin randomness on top of the

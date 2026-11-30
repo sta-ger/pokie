@@ -531,7 +531,7 @@ validated/normalized before use, not accepted as-is:
 - Must be non-empty after trimming.
 - Must be at most `SimulationCategoryNameNormalizer.MAX_LENGTH` (64) characters.
 - Must match `/^[A-Za-z][A-Za-z0-9_-]*$/` — starts with a letter, then letters/digits/hyphens/underscores (so
- `"bonus"`, `"freeGames"`, `"hold-and-win"`, `"bonus_buy2"` are all fine; `"2bonus"`, `"bonus round"`, `""` are
+ `"bonus"`, `"freeGames"`, `"lock-and-spin"`, `"bonus_buy2"` are all fine; `"2bonus"`, `"bonus round"`, `""` are
  not).
 
 An invalid or empty category is never used and never throws. This is enforced in two places, so it holds no
@@ -664,7 +664,7 @@ Reports without sequence fields remain comparable. Cancelled/failed simulation j
 keep their existing partial-result/completion interface; editor previews are not
 observed simulation results.
 
-Authored Hold&Win/jackpot/mode compositions use the existing aggregate/parallel runners and report renderers. Actual charged stake remains the denominator; zero-stake continuation payouts retain feature attribution. Jackpot statistics are run-local deltas, including reused/restored sessions. Each simulation worker owns independent session-local accumulating pools; reports do not represent one shared progressive. Fixed pools count contributions without growing their balance. A fixed mode selector intentionally repeats purchases when available, unlike Play's fresh-action purchase controls. Incomplete feature tails remain incomplete samples. See the catalogue.
+Authored Lock & Spin/jackpot/mode compositions use the existing aggregate/parallel runners and report renderers. Actual charged stake remains the denominator; zero-stake continuation payouts retain feature attribution. Jackpot statistics are run-local deltas, including reused/restored sessions. Each simulation worker owns independent session-local accumulating pools; reports do not represent one shared progressive. Fixed pools count contributions without growing their balance. A fixed mode selector intentionally repeats purchases when available, unlike Play's fresh-action purchase controls. Incomplete feature tails remain incomplete samples. See the catalogue.
 
 Authored modifier reports expose `modifiers.steps`, `ruleApplications`,
 `stickySteps` (including the expiry application) and `multipliedComponents`.
@@ -719,7 +719,7 @@ observed monetary totals and the analytics subround metrics.
 - Entry frequency = feature entries / paid entries, or / logical entries, with
  both alternatives labeled. Retrigger frequency = extension events / feature
  entries; grants separately count the number of granted games/respins, including
- unused grants when Hold&Win completes on its triggering entry. Weighted bonus
+ unused grants when Lock & Spin completes on its triggering entry. Weighted bonus
  respin grants use the selected duration; they are not extra entry events.
 - Duration = executed feature subrounds / completed feature instances. A natural
  base trigger does not execute a free spin. A purchase executes its first free
@@ -758,7 +758,7 @@ component hits and jackpot attribution. Their other component amounts are marked
 unattributed (`partition.unavailable`): event presence does not establish a
 feature stages. Feature WASM rounds expose accepted mathematical status/component samples and weighted counters. Ordinary amount-only artifacts keep those metrics explicitly unavailable.
 
-Built-in free games, Hold&Win, limited respins, collection, cascades, weighted
+Built-in free games, Lock & Spin, limited respins, collection, cascades, weighted
 bonuses, modifiers and their already-supported jackpot/bet-mode compositions use
 the same observer. Saved active state is session-local and contains only fixed
 feature counters, duration and win sums. Same-session chunks complete the original

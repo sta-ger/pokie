@@ -264,7 +264,7 @@ export class SymbolsCombinationsAnalyzer {
 
     // Pure grid transform for "stamp a symbol onto specific cells" mechanics: expanding wilds
     // (override a whole reel), walking/random wilds (override scattered empty cells before win
-    // evaluation), sticky wilds/Hold & Win respins (override held positions on a freshly generated
+    // evaluation), sticky wilds/Lock & Spin respins (override held positions on a freshly generated
     // grid), mystery-symbol reveal (override every mystery placeholder with the resolved symbol).
     // No gravity, no removal — just direct placement. Later entries in `overrides` win ties on the
     // same position. Out-of-range positions are ignored rather than throwing.

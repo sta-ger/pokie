@@ -17,30 +17,30 @@ import {WinEvaluationResult} from "../winevaluation/WinEvaluationResult.js";
 import type {WinningLineDescribing} from "../WinningLineDescribing.js";
 import type {WinningScatterDescribing} from "../WinningScatterDescribing.js";
 import {WinningValue} from "../WinningValue.js";
-import type {HoldAndWinBaseRoundResult} from "./HoldAndWinBaseRoundResult.js";
-import type {HoldAndWinCollecting} from "./HoldAndWinCollecting.js";
-import type {HoldAndWinPayoutAggregating} from "./HoldAndWinPayoutAggregating.js";
-import {HoldAndWinRoundHandler} from "./HoldAndWinRoundHandler.js";
-import type {HoldAndWinRoundHandling} from "./HoldAndWinRoundHandling.js";
-import type {HoldAndWinRoundOutcome} from "./HoldAndWinRoundOutcome.js";
-import type {HoldAndWinTriggering} from "./HoldAndWinTriggering.js";
-import type {LockedHoldAndWinSymbol} from "./LockedHoldAndWinSymbol.js";
-import {MinimumCountHoldAndWinTrigger} from "./MinimumCountHoldAndWinTrigger.js";
-import {SumWithMultiplierHoldAndWinPayoutAggregator} from "./SumWithMultiplierHoldAndWinPayoutAggregator.js";
-import {SymbolSetHoldAndWinCollector} from "./SymbolSetHoldAndWinCollector.js";
-import type {VideoSlotWithHoldAndWinSessionHandling} from "./VideoSlotWithHoldAndWinSessionHandling.js";
-import type {VideoSlotWithHoldAndWinSessionState} from "./VideoSlotWithHoldAndWinSessionState.js";
+import type {LockAndSpinBaseRoundResult} from "./LockAndSpinBaseRoundResult.js";
+import type {LockAndSpinCollecting} from "./LockAndSpinCollecting.js";
+import type {LockAndSpinPayoutAggregating} from "./LockAndSpinPayoutAggregating.js";
+import {LockAndSpinRoundHandler} from "./LockAndSpinRoundHandler.js";
+import type {LockAndSpinRoundHandling} from "./LockAndSpinRoundHandling.js";
+import type {LockAndSpinRoundOutcome} from "./LockAndSpinRoundOutcome.js";
+import type {LockAndSpinTriggering} from "./LockAndSpinTriggering.js";
+import type {LockedSpinSymbol} from "./LockedSpinSymbol.js";
+import {MinimumCountLockAndSpinTrigger} from "./MinimumCountLockAndSpinTrigger.js";
+import {SumWithMultiplierLockAndSpinPayoutAggregator} from "./SumWithMultiplierLockAndSpinPayoutAggregator.js";
+import {SymbolSetLockAndSpinCollector} from "./SymbolSetLockAndSpinCollector.js";
+import type {VideoSlotWithLockAndSpinSessionHandling} from "./VideoSlotWithLockAndSpinSessionHandling.js";
+import type {VideoSlotWithLockAndSpinSessionState} from "./VideoSlotWithLockAndSpinSessionState.js";
 
 // A locked symbol whose own effect is specifically a flat "value" contribution (as opposed to a
 // "multiplier") — narrowed once here so buildCompletedWinEvaluationResult() below doesn't need an inline
 // cast at every use.
 function isValueLocked<T extends string | number | symbol>(
-    locked: LockedHoldAndWinSymbol<T>,
-): locked is LockedHoldAndWinSymbol<T> & {effect: {kind: "value"; amount: number}} {
+    locked: LockedSpinSymbol<T>,
+): locked is LockedSpinSymbol<T> & {effect: {kind: "value"; amount: number}} {
     return locked.effect.kind === "value";
 }
 
-// A first-class Hold & Win/Lock & Spin mechanic, composed onto any existing VideoSlotSessionHandling
+// A first-class Lock & Spin mechanic, composed onto any existing VideoSlotSessionHandling
 // exactly the way VideoSlotWithFreeGamesSession composes free games — via decoration, not by changing
 // VideoSlotSession itself: composed from existing primitives (SymbolOverlayTransformer for rendering locked
 // positions, the same
@@ -51,41 +51,41 @@ function isValueLocked<T extends string | number | symbol>(
 // VideoSlotWithBetModesSession established — can itself be wrapped by something else that also nests state
 // this way.
 //
-// All the actual trigger/lock/respin/completion/payout logic lives in the injected HoldAndWinRoundHandling
-// collaborator (default HoldAndWinRoundHandler) — this class is purely the composition point: constructor
+// All the actual trigger/lock/respin/completion/payout logic lives in the injected LockAndSpinRoundHandling
+// collaborator (default LockAndSpinRoundHandler) — this class is purely the composition point: constructor
 // wiring, delegating play()/canPlayNextGame() the same way VideoSlotWithFreeGamesSession delegates to
 // FreeGamesRoundHandling, and exposing/persisting the handler's own state via
-// HoldAndWinStateDetermining/Setting. A different respin rule, trigger rule, symbol-value configuration, or
+// LockAndSpinStateDetermining/Setting. A different respin rule, trigger rule, symbol-value configuration, or
 // payout formula is a new/replaced collaborator, never a change to this class.
-export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol = string>
+export class VideoSlotWithLockAndSpinSession<T extends string | number | symbol = string>
     extends AbstractVideoSlotSessionDecorator<T>
     implements
-        VideoSlotWithHoldAndWinSessionHandling<T>,
-        ConvertableToSessionState<VideoSlotWithHoldAndWinSessionState<T>>,
-        BuildableFromSessionState<VideoSlotWithHoldAndWinSessionState<T>>,
+        VideoSlotWithLockAndSpinSessionHandling<T>,
+        ConvertableToSessionState<VideoSlotWithLockAndSpinSessionState<T>>,
+        BuildableFromSessionState<VideoSlotWithLockAndSpinSessionState<T>>,
         StakeAmountDetermining,
         SimulationCategoryDetermining, SessionStateRestoring {
-    private readonly roundHandler: HoldAndWinRoundHandling<T>;
+    private readonly roundHandler: LockAndSpinRoundHandling<T>;
     private readonly overlayTransformer = new SymbolOverlayTransformer();
     private entryBet = 0;
     private active = false;
-    private lockedSymbols: readonly LockedHoldAndWinSymbol<T>[] = [];
+    private lockedSymbols: readonly LockedSpinSymbol<T>[] = [];
     private respinsRemaining = 0;
     private payout = 0;
-    private lastRoundOutcome: HoldAndWinRoundOutcome<T> = {kind: "ordinary"};
+    private lastRoundOutcome: LockAndSpinRoundOutcome<T> = {kind: "ordinary"};
 
     constructor(
         baseSession: VideoSlotSessionHandling<T>,
         initialRespins = 3,
-        collector: HoldAndWinCollecting<T> = new SymbolSetHoldAndWinCollector<T>({}),
-        trigger: HoldAndWinTriggering<T> = new MinimumCountHoldAndWinTrigger<T>(6),
-        payoutAggregator: HoldAndWinPayoutAggregating<T> = new SumWithMultiplierHoldAndWinPayoutAggregator<T>(),
-        roundHandler: HoldAndWinRoundHandling<T> = new HoldAndWinRoundHandler<T>(initialRespins, collector, trigger, payoutAggregator),
+        collector: LockAndSpinCollecting<T> = new SymbolSetLockAndSpinCollector<T>({}),
+        trigger: LockAndSpinTriggering<T> = new MinimumCountLockAndSpinTrigger<T>(6),
+        payoutAggregator: LockAndSpinPayoutAggregating<T> = new SumWithMultiplierLockAndSpinPayoutAggregator<T>(),
+        roundHandler: LockAndSpinRoundHandling<T> = new LockAndSpinRoundHandler<T>(initialRespins, collector, trigger, payoutAggregator),
     ) {
         super(baseSession);
         let schema = resolveSessionStateSchema(baseSession);
         while ("base" in schema) schema = schema.base;
-        if (schema.kind === "seeded-video-slot" && schema.modifiers) throw new Error("Authored screen modifiers cannot combine with HoldAndWin.");
+        if (schema.kind === "seeded-video-slot" && schema.modifiers) throw new Error("Authored screen modifiers cannot combine with LockAndSpin.");
         this.roundHandler = roundHandler;
     }
 
@@ -108,10 +108,10 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
         };
     }
 
-    public getHoldAndWinEntryBet(): number {
+    public getLockAndSpinEntryBet(): number {
         return this.entryBet;
     }
-    public setHoldAndWinEntryBet(bet: number): void {
+    public setLockAndSpinEntryBet(bet: number): void {
         this.entryBet = bet;
     }
 
@@ -120,65 +120,65 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
     }
 
     public getSessionStateSchema(): SessionStateSchema {
-        const config = this.roundHandler instanceof HoldAndWinRoundHandler ? this.roundHandler.getRestorationConfig() : undefined;
-        return config ? {kind: "hold-and-win", bets: this.getAvailableBets(), reels: this.getReelsNumber(), rows: this.getReelsSymbolsNumber(),
+        const config = this.roundHandler instanceof LockAndSpinRoundHandler ? this.roundHandler.getRestorationConfig() : undefined;
+        return config ? {kind: "lock-and-spin", bets: this.getAvailableBets(), reels: this.getReelsNumber(), rows: this.getReelsSymbolsNumber(),
             initialRespins: config.initialRespins, symbolEffects: config.symbolEffects, base: resolveSessionStateSchema(this.baseSession)} : {kind: "custom"};
     }
 
     public isSessionStateRestorable(): boolean {
-        return this.constructor === VideoSlotWithHoldAndWinSession && this.getSessionStateSchema().kind === "hold-and-win" && !this.hasIncompatibleBase() && isSessionStateRestorable(this.baseSession);
+        return this.constructor === VideoSlotWithLockAndSpinSession && this.getSessionStateSchema().kind === "lock-and-spin" && !this.hasIncompatibleBase() && isSessionStateRestorable(this.baseSession);
     }
 
     public validateSessionState(value: unknown): void {
         const schema = this.getSessionStateSchema();
-        if (schema.kind === "custom") throw new Error("Custom HoldAndWin collaborators require their own complete state codec.");
-        if (this.hasIncompatibleBase()) throw new Error("HoldAndWin must be inside bet modes and jackpot and cannot compete with free games.");
+        if (schema.kind === "custom") throw new Error("Custom LockAndSpin collaborators require their own complete state codec.");
+        if (this.hasIncompatibleBase()) throw new Error("LockAndSpin must be inside bet modes and jackpot and cannot compete with free games.");
         validateExecutableState(value, schema, undefined, !isSessionStateRestorable(this.baseSession));
         (this.baseSession as VideoSlotSessionHandling<T> & SessionStateRestoring).validateSessionState?.((value as {base: unknown}).base);
     }
 
-    public isHoldAndWinActive(): boolean {
+    public isLockAndSpinActive(): boolean {
         return this.active;
     }
 
-    public setHoldAndWinActive(value: boolean): void {
+    public setLockAndSpinActive(value: boolean): void {
         this.active = value;
     }
 
-    public getLockedHoldAndWinSymbols(): readonly LockedHoldAndWinSymbol<T>[] {
+    public getLockedSpinSymbols(): readonly LockedSpinSymbol<T>[] {
         return this.lockedSymbols;
     }
 
-    public setLockedHoldAndWinSymbols(value: readonly LockedHoldAndWinSymbol<T>[]): void {
+    public setLockedSpinSymbols(value: readonly LockedSpinSymbol<T>[]): void {
         this.lockedSymbols = value;
     }
 
-    public getHoldAndWinRespinsRemaining(): number {
+    public getLockAndSpinRespinsRemaining(): number {
         return this.respinsRemaining;
     }
 
-    public setHoldAndWinRespinsRemaining(value: number): void {
+    public setLockAndSpinRespinsRemaining(value: number): void {
         this.respinsRemaining = value;
     }
 
-    public getHoldAndWinPayout(): number {
+    public getLockAndSpinPayout(): number {
         return this.stepResultValid ? this.payout : 0;
     }
 
-    public setHoldAndWinPayout(value: number): void {
+    public setLockAndSpinPayout(value: number): void {
         this.payout = value;
     }
 
-    public getHoldAndWinLastRoundOutcome(): HoldAndWinRoundOutcome<T> {
+    public getLockAndSpinLastRoundOutcome(): LockAndSpinRoundOutcome<T> {
         return this.stepResultValid ? this.lastRoundOutcome : {kind: "ordinary"};
     }
 
-    public setHoldAndWinLastRoundOutcome(value: HoldAndWinRoundOutcome<T>): void {
+    public setLockAndSpinLastRoundOutcome(value: LockAndSpinRoundOutcome<T>): void {
         this.lastRoundOutcome = value;
     }
 
-    public toSessionState(): VideoSlotWithHoldAndWinSessionState<T> {
-        const state: VideoSlotWithHoldAndWinSessionState<T> = {
+    public toSessionState(): VideoSlotWithLockAndSpinSessionState<T> {
+        const state: VideoSlotWithLockAndSpinSessionState<T> = {
             lastOutcome: this.lastRoundOutcome.kind === "completed" ? {kind: "completed", baseWinAmount: this.lastRoundOutcome.baseWinAmount, payout: this.lastRoundOutcome.payout,
                 baseEvaluation: captureWinEvaluation(this.lastRoundOutcome.baseRoundResult.winEvaluationResult), linesWinning: this.lastRoundOutcome.baseRoundResult.linesWinning, scattersWinning: this.lastRoundOutcome.baseRoundResult.scattersWinning} : {kind: this.lastRoundOutcome.kind},
             entryBet: this.entryBet,
@@ -193,8 +193,8 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
         return state;
     }
 
-    public fromSessionState(value: VideoSlotWithHoldAndWinSessionState<T>): this {
-        if (this.hasIncompatibleBase()) throw new Error("HoldAndWin must be inside bet modes and jackpot and cannot compete with free games.");
+    public fromSessionState(value: VideoSlotWithLockAndSpinSessionState<T>): this {
+        if (this.hasIncompatibleBase()) throw new Error("LockAndSpin must be inside bet modes and jackpot and cannot compete with free games.");
         if (this.isSessionStateRestorable()) this.validateSessionState(value);
         // Validate the entire nested state before changing locks or credits.
         if (value.base !== undefined && this.supportsSessionStateRestore(this.baseSession)) this.baseSession.fromSessionState(value.base);
@@ -219,8 +219,8 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
 
     public override validateScreenCoordinates(): void {
         super.validateScreenCoordinates();
-        if (this.hasIncompatibleBase()) throw new Error("HoldAndWin must be inside bet modes and jackpot and cannot compete with free games.");
-        rejectScreenGeometry({getScreenGeometry: () => this.getConfiguredScreenGeometry()}, "HoldAndWin");
+        if (this.hasIncompatibleBase()) throw new Error("LockAndSpin must be inside bet modes and jackpot and cannot compete with free games.");
+        rejectScreenGeometry({getScreenGeometry: () => this.getConfiguredScreenGeometry()}, "LockAndSpin");
     }
 
     public override play(): void {
@@ -234,7 +234,7 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
             }
             this.roundHandler.beforeRoundPlayed(this);
             const creditsBeforePlay = this.getCreditsAmount();
-            // baseSession has no notion of Hold & Win — front it with just enough credits to clear its own
+            // baseSession has no notion of Lock & Spin — front it with just enough credits to clear its own
             // canPlayNextGame() for a respin funded by an insufficient real balance; afterRoundPlayed always
             // restores creditsBeforePlay for an active (zero-stake) round; rollback also restores it on rejection.
             if (this.active && !this.baseSession.canPlayNextGame()) {
@@ -244,7 +244,7 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
             // Read directly off baseSession, never via this getters overridden below — those answer from
             // lastRoundOutcome, which roundHandler.afterRoundPlayed() is about to update for *this* round;
             // reading through them here would see the *previous* round's answer.
-            const baseRoundResult: HoldAndWinBaseRoundResult<T> = {
+            const baseRoundResult: LockAndSpinBaseRoundResult<T> = {
                 winEvaluationResult: this.baseSession.getWinEvaluationResult(),
                 winningLines: this.baseSession.getWinningLines(),
                 winningScatters: this.baseSession.getWinningScatters(),
@@ -256,7 +256,7 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
         });
     }
 
-    // StakeAmountDetermining: a respin never charges a real stake — see HoldAndWinRoundHandler, which
+    // StakeAmountDetermining: a respin never charges a real stake — see LockAndSpinRoundHandler, which
     // restores credits to their pre-play value for exactly that case. Same condition canPlayNextGame() uses
     // to let such a spin through regardless of balance, kept as one source of truth.
     public getStakeAmount(): number {
@@ -264,15 +264,15 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
     }
 
     // Standard result API stabilization: reports what the *last played round* actually paid out, per
-    // getHoldAndWinLastRoundOutcome() — never re-derived from isHoldAndWinActive() here (see
-    // HoldAndWinRoundOutcome's own doc comment on why that would be wrong for both the triggering spin and
+    // getLockAndSpinLastRoundOutcome() — never re-derived from isLockAndSpinActive() here (see
+    // LockAndSpinRoundOutcome's own doc comment on why that would be wrong for both the triggering spin and
     // the completing respin). "ordinary" forwards straight to the wrapped session (a plain spin, or the
     // common case of a triggering spin that didn't also immediately complete the feature); "suppressed"
     // reports 0 (a respin's own wrapped-paytable win was collected then discarded, never actually paid);
     // "completed" reports baseWinAmount + payout — both components genuinely applied to credits this round
-    // (see HoldAndWinRoundHandler.complete()).
+    // (see LockAndSpinRoundHandler.complete()).
     public getPayoutAmount(): number | undefined {
-        if (this.constructor !== VideoSlotWithHoldAndWinSession || this.roundHandler.constructor !== HoldAndWinRoundHandler) return undefined;
+        if (this.constructor !== VideoSlotWithLockAndSpinSession || this.roundHandler.constructor !== LockAndSpinRoundHandler) return undefined;
         if (!this.stepResultValid) return 0;
         const base = (this.baseSession as Partial<PayoutAmountDetermining>).getPayoutAmount?.();
         if (this.lastRoundOutcome.kind === "ordinary") return base;
@@ -311,8 +311,8 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
     // Legacy result surfaces, made outcome-aware for the same reason getWinAmount()/getWinEvaluationResult()
     // are: "ordinary" delegates unchanged; "suppressed" and a respin-completed round hide the wrapped
     // session's own discarded lines/scatters entirely (they were never actually paid, see
-    // HoldAndWinRoundHandler); an immediate trigger-time board-full completion preserves exactly the real
-    // base win's own lines/scatters (captured in outcome.baseRoundResult — the Hold & Win payout itself was
+    // LockAndSpinRoundHandler); an immediate trigger-time board-full completion preserves exactly the real
+    // base win's own lines/scatters (captured in outcome.baseRoundResult — the Lock & Spin payout itself was
     // never a "line" or "scatter" win to begin with, it only ever surfaces via getWinningValues()-style
     // value-win vocabulary, i.e. through getWinEvaluationResult() above, not through these).
     public override getWinningLines(): Record<string, WinningLineDescribing<T>> {
@@ -368,10 +368,10 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
     // spin's own outcome is already decided), so it's reported as "base", the same fallback name
     // StakeBasedSimulationRoundCategoryDeterminer would already infer from getStakeAmount() > 0 — this
     // override only matters for actually distinguishing respins from the generic "freeGames" label that
-    // fallback would otherwise apply, since Hold & Win is a distinct mechanic worth its own simulation
+    // fallback would otherwise apply, since Lock & Spin is a distinct mechanic worth its own simulation
     // breakdown bucket.
     public getSimulationCategory(): string {
-        return this.active ? "holdAndWin" : "base";
+        return this.active ? "lockAndSpin" : "base";
     }
 
     // Renders the feature's own accumulated locked positions back onto whatever grid the wrapped session
@@ -392,7 +392,7 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
     // Reconstructs a coherent win-component breakdown for a "completed" outcome: every locked "value"
     // symbol becomes its own ValueWinComponent, attributed a proportional share of "payout" (amount /
     // sum-of-raw-amounts) — this is what keeps the reconstruction's own getTotalWin() equal to "payout"
-    // exactly by construction, regardless of what formula the injected HoldAndWinPayoutAggregating actually
+    // exactly by construction, regardless of what formula the injected LockAndSpinPayoutAggregating actually
     // used internally (this class has no visibility into that; proportional attribution is honest about
     // being an attribution of the authoritative total, not a claim of reproducing the aggregator's own
     // arithmetic). Locked "multiplier" symbols contribute no component of their own (they scale, they don't
@@ -400,7 +400,7 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
     // aggregator paying purely off multiplier symbols, or a zero-locked-value edge case) falls back to one
     // component spanning every locked position, so the total is still never silently dropped.
     // "baseWinAmount"/"baseRoundResult" only ever contribute real components (rather than nothing) for the
-    // rare immediate-trigger-board-full case — see HoldAndWinRoundHandler.afterRoundPlayed's own comment on
+    // rare immediate-trigger-board-full case — see LockAndSpinRoundHandler.afterRoundPlayed's own comment on
     // why a respin's own result is always the empty fallback by the time it reaches here.
     //
     // Floating-point exactness: proportional shares (amount / rawSum * payout) don't generally sum back to
@@ -412,10 +412,10 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
     // value symbols. The residual always lands on the *last* locked symbol in collection order — the same
     // order every time for the same locked set, never randomized or dependent on iteration/hash order.
     private hasIncompatibleBase(): boolean {
-        return this.getCompositionError("hold-and-win") !== undefined;
+        return this.getCompositionError("lock-and-spin") !== undefined;
     }
 
-    private buildCompletedWinEvaluationResult(outcome: Extract<HoldAndWinRoundOutcome<T>, {kind: "completed"}>): WinEvaluationResult<T> {
+    private buildCompletedWinEvaluationResult(outcome: Extract<LockAndSpinRoundOutcome<T>, {kind: "completed"}>): WinEvaluationResult<T> {
         const valueLocked = outcome.lockedSymbols.filter(isValueLocked<T>);
         const rawSum = valueLocked.reduce((sum, locked) => sum + locked.effect.amount, 0);
         const featureValueWins: ValueWinComponent<T>[] = [];
@@ -444,7 +444,7 @@ export class VideoSlotWithHoldAndWinSession<T extends string | number | symbol =
         return new WinEvaluationResult<T>({
             winComponents: [...outcome.baseRoundResult.winEvaluationResult.getWinComponents(), ...featureValueWins],
             metadata: {
-                holdAndWin: {
+                lockAndSpin: {
                     baseWinAmount: outcome.baseWinAmount,
                     payout: outcome.payout,
                     lockedSymbols: outcome.lockedSymbols,

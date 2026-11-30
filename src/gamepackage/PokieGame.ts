@@ -76,7 +76,7 @@ export interface PokieGame {
     // SymbolsCombinationsGenerating swapped for the caller-supplied deterministic one, never a second
     // calculation path. A paid spin that triggers a feature still belongs to this finite space and reports
     // that trigger on its artifact; a mechanic with no finite paid-spin reel enumeration (cascades,
-    // hold-and-win, a resizable grid, ...) simply has no exact strategy. See
+    // lock-and-spin, a resizable grid, ...) simply has no exact strategy. See
     // docs/weighted-outcome-library.md#generation.
     createExactEnumerationSession?(combinationsGenerator: SymbolsCombinationsGenerating): VideoSlotSessionHandling;
 }

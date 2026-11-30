@@ -314,10 +314,10 @@ export function deriveFeatureCounters(response: VideoSlotRoundResponse): Feature
             value: typeof data[field] === "boolean" ? String(data[field]) : (data[field] as number | string),
         });
     }
-    const hold = asRecord(response.holdAndWin);
+    const hold = asRecord(response.lockAndSpin);
     if (Array.isArray(hold.locks)) counters.push({label: "Locked symbols", value: hold.locks.length});
     if (typeof hold.respinsRemaining === "number") counters.push({label: "Respins", value: hold.respinsRemaining});
-    if (typeof hold.payout === "number") counters.push({label: "Hold & Win payout", value: hold.payout});
+    if (typeof hold.payout === "number") counters.push({label: "Lock & Spin payout", value: hold.payout});
     const jackpot = asRecord(response.jackpot);
     if (Array.isArray(jackpot.pools)) for (const pool of jackpot.pools) {
         const data = asRecord(pool);
@@ -410,7 +410,7 @@ export function deriveFeatureCountersFromEvents(
 ): FeatureCounter[] {
     const response: VideoSlotRoundResponse = {};
     for (const event of events) {
-        if (event.type === "holdAndWin" || event.type === "jackpot" || event.type === "featureChains") response[event.type] = event.data;
+        if (event.type === "lockAndSpin" || event.type === "jackpot" || event.type === "featureChains") response[event.type] = event.data;
         if (event.type === "chargedBetMode") response.chargedBetModeId = event.data?.id;
     }
     return deriveFeatureCounters(response);

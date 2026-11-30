@@ -496,7 +496,7 @@ available at capacity. Exported recordings remain usable after the session is go
 `releaseAuditSession(session)` drops recorder references and releases/retires the direct
 runtime's saved results; drain work and export evidence before release.
 
-Built-in executable schemas include nested `hold-and-win` and `jackpot` nodes. Hold&Win snapshots retain entry denomination, unique configured locks/effects, respins, payout and the settled outcome. Jackpot snapshots retain configured accumulating balances, per-pool statistics and the settled award. Validation checks nested RNG state before restoration mutates any feature/pool. Certification excludes custom collaborators and shared mutable pools. Public round payloads/artifacts and saved results remain the output trusted source across restart; restoring state never credits a prior award again. File-session restart still requires compatible wallet/result/recovery ports; the transactional store persists those boundaries atomically.
+Built-in executable schemas include nested `lock-and-spin` and `jackpot` nodes. Lock & Spin snapshots retain entry denomination, unique configured locks/effects, respins, payout and the settled outcome. Jackpot snapshots retain configured accumulating balances, per-pool statistics and the settled award. Validation checks nested RNG state before restoration mutates any feature/pool. Certification excludes custom collaborators and shared mutable pools. Public round payloads/artifacts and saved results remain the output trusted source across restart; restoring state never credits a prior award again. File-session restart still requires compatible wallet/result/recovery ports; the transactional store persists those boundaries atomically.
 
 ### Modifier state
 

@@ -36,7 +36,7 @@ const SEGMENT_LABELS: Record<string, string> = {
     respins: "Respins",
     collection: "Collection",
     modifiers: "Wild modifiers",
-    holdAndWin: "Hold & Win",
+    lockAndSpin: "Lock & Spin",
     jackpot: "Jackpot",
     maxWinPolicy: "Max-win policy",
     value: "Value",

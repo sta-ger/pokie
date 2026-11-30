@@ -10,7 +10,7 @@ exact target attainment.
 Blueprint `screenGeometry` declares generated, visible and evaluated coordinates. Rectangular overscan and
 fractional visible windows are supported, while evaluation cells and paylines remain discrete. Windows span
 all reels; per-reel offsets, fractional evaluation cells and nonidentity ragged geometry are unsupported.
-Authored mechanics include free games, Hold&Win, jackpots, bet modes, expanding/sticky/restricted/multiplier
+Authored mechanics include free games, Lock & Spin, jackpots, bet modes, expanding/sticky/restricted/multiplier
 wilds, transforms/reel replacements, limited cascades, respins and collections and weighted bonuses. Their
 editor, build, runtime/restore, simulation/report, extraction, PAR and replay workflows are mapped in the
 [launch support register](supported-mechanics.md). Supported compositions and artifact
@@ -227,7 +227,7 @@ and mode changes, not per logical round or response. New sessions start empty;
 failed evaluation/settlement and duplicate delivery cannot commit another advance.
 
 All six variants compose with line, ways and cluster win models, exact/weighted
-reel sources, supported geometry, free games, bet modes and jackpots. Hold & Win
+reel sources, supported geometry, free games, bet modes and jackpots. Lock & Spin
 and value evaluators are explicitly unsupported with these declarations. WASM
 preserves these supported modifier interfaces. Persistent sticky rules block independent-spin exact
 outcome enumeration and its downstream conversions; stateless rules use the same

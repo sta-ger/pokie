@@ -1,6 +1,6 @@
 /** Versioned plain-data analytics. Samples are accepted mathematical plays, never deliveries. */
 export const FEATURE_ANALYTICS_POLICY = "accepted-subround-v1;duration=executed-feature-subrounds;bins=0,10,100;top=10-desc-with-multiplicity";
-export const FEATURE_NAMES = ["freeGames", "holdAndWin", "respins", "weightedBonus", "collection", "cascade", "modifiers"] as const;
+export const FEATURE_NAMES = ["freeGames", "lockAndSpin", "respins", "weightedBonus", "collection", "cascade", "modifiers"] as const;
 export type AnalyticsFeature = (typeof FEATURE_NAMES)[number];
 export type AnalyticsEnvelope = {
     schemaVersion: 1;

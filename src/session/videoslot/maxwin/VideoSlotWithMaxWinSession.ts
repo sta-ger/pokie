@@ -21,7 +21,7 @@ export type VideoSlotWithMaxWinSessionState = {
 /**
  * Caps the total credited payout (and cumulative reported win) of one paid logical round at
  * `maxWinMultiple × bet`. The decorator sits outside every feature layer, so a free-games round,
- * a Hold & Win round and an ordinary spin are all capped at the same round boundary. Base screens
+ * a Lock & Spin round and an ordinary spin are all capped at the same round boundary. Base screens
  * keep their own per-spin win components; the cap is enforced on the settled payout/credits that
  * the runtime and simulation actually consume.
  */

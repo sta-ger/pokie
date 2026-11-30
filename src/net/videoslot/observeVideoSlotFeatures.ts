@@ -1,5 +1,5 @@
-import type {HoldAndWinStateDetermining} from "../../session/videoslot/holdandwin/HoldAndWinStateDetermining.js";
-import type {LockedHoldAndWinSymbol} from "../../session/videoslot/holdandwin/LockedHoldAndWinSymbol.js";
+import type {LockAndSpinStateDetermining} from "../../session/videoslot/lockandspin/LockAndSpinStateDetermining.js";
+import type {LockedSpinSymbol} from "../../session/videoslot/lockandspin/LockedSpinSymbol.js";
 import type {JackpotStateDetermining} from "../../session/videoslot/jackpot/JackpotStateDetermining.js";
 import type {JackpotPoolStatisticsSnapshot} from "../../session/JackpotStatisticsSnapshot.js";
 import type {ScreenModifierObservation} from "../../session/videoslot/modifiers/ScreenModifiers.js";
@@ -11,9 +11,9 @@ import type {FeatureChainObservation, FeatureChainsProviding} from "../../sessio
 export type VideoSlotFeatureObservation<T extends string | number | symbol = string> = {
     featureChains?: FeatureChainObservation;
     modifiers?: ScreenModifierObservation<T>;
-    holdAndWin?: {
+    lockAndSpin?: {
         active: boolean;
-        locks: readonly LockedHoldAndWinSymbol<T>[];
+        locks: readonly LockedSpinSymbol<T>[];
         respinsRemaining: number;
         payout: number;
     };
@@ -27,7 +27,7 @@ export type VideoSlotFeatureObservation<T extends string | number | symbol = str
 
 /** Public observations only; no RNG or executable snapshots. Decorators forward these capabilities. */
 export function observeVideoSlotFeatures<T extends string | number | symbol = string>(session: unknown): VideoSlotFeatureObservation<T> {
-    const hold = session as Partial<HoldAndWinStateDetermining<T>>;
+    const hold = session as Partial<LockAndSpinStateDetermining<T>>;
     const jackpot = session as Partial<JackpotStateDetermining<T>>;
     const mode = (session as {getChargedBetModeId?: () => string | undefined}).getChargedBetModeId?.();
     const outcome = jackpot.getJackpotLastRoundOutcome?.();
@@ -36,7 +36,7 @@ export function observeVideoSlotFeatures<T extends string | number | symbol = st
     return {
         ...(bounded ? {featureChains: bounded} : {}),
         ...(modifiers ? {modifiers} : {}),
-        ...(hold.isHoldAndWinActive ? {holdAndWin: {active: hold.isHoldAndWinActive(), locks: hold.getLockedHoldAndWinSymbols!(), respinsRemaining: hold.getHoldAndWinRespinsRemaining!(), payout: hold.getHoldAndWinPayout!()}} : {}),
+        ...(hold.isLockAndSpinActive ? {lockAndSpin: {active: hold.isLockAndSpinActive(), locks: hold.getLockedSpinSymbols!(), respinsRemaining: hold.getLockAndSpinRespinsRemaining!(), payout: hold.getLockAndSpinPayout!()}} : {}),
         ...(jackpot.getJackpotPools ? {jackpot: {pools: jackpot.getJackpotPools().map(pool => ({id: pool.getId(), value: pool.getValue()})), statistics: jackpot.getJackpotPoolStatistics!(), ...(outcome?.kind === "awarded" ? {award: {poolId: outcome.poolId, amount: outcome.amount}} : {})}} : {}),
         ...(mode ? {chargedBetModeId: mode} : {}),
     };

@@ -72,7 +72,7 @@ export function deriveStandardFeatureEvents(session: unknown): RoundRecordFeatur
     if (supportsWonFreeGamesNumberDetermining(session) && session.getWonFreeGamesNumber() > 0) events.push({type: "freeGamesTriggered", data: {count: session.getWonFreeGamesNumber()}});
     if (observations.featureChains) events.push({type: "featureChains", data: observations.featureChains});
     if (observations.modifiers) events.push({type: "screenModifiers", data: observations.modifiers});
-    if (observations.holdAndWin) events.push({type: "holdAndWin", data: observations.holdAndWin});
+    if (observations.lockAndSpin) events.push({type: "lockAndSpin", data: observations.lockAndSpin});
     if (observations.jackpot) events.push({type: "jackpot", data: observations.jackpot});
     if (observations.chargedBetModeId) events.push({type: "chargedBetMode", data: {id: observations.chargedBetModeId}});
     return events;

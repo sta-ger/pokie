@@ -7,7 +7,7 @@ export interface JackpotStateSetting<T extends string | number | symbol = string
     setJackpotLastRoundOutcome(value: JackpotRoundOutcome<T>): void;
 
     // Whole-map replacement, the same "immutable update, replace the whole value" convention
-    // setLockedHoldAndWinSymbols()/setHoldAndWinLastRoundOutcome() already use — JackpotRoundHandler computes
+    // setLockedSpinSymbols()/setLockAndSpinLastRoundOutcome() already use — JackpotRoundHandler computes
     // an updated map (see its own applyJackpotPoolStatisticsDelta() helper) and sets it back in one call, no
     // fine-grained per-pool setter.
     setJackpotPoolStatistics(value: Readonly<Record<string, JackpotPoolStatisticsSnapshot>>): void;

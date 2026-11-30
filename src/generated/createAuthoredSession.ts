@@ -16,10 +16,10 @@ import {SymbolsCombinationsGenerator} from "../session/videoslot/combinations/Sy
 import {SeededRandomNumberGenerator} from "../session/videoslot/combinations/SeededRandomNumberGenerator.js";
 import {VideoSlotWinCalculator} from "../session/videoslot/wincalculator/VideoSlotWinCalculator.js";
 import {FeatureChainSession} from "../session/videoslot/authored/FeatureChainSession.js";
-import {VideoSlotWithHoldAndWinSession} from "../session/videoslot/holdandwin/VideoSlotWithHoldAndWinSession.js";
-import {SymbolSetHoldAndWinCollector} from "../session/videoslot/holdandwin/SymbolSetHoldAndWinCollector.js";
-import {MinimumCountHoldAndWinTrigger} from "../session/videoslot/holdandwin/MinimumCountHoldAndWinTrigger.js";
-import {SumWithMultiplierHoldAndWinPayoutAggregator} from "../session/videoslot/holdandwin/SumWithMultiplierHoldAndWinPayoutAggregator.js";
+import {VideoSlotWithLockAndSpinSession} from "../session/videoslot/lockandspin/VideoSlotWithLockAndSpinSession.js";
+import {SymbolSetLockAndSpinCollector} from "../session/videoslot/lockandspin/SymbolSetLockAndSpinCollector.js";
+import {MinimumCountLockAndSpinTrigger} from "../session/videoslot/lockandspin/MinimumCountLockAndSpinTrigger.js";
+import {SumWithMultiplierLockAndSpinPayoutAggregator} from "../session/videoslot/lockandspin/SumWithMultiplierLockAndSpinPayoutAggregator.js";
 import {VideoSlotWithBetModesSession} from "../session/videoslot/betmode/VideoSlotWithBetModesSession.js";
 import {BetModeDefinition} from "../session/videoslot/betmode/BetModeDefinition.js";
 import {BetModesConfig} from "../session/videoslot/betmode/BetModesConfig.js";
@@ -90,8 +90,8 @@ export function createAuthoredSession(
     if (Object.keys(bounded).length) session = new FeatureChainSession(config, generator, bounded, calculator);
     else if (resolved instanceof VideoSlotWithFreeGamesConfig) session = new VideoSlotWithFreeGamesSession(resolved, forcedGenerator ?? generator, calculator);
     else session = new VideoSlotSession(resolved, forcedGenerator ?? generator, calculator);
-    const hold = blueprint.mechanics?.holdAndWin;
-    if (hold) session = new VideoSlotWithHoldAndWinSession(session, hold.initialRespins, new SymbolSetHoldAndWinCollector(hold.symbolEffects), new MinimumCountHoldAndWinTrigger(hold.minimumCount), new SumWithMultiplierHoldAndWinPayoutAggregator(hold.payout.amountsAreBetMultiples));
+    const hold = blueprint.mechanics?.lockAndSpin;
+    if (hold) session = new VideoSlotWithLockAndSpinSession(session, hold.initialRespins, new SymbolSetLockAndSpinCollector(hold.symbolEffects), new MinimumCountLockAndSpinTrigger(hold.minimumCount), new SumWithMultiplierLockAndSpinPayoutAggregator(hold.payout.amountsAreBetMultiples));
     const modes = resolveBetModeCodegenWiring(blueprint);
     if (modes) session = new VideoSlotWithBetModesSession(session, new BetModesConfig(blueprint.betModes!.map(mode => new BetModeDefinition(mode.id, {
         stakeMultiplier: mode.costMultiplier, forcesFeatureEntry: mode.runtimeType === "buyFeature", targetRtp: mode.targetRtp,

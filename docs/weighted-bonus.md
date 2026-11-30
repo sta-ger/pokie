@@ -139,7 +139,7 @@ Cancelled jobs retain observed prefixes without publishing a completed report.
 
 Supported composition is the undecorated standard-geometry base with its ordinary
 lines, ways or clusters evaluator; weighted whole reel sequences remain supported
-and maintain separate counters. Other progression owners (`freeGames`, Hold&Win,
+and maintain separate counters. Other progression owners (`freeGames`, Lock & Spin,
 cascade/respins/collections), modifiers, jackpot, modes and custom geometry cannot
 be combined with this table. Those standalone launch families retain their own
 supported workflows. Unsupported combinations reject before build or drawing.

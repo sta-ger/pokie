@@ -1,6 +1,6 @@
 import {
     featureChainPreset,
-    holdAndWinPreset,
+    lockAndSpinPreset,
     jackpotPreset,
     weightedBonusPreset,
     wildModifiersPreset,
@@ -40,14 +40,14 @@ describe("mechanic presets", () => {
         expect(wildModifiersPreset([], "generous")).toEqual({wilds: [], rules: []});
     });
 
-    it("scales Hold & Win respins and collectible values", () => {
-        expect(holdAndWinPreset(symbols, "safe")).toMatchObject({
+    it("scales Lock & Spin respins and collectible values", () => {
+        expect(lockAndSpinPreset(symbols, "safe")).toMatchObject({
             minimumCount: 1,
             initialRespins: 3,
             symbolEffects: {A: {kind: "value", amount: 1}},
         });
-        expect(holdAndWinPreset(symbols, "conservative")).toMatchObject({minimumCount: 2, initialRespins: 2});
-        expect(holdAndWinPreset(symbols, "generous")).toMatchObject({
+        expect(lockAndSpinPreset(symbols, "conservative")).toMatchObject({minimumCount: 2, initialRespins: 2});
+        expect(lockAndSpinPreset(symbols, "generous")).toMatchObject({
             minimumCount: 1,
             initialRespins: 5,
             symbolEffects: {A: {kind: "value", amount: 2}},

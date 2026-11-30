@@ -124,7 +124,7 @@ This page explains the words POKIE uses. If a term is missing, the page that int
 - **Ante bet** — a higher base bet that improves the chance of triggering a feature.
 - **Buy feature** — paying a fixed price to enter a bonus feature directly.
 - **Free games** — bonus spins that do not cost the player.
-- **Hold & Win / Lock & Spin** — a respin feature that locks symbol values and collects them.
+- **Lock & Spin** — a respin feature that locks symbol values and collects them.
 - **Respin** — an extra spin awarded by a feature.
 - **Cascades** — a win removes its symbols and refills the grid; the round continues until no new win
   appears or the configured maximum number of cascades is reached.

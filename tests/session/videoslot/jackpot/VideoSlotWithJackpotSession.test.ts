@@ -493,7 +493,7 @@ describe("VideoSlotWithJackpotSession", () => {
 
 describe("canonical session-local jackpot", () => {
     it.each(["fixed", "accumulating"] as const)("conserves %s actual ante contribution, zero-stake awards and isolated restore", kind => {
-        const b = existingMechanicsBlueprint(AUTHORED_MECHANIC_CATALOG.find(row => row.id === `${kind}-holdAndWin-modes`)!);
+        const b = existingMechanicsBlueprint(AUTHORED_MECHANIC_CATALOG.find(row => row.id === `${kind}-lockAndSpin-modes`)!);
         b.reelStrips = [["C"], ["A"], ["J"]];
         const game = generatedMechanicsGame(b),
             first = mechanicsSession(game),

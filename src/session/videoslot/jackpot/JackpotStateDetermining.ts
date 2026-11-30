@@ -4,7 +4,7 @@ import type {JackpotRoundOutcome} from "./JackpotRoundOutcome.js";
 
 // The read side of VideoSlotWithJackpotSession's own state — exposed as a plain interface so
 // JackpotRoundHandler can operate purely against a VideoSlotWithJackpotSessionHandling contract rather than
-// the concrete decorator class (same reason FreeGamesRoundHandler/HoldAndWinRoundHandler take their own
+// the concrete decorator class (same reason FreeGamesRoundHandler/LockAndSpinRoundHandler take their own
 // session-handling interfaces, not the concrete decorator).
 export interface JackpotStateDetermining<T extends string | number | symbol = string> {
     // Fixed at construction time (see VideoSlotWithJackpotSession's own constructor) — no corresponding

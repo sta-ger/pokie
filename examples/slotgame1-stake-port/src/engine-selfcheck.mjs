@@ -1,6 +1,6 @@
 // Focused checks against the executable scenarios in reelwin/math-sdk
 // tests/slotgame1/test_slotgame1_spec.py. These cover the parts of the feature that POKIE's
-// built-in Hold&Win does not model: opening collect, accumulating collectors, side Grand bank,
+// built-in Lock & Spin does not model: opening collect, accumulating collectors, side Grand bank,
 // one-Grand-per-bonus rerolls, remaining-wincap capping and the compact frontend state trace.
 import {MODES, Rng, WINCAP_CENTI, buildFrontendState, buildStakeEvents, finishRound, runHoldAndWin} from "./engine.mjs";
 

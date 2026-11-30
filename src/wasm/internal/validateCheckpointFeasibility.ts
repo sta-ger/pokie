@@ -96,10 +96,10 @@ export function validateCheckpointFeasibility(model: GameBlueprint, checkpoint: 
         // Additive natural retriggers have no finite lifetime cap. Purchases without
         // natural grants consume their first free game on the charged entry itself.
         maximumLength = retriggers ? undefined : BigInt(Math.max(1, ...(model.betModes ?? []).map(mode => mode.runtimeType === "buyFeature" ? mode.forcedFreeGames ?? 0 : 1)));
-    } else if (rules?.holdAndWin) {
+    } else if (rules?.lockAndSpin) {
         // Every reset locks at least one previously empty cell. Even the longest
         // possible completed feature therefore has a model-bounded lifetime.
-        maximumLength = BigInt(1) + BigInt(model.reels) * BigInt(model.rows) * BigInt(rules.holdAndWin.initialRespins);
+        maximumLength = BigInt(1) + BigInt(model.reels) * BigInt(model.rows) * BigInt(rules.lockAndSpin.initialRespins);
     }
     if (maximumLength !== undefined && elapsed >= maximumLength) throw invalid();
     // The current entry began at entryPosition. Partition its preceding plays into

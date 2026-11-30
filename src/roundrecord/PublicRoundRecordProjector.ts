@@ -93,7 +93,7 @@ export function projectPublicFeatureEvent(event: RoundRecordFeatureEvent): Round
         if (Array.isArray(source.sticky)) data.sticky = source.sticky.flatMap(cell => isJsonObject(cell) && typeof cell.ruleId === "string" && position(cell.position) && (typeof cell.symbol === "string" || (typeof cell.symbol === "number" && Number.isFinite(cell.symbol))) && finite(cell.factor) && finite(cell.remaining) && Number.isSafeInteger(cell.remaining) ? [{ruleId: cell.ruleId, position: [...cell.position], symbol: cell.symbol, factor: cell.factor, remaining: cell.remaining}] : []);
     }
     if (event.type === "chargedBetMode" && typeof source.id === "string") data.id = source.id;
-    if (event.type === "holdAndWin") {
+    if (event.type === "lockAndSpin") {
         if (typeof source.active === "boolean") data.active = source.active;
         for (const key of ["respinsRemaining", "payout"]) if (finite(source[key])) data[key] = source[key];
         if (Array.isArray(source.locks)) data.locks = source.locks.flatMap(raw => {

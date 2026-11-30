@@ -49,37 +49,37 @@ export function validateMechanicState(state: Record<string, unknown>, schema: Se
             (respins ? Number(state.remaining) > respins.grant || Number(state.executed) + Number(state.remaining) > respins.maxRespins : unownedProgressInvalid) ||
             !finite(state.entryBet) || (state.entryBet !== 0 && !schema.bets.includes(state.entryBet)) || ((Number(state.remaining) > 0 || Number(state.executed) > 0) && state.entryBet === 0)) throw new Error("Invalid bounded collection/respin state or entry denomination.");
     }
-    if (schema.kind === "hold-and-win" || schema.kind === "jackpot") {
+    if (schema.kind === "lock-and-spin" || schema.kind === "jackpot") {
         const outcome = state.lastOutcome as {kind?: string; payout?: number; amount?: number; baseWinAmount?: number; baseEvaluation?: WinEvaluationSnapshot; poolId?: string; linesWinning?: number; scattersWinning?: number} | undefined;
-        if (!outcome || typeof outcome !== "object" || !(schema.kind === "hold-and-win" ? ["ordinary", "suppressed", "completed"] : ["ordinary", "awarded"]).includes(outcome.kind ?? "")) throw new Error("Required settled feature outcome is missing or invalid.");
+        if (!outcome || typeof outcome !== "object" || !(schema.kind === "lock-and-spin" ? ["ordinary", "suppressed", "completed"] : ["ordinary", "awarded"]).includes(outcome.kind ?? "")) throw new Error("Required settled feature outcome is missing or invalid.");
         if ((outcome.kind === "ordinary" || outcome.kind === "suppressed") && Object.keys(outcome).some(key => key !== "kind")) throw new Error("Unsettled feature outcome cannot retain settled payout data.");
         if (outcome.kind === "completed" || outcome.kind === "awarded") {
             if (!finite(outcome.baseWinAmount) || !finite(outcome.kind === "completed" ? outcome.payout : outcome.amount) || !outcome.baseEvaluation) throw new Error("Invalid settled feature amounts.");
             const evaluation = restoreWinEvaluation(outcome.baseEvaluation);
             if (evaluation.getTotalWin() !== outcome.baseWinAmount) throw new Error("Settled base evaluation disagrees with its amount.");
-            if (outcome.kind === "completed" && (state.active || outcome.payout !== state.payout || !finite(outcome.linesWinning) || !finite(outcome.scattersWinning))) throw new Error("Invalid completed HoldAndWin outcome.");
+            if (outcome.kind === "completed" && (state.active || outcome.payout !== state.payout || !finite(outcome.linesWinning) || !finite(outcome.scattersWinning))) throw new Error("Invalid completed LockAndSpin outcome.");
             if (outcome.kind === "awarded" && schema.kind === "jackpot" && !schema.pools.some(pool => pool.id === outcome.poolId)) throw new Error("Unknown awarded pool.");
         }
     }
-    if (schema.kind === "hold-and-win") {
+    if (schema.kind === "lock-and-spin") {
         const locks = state.lockedSymbols as {position: number[]; symbolId: string; effect: unknown}[];
         if (typeof state.active !== "boolean" || !Array.isArray(locks) || !finite(state.payout) ||
             !Number.isSafeInteger(state.respinsRemaining) || Number(state.respinsRemaining) < 0 || Number(state.respinsRemaining) > schema.initialRespins ||
             (state.active ? Number(state.respinsRemaining) === 0 || state.payout !== 0 || locks.length === 0 || locks.length >= schema.reels * schema.rows : state.respinsRemaining !== 0) ||
-            !finite(state.entryBet) || (state.active && state.entryBet === 0)) throw new Error("Invalid HoldAndWin progress, payout or entry denomination.");
+            !finite(state.entryBet) || (state.active && state.entryBet === 0)) throw new Error("Invalid LockAndSpin progress, payout or entry denomination.");
         const kind = (state.lastOutcome as {kind: string}).kind;
         if ((kind === "suppressed" && !state.active) || (kind === "ordinary" && state.active && state.respinsRemaining !== schema.initialRespins) || (kind === "ordinary" && !state.active && (locks.length !== 0 || state.payout !== 0)) ||
             (kind === "completed" && locks.length === 0) ||
-            ((state.active || kind === "completed") && (!finite(state.entryBet) || state.entryBet === 0 || (schema.bets !== undefined && !schema.bets.includes(state.entryBet))))) throw new Error("HoldAndWin outcome disagrees with progress or entry denomination.");
+            ((state.active || kind === "completed") && (!finite(state.entryBet) || state.entryBet === 0 || (schema.bets !== undefined && !schema.bets.includes(state.entryBet))))) throw new Error("LockAndSpin outcome disagrees with progress or entry denomination.");
         const seen = new Set<string>();
         for (const lock of locks) {
             if (!lock || !Array.isArray(lock.position) || lock.position.length !== 2 || !lock.position.every(Number.isSafeInteger) ||
                 lock.position[0] < 0 || lock.position[0] >= schema.reels || lock.position[1] < 0 || lock.position[1] >= schema.rows ||
                 seen.has(lock.position.join(":")) || !Reflect.apply(Object.prototype.hasOwnProperty, schema.symbolEffects, [lock.symbolId]) ||
-                !sameEffect(lock.effect, schema.symbolEffects[lock.symbolId])) throw new Error("Invalid HoldAndWin lock coordinates, symbol or effect.");
+                !sameEffect(lock.effect, schema.symbolEffects[lock.symbolId])) throw new Error("Invalid LockAndSpin lock coordinates, symbol or effect.");
             seen.add(lock.position.join(":"));
             const effect = lock.effect as {kind?: string; amount?: number; factor?: number};
-            if (!effect || ((effect.kind !== "value" && effect.kind !== "multiplier") || (effect.kind === "value" && !finite(effect.amount)) || (effect.kind === "multiplier" && !finite(effect.factor)))) throw new Error("Invalid HoldAndWin effect.");
+            if (!effect || ((effect.kind !== "value" && effect.kind !== "multiplier") || (effect.kind === "value" && !finite(effect.amount)) || (effect.kind === "multiplier" && !finite(effect.factor)))) throw new Error("Invalid LockAndSpin effect.");
         }
     }
     if (schema.kind === "jackpot") {

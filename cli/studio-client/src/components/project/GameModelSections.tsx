@@ -52,7 +52,7 @@ import {SymbolPresentation} from "../common/SymbolPresentation";
 
 // GameModelSections offers Edit on every BlueprintSectionId value -- the guided Design Game editor's
 // own tabs (see SectionedFormEditor.tsx) -- including "mechanics": free games, weighted bonuses,
-// cascades/respins/collection, wild modifiers, Hold & Win and jackpots. Mechanics is real, persisted
+// cascades/respins/collection, wild modifiers, Lock & Spin and jackpots. Mechanics is real, persisted
 // GameBlueprint data with its own validator rules ("blueprint-mechanics-*" and "weighted-bonus-*"),
 // so leaving it read-only left it reachable only through the standalone `pokie edit` CLI wizard.
 // FreeGamesFieldset is wired into this tab's own existing Edit/Save/Cancel-per-section,
@@ -867,9 +867,9 @@ function MechanicsSection({section}: {section: GameModelProjection["mechanics"]}
     if (section.status === "unavailable") {
         return <UnavailableSection reason={section.reason} />;
     }
-    const {freeGames, holdAndWin, jackpot, modifiers, cascade, respins, collection, weightedBonus} = section.data;
+    const {freeGames, lockAndSpin, jackpot, modifiers, cascade, respins, collection, weightedBonus} = section.data;
     if (
-        [freeGames, holdAndWin, jackpot, modifiers, cascade, respins, collection, weightedBonus].every(
+        [freeGames, lockAndSpin, jackpot, modifiers, cascade, respins, collection, weightedBonus].every(
             (rule) => rule === undefined,
         )
     ) {
@@ -959,7 +959,7 @@ function MechanicsSection({section}: {section: GameModelProjection["mechanics"]}
                     </Text>
                     <Text>
                         Supported: lines, ways, clusters; exact/weighted reels; free games, modes and jackpot. Value
-                        evaluators, Hold & Win and WASM are unsupported; sticky prevents independent-spin enumeration.
+                        evaluators, Lock & Spin and WASM are unsupported; sticky prevents independent-spin enumeration.
                     </Text>
                     {section.data.modifiers.wilds.map((wild) => (
                         <Text key={wild.symbol}>
@@ -987,9 +987,9 @@ function MechanicsSection({section}: {section: GameModelProjection["mechanics"]}
                     })}
                 </>
             )}
-            {section.data.holdAndWin && (
+            {section.data.lockAndSpin && (
                 <Text>
-                    Hold & Win: {section.data.holdAndWin.minimumCount} locks, {section.data.holdAndWin.initialRespins}{" "}
+                    Lock & Spin: {section.data.lockAndSpin.minimumCount} locks, {section.data.lockAndSpin.initialRespins}{" "}
                     respins; reset-on-new-lock.
                 </Text>
             )}

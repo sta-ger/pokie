@@ -10,7 +10,7 @@ export type SessionStateSchema =
     | {readonly kind: "seeded-video-slot"; readonly rngCodec?: "portable-host"; readonly modifiers?: ScreenModifiers<string | number>; readonly rows?: number; readonly wilds?: readonly (string | number)[]; readonly weightedReels?: readonly {reelIndex: number; variants: readonly WeightedSequenceVariant<string | number>[]}[]; readonly reels?: number; readonly symbols?: readonly (string | number)[]; readonly screenGeometry?: ScreenGeometry}
     | {readonly kind: "free-games"; readonly base: SessionStateSchema}
     | {readonly kind: "bet-modes"; readonly stakeModifying?: true; readonly base: SessionStateSchema}
-    | {readonly kind: "hold-and-win"; readonly bets?: readonly number[]; readonly reels: number; readonly rows: number; readonly initialRespins: number; readonly symbolEffects: Readonly<Record<string, unknown>>; readonly base: SessionStateSchema}
+    | {readonly kind: "lock-and-spin"; readonly bets?: readonly number[]; readonly reels: number; readonly rows: number; readonly initialRespins: number; readonly symbolEffects: Readonly<Record<string, unknown>>; readonly base: SessionStateSchema}
     | {readonly kind: "jackpot"; readonly pools: readonly {id: string; type: "fixed" | "accumulating"; amount?: number; seedValue?: number}[]; readonly base: SessionStateSchema}
     | {readonly kind: "max-win"; readonly maxWinMultiple: number; readonly base: SessionStateSchema};
 
@@ -65,8 +65,8 @@ function canonicalSchema(value: unknown): unknown {
 /** Built-in decorator order is shared by execution guards and codec certification. */
 export function getSessionCompositionError(kind: SessionStateSchema["kind"], baseKinds: readonly string[]): string | undefined {
     if ((kind === "feature-chains" && baseKinds.some(base => base !== "seeded-video-slot")) || (kind !== "feature-chains" && baseKinds.includes("feature-chains"))) return "Bounded mechanics require an undecorated base session and own progression and collection updates.";
-    if (kind === "hold-and-win" && baseKinds.some(base => ["bet-modes", "jackpot", "free-games"].includes(base))) return "HoldAndWin must be inside bet modes and jackpot and cannot compete with free games.";
-    if (kind === "free-games" && baseKinds.some(base => ["hold-and-win", "stake-modifying-bet-modes", "jackpot"].includes(base))) return "Free games must be inside bet modes and jackpot and cannot compete with HoldAndWin.";
+    if (kind === "lock-and-spin" && baseKinds.some(base => ["bet-modes", "jackpot", "free-games"].includes(base))) return "LockAndSpin must be inside bet modes and jackpot and cannot compete with free games.";
+    if (kind === "free-games" && baseKinds.some(base => ["lock-and-spin", "stake-modifying-bet-modes", "jackpot"].includes(base))) return "Free games must be inside bet modes and jackpot and cannot compete with LockAndSpin.";
     if (kind === "bet-modes" && baseKinds.includes("jackpot")) return "Bet modes must be inside jackpot so contributions use the actual charged stake.";
     return undefined;
 }

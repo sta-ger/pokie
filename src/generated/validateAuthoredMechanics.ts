@@ -25,17 +25,17 @@ export function validateAuthoredMechanics(input: object): ValidationIssue[] {
     const boardSize = positive(blueprint.reels) && positive(blueprint.rows) ? blueprint.reels * blueprint.rows : undefined;
     const symbols = Array.isArray(blueprint.symbols) ? blueprint.symbols : [];
     if (blueprint.mechanics === undefined) return issues;
-    const mechanics = object(blueprint.mechanics, "mechanics", ["freeGames", "holdAndWin", "jackpot", "modifiers", "cascade", "respins", "collection", "weightedBonus"]);
+    const mechanics = object(blueprint.mechanics, "mechanics", ["freeGames", "lockAndSpin", "jackpot", "modifiers", "cascade", "respins", "collection", "weightedBonus"]);
     if (!mechanics) return issues;
     if (mechanics.weightedBonus !== undefined) {
         issues.push(...validateWeightedBonus(mechanics.weightedBonus, symbols, boardSize));
-        for (const key of ["freeGames", "holdAndWin", "jackpot", "modifiers", "cascade", "respins", "collection"]) if (mechanics[key] !== undefined) error(`mechanics.${key}`, "weightedBonus owns bonus progression and requires an undecorated base session.", "weighted-bonus-composition");
+        for (const key of ["freeGames", "lockAndSpin", "jackpot", "modifiers", "cascade", "respins", "collection"]) if (mechanics[key] !== undefined) error(`mechanics.${key}`, "weightedBonus owns bonus progression and requires an undecorated base session.", "weighted-bonus-composition");
         if (blueprint.betModes !== undefined) error("betModes", "weightedBonus requires the base stake mode.", "weighted-bonus-composition");
         if (blueprint.screenGeometry !== undefined) error("screenGeometry", "weightedBonus requires standard geometry.", "weighted-bonus-composition");
     }
     const bounded = ["cascade", "respins", "collection"].filter(key => mechanics[key] !== undefined);
     if (bounded.length) {
-        for (const key of ["freeGames", "holdAndWin", "jackpot", "modifiers"]) if (mechanics[key] !== undefined) error(`mechanics.${key}`, "cannot combine with bounded cascade/respins/collection.");
+        for (const key of ["freeGames", "lockAndSpin", "jackpot", "modifiers"]) if (mechanics[key] !== undefined) error(`mechanics.${key}`, "cannot combine with bounded cascade/respins/collection.");
         if (blueprint.betModes !== undefined) error("betModes", "bounded mechanics require the base stake mode.");
         if (blueprint.screenGeometry !== undefined) error("screenGeometry", "bounded mechanics require standard geometry.");
     }
@@ -67,16 +67,16 @@ export function validateAuthoredMechanics(input: object): ValidationIssue[] {
     }
     if (mechanics.modifiers !== undefined) {
         issues.push(...validateScreenModifiers(mechanics.modifiers, {symbols: symbols as string[], wilds: Array.isArray(blueprint.wilds) ? blueprint.wilds : [], reels: typeof blueprint.reels === "number" ? blueprint.reels : NaN, rows: typeof blueprint.rows === "number" ? blueprint.rows : NaN, screenGeometry: blueprint.screenGeometry as ScreenGeometry | undefined}));
-        if (mechanics.holdAndWin !== undefined) error("mechanics.modifiers", "cannot combine with HoldAndWin, which owns retained cells and suppresses the base payout.");
+        if (mechanics.lockAndSpin !== undefined) error("mechanics.modifiers", "cannot combine with LockAndSpin, which owns retained cells and suppresses the base payout.");
     }
     if (mechanics.freeGames !== undefined) {
         const free = object(mechanics.freeGames, "mechanics.freeGames", ["scatterSymbol", "awardsByCount", "retriggerPolicy", "maxFreeGames"]);
         if (free?.retriggerPolicy !== undefined && free.retriggerPolicy !== "additive") error("mechanics.freeGames.retriggerPolicy", "only additive retriggers are supported.");
         if (free?.maxFreeGames !== undefined && (!positive(free.maxFreeGames) || free.maxFreeGames > MAX_FREE_GAMES_CAP)) error("mechanics.freeGames.maxFreeGames", `must be a positive integer no greater than ${MAX_FREE_GAMES_CAP}.`);
     }
-    if (mechanics.holdAndWin !== undefined) {
-        const path = "mechanics.holdAndWin";
-        const hold = object(mechanics.holdAndWin, path, ["minimumCount", "initialRespins", "retriggerPolicy", "symbolEffects", "payout"]);
+    if (mechanics.lockAndSpin !== undefined) {
+        const path = "mechanics.lockAndSpin";
+        const hold = object(mechanics.lockAndSpin, path, ["minimumCount", "initialRespins", "retriggerPolicy", "symbolEffects", "payout"]);
         if (hold) {
             for (const key of ["minimumCount", "initialRespins"]) if (!positive(hold[key])) error(`${path}.${key}`, "must be a positive safe integer.");
             if (positive(hold.minimumCount) && boardSize !== undefined && hold.minimumCount > boardSize) error(`${path}.minimumCount`, "exceeds the board size.");
@@ -107,7 +107,7 @@ export function validateAuthoredMechanics(input: object): ValidationIssue[] {
             if (jackpot.award !== "single-tier") error(`${path}.award`, "must be single-tier.");
         }
     }
-    if (mechanics.freeGames !== undefined && mechanics.holdAndWin !== undefined) error("mechanics.holdAndWin", "cannot combine with freeGames: both own zero-stake progression and suppress/bank the wrapped result.");
-    if ((mechanics.holdAndWin !== undefined || mechanics.jackpot !== undefined) && blueprint.screenGeometry !== undefined) error("screenGeometry", "HoldAndWin and Jackpot require the standard screen geometry.");
+    if (mechanics.freeGames !== undefined && mechanics.lockAndSpin !== undefined) error("mechanics.lockAndSpin", "cannot combine with freeGames: both own zero-stake progression and suppress/bank the wrapped result.");
+    if ((mechanics.lockAndSpin !== undefined || mechanics.jackpot !== undefined) && blueprint.screenGeometry !== undefined) error("screenGeometry", "LockAndSpin and Jackpot require the standard screen geometry.");
     return issues;
 }

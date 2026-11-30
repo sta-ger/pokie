@@ -257,7 +257,7 @@ export class AdvancedModelValidator implements AdvancedModelValidating {
         }
         const alternatives = definitions.map(reel => reel.type === "exact" ? [{id: "exact", symbols: reel.symbols}] : reel.variants.filter(variant => variant.weight > 0));
         const targets = new Map<string, boolean>();
-        for (const name of ["freeGames", "respins", "holdAndWin", "weightedBonus", "collection", "jackpot"] as const) if (model.mechanics?.[name]) targets.set(`mechanics.${name}`, name === "freeGames" && Object.values(model.mechanics.freeGames!.awardsByCount).every(grant => grant === 0) || name === "respins" && model.mechanics.respins!.grant === 0);
+        for (const name of ["freeGames", "respins", "lockAndSpin", "weightedBonus", "collection", "jackpot"] as const) if (model.mechanics?.[name]) targets.set(`mechanics.${name}`, name === "freeGames" && Object.values(model.mechanics.freeGames!.awardsByCount).every(grant => grant === 0) || name === "respins" && model.mechanics.respins!.grant === 0);
         const attainableCounts = new Map<string, Set<number>>();
         const recordCount = (target: string, count: number): void => {
             const counts = attainableCounts.get(target) ?? new Set<number>();
@@ -310,14 +310,14 @@ export class AdvancedModelValidator implements AdvancedModelValidating {
                 if (free) recordCount("mechanics.freeGames", count(free.scatterSymbol));
                 if (mechanics?.respins) recordCount("mechanics.respins", count(mechanics.respins.trigger.symbolId));
                 if (mechanics?.weightedBonus) recordCount("mechanics.weightedBonus", count(mechanics.weightedBonus.trigger.symbolId));
-                if (mechanics?.holdAndWin) recordCount("mechanics.holdAndWin", evaluated.flat().filter(symbol => Reflect.apply(Object.prototype.hasOwnProperty, mechanics.holdAndWin!.symbolEffects, [symbol])).length);
+                if (mechanics?.lockAndSpin) recordCount("mechanics.lockAndSpin", evaluated.flat().filter(symbol => Reflect.apply(Object.prototype.hasOwnProperty, mechanics.lockAndSpin!.symbolEffects, [symbol])).length);
                 if (mechanics?.jackpot) recordCount("mechanics.jackpot", count(mechanics.jackpot.trigger.symbolId));
                 if (mechanics?.collection) recordCount("mechanics.collection", count(mechanics.collection.symbolId));
                 if (!mechanics?.cascade && !mechanics?.modifiers) {
                     if (free && (free.awardsByCount[String(count(free.scatterSymbol))] ?? 0) > 0) targets.set("mechanics.freeGames", true);
                     if (mechanics?.respins && mechanics.respins.grant > 0 && count(mechanics.respins.trigger.symbolId) >= mechanics.respins.trigger.minimumCount) targets.set("mechanics.respins", true);
                     if (mechanics?.weightedBonus && count(mechanics.weightedBonus.trigger.symbolId) >= mechanics.weightedBonus.trigger.minimumCount) targets.set("mechanics.weightedBonus", true);
-                    if (mechanics?.holdAndWin && evaluated.flat().filter(symbol => Reflect.apply(Object.prototype.hasOwnProperty, mechanics.holdAndWin!.symbolEffects, [symbol])).length >= mechanics.holdAndWin.minimumCount) targets.set("mechanics.holdAndWin", true);
+                    if (mechanics?.lockAndSpin && evaluated.flat().filter(symbol => Reflect.apply(Object.prototype.hasOwnProperty, mechanics.lockAndSpin!.symbolEffects, [symbol])).length >= mechanics.lockAndSpin.minimumCount) targets.set("mechanics.lockAndSpin", true);
                     if (mechanics?.jackpot && count(mechanics.jackpot.trigger.symbolId) >= mechanics.jackpot.trigger.minimumCount) targets.set("mechanics.jackpot", true);
                 }
             }
@@ -426,7 +426,7 @@ export class AdvancedModelValidator implements AdvancedModelValidating {
                                 if (!state || typeof state !== "object") return;
                                 const data = state as Record<string, unknown>;
                                 if (Number(data.freeGamesSum) > 0) targets.set("mechanics.freeGames", true);
-                                if (Array.isArray(data.lockedSymbols) && data.lockedSymbols.length > 0) targets.set("mechanics.holdAndWin", true);
+                                if (Array.isArray(data.lockedSymbols) && data.lockedSymbols.length > 0) targets.set("mechanics.lockAndSpin", true);
                                 if (data.bonus && (data.bonus as {selection?: unknown}).selection) targets.set("mechanics.weightedBonus", true);
                                 if (data.poolStatistics && Object.values(data.poolStatistics).some(stats => (stats as {awardCount: number}).awardCount > 0)) targets.set("mechanics.jackpot", true);
                                 if (data.base) observe(data.base);
@@ -494,7 +494,7 @@ export class AdvancedModelValidator implements AdvancedModelValidating {
             await this.add(report, budget, {id: "reachability.feature", path: target, status: reachabilityStatus, severity: reachabilitySeverity, message: reachabilityMessage, assumptions: report.assumptions, evidence: {target, completeScreenSupport: true, exploredOutcomes: budget.work.outcomes, blockingCondition: "No supported entry satisfies the declared predicate in this closed region", declaration: Reflect.get(model.mechanics ?? {}, target.split(".")[1]), attainableTriggerCounts: [...(attainableCounts.get(target) ?? [])].sort((a, b) => a - b), ...(target === "mechanics.collection" ? {reachableEntryValues: [...collectionValues].sort((a, b) => a - b)} : {}), supportRegion: alternatives.map((variants, reel) => ({reel, variants: variants.map(variant => ({id: variant.id, stopCount: variant.symbols.length})), allCircularStops: true})), geometry: model.screenGeometry ?? {reels: model.reels, rows: model.rows}}});
         }
         if (targets.size === 0) report.checks.push({id: "reachability.feature", path: "mechanics", status: "pass", severity: "info", message: "No feature targets are declared.", assumptions: report.assumptions});
-        if (!nonterminating) report.checks.push({id: "termination.all-path", path: "mechanics", status: failed ? "unknown" : "pass", severity: failed ? "warning" : "info", message: failed ? "A runtime transition was rejected; normal all-path settlement is not established. Runtime bounds are distinct from analysis exhaustion." : "All explored logical rounds settled. Built-in respins consume a lifetime maxRespins budget; HoldAndWin resets require a new lock on a finite board.", assumptions: report.assumptions});
+        if (!nonterminating) report.checks.push({id: "termination.all-path", path: "mechanics", status: failed ? "unknown" : "pass", severity: failed ? "warning" : "info", message: failed ? "A runtime transition was rejected; normal all-path settlement is not established. Runtime bounds are distinct from analysis exhaustion." : "All explored logical rounds settled. Built-in respins consume a lifetime maxRespins budget; LockAndSpin resets require a new lock on a finite board.", assumptions: report.assumptions});
         let invariantStatus: AdvancedValidationCheck["status"] = failed ? "violation" : "pass";
         let invariantSeverity: AdvancedValidationCheck["severity"] = failed ? "error" : "info";
         if (unsupported) {

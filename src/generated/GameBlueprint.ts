@@ -43,7 +43,7 @@ export type GameBlueprintFreeGames = {
     maxFreeGames?: number;
 };
 
-export type GameBlueprintHoldAndWin = {
+export type GameBlueprintLockAndSpin = {
     minimumCount: number;
     initialRespins: number;
     retriggerPolicy: "reset-on-new-lock";
@@ -61,7 +61,7 @@ export type GameBlueprintJackpot = {
 export type GameBlueprintMechanics = FeatureChains & {
     modifiers?: ScreenModifiers;
     freeGames?: GameBlueprintFreeGames;
-    holdAndWin?: GameBlueprintHoldAndWin;
+    lockAndSpin?: GameBlueprintLockAndSpin;
     jackpot?: GameBlueprintJackpot;
 };
 

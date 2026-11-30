@@ -17,7 +17,7 @@ export type VideoSlotInitialNetworkData<T extends string | number | symbol = str
 export type VideoSlotRoundNetworkData<T extends string | number | symbol = string> = {
     featureChains?: import("../../session/videoslot/authored/FeatureChains.js").FeatureChainObservation;
     modifiers?: import("../../session/videoslot/modifiers/ScreenModifiers.js").ScreenModifierObservation<T>;
-    holdAndWin?: ReturnType<typeof import("./observeVideoSlotFeatures.js").observeVideoSlotFeatures<T>>["holdAndWin"];
+    lockAndSpin?: ReturnType<typeof import("./observeVideoSlotFeatures.js").observeVideoSlotFeatures<T>>["lockAndSpin"];
     jackpot?: ReturnType<typeof import("./observeVideoSlotFeatures.js").observeVideoSlotFeatures<T>>["jackpot"];
     chargedBetModeId?: string;
     reelsSymbols: T[][];

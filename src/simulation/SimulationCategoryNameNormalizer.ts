@@ -4,12 +4,12 @@
 // in "pokie sim"/"report"/"diff" output, so it's kept to a small, predictable identifier shape rather
 // than accepting arbitrary text.
 export class SimulationCategoryNameNormalizer {
-    // Long enough for any reasonable category name ("holdAndWin", "bonus-buy-super", ...), short
+    // Long enough for any reasonable category name ("lockAndSpin", "bonus-buy-super", ...), short
     // enough to keep JSON reports and table output readable.
     public static readonly MAX_LENGTH = 64;
     public static readonly MAX_CATEGORIES = 128;
     // Starts with a letter, then letters/digits/hyphen/underscore — mirrors the "base"/"freeGames"
-    // identifier style already used by the built-in categories, while still allowing "hold-and-win"
+    // identifier style already used by the built-in categories, while still allowing "lock-and-spin"
     // or "bonus_buy" style names.
     private static readonly VALID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
 

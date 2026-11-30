@@ -452,7 +452,7 @@ failed or interrupted save can never leave a truncated or partially-edited file 
 
 Editing is a round trip, not a rebuild. Fields the wizard does not ask about are preserved exactly as loaded:
 `info.description`/`info.author`, top-level declarations such as `betModes`, and mechanics the guided wizard does
-not expose (`cascade`, `holdAndWin`, `jackpot`, `respins`, `collection`, `modifiers`). Free-games editing merges only
+not expose (`cascade`, `lockAndSpin`, `jackpot`, `respins`, `collection`, `modifiers`). Free-games editing merges only
 `scatterSymbol`/`awardsByCount`; explicit `maxFreeGames` and `retriggerPolicy` survive. If a removed symbol makes a
 preserved mechanic invalid, the canonical validator reports the conflict instead of the wizard silently deleting
 that mechanic.
@@ -1972,7 +1972,7 @@ stable (`"base"` first when present, then alphabetically) regardless of which ro
 simulation. Each round is categorized by a 3-step fallback chain, in this order:
 
 1. **Explicit** — the session implements the optional `SimulationCategoryDetermining` interface
- (`getSimulationCategory(): string`) and returns a valid category (`"bonus"`, `"respins"`, `"holdAndWin"`,
+ (`getSimulationCategory(): string`) and returns a valid category (`"bonus"`, `"respins"`, `"lockAndSpin"`,
  `"jackpot"`, anything — see [category name rules](simulation.md#category-name-rules-simulationcategorynamenormalizer))
  for this particular round.
 2. **Stake-based** — otherwise, the session implements `StakeAmountDetermining` — the same interface
@@ -4024,7 +4024,7 @@ stand up an HTTP server.
 
 The local Studio provides Play, Simulation, Replay and Build/Export surfaces. It does not execute arbitrary visitor-supplied JavaScript.
 
-Current authored support includes free games, Hold&Win, jackpots, bet modes, wild/screen modifiers,
+Current authored support includes free games, Lock & Spin, jackpots, bet modes, wild/screen modifiers,
 bounded cascades/respins/collections and weighted bonuses through the supported editor, build, extraction,
 PAR, simulation and replay paths. The [launch support register](supported-mechanics.md)
 names the supported compositions and output formats; arbitrary callbacks and dynamic targets remain
@@ -4191,7 +4191,7 @@ Declared structural fidelity and bounded seeded comparisons do not prove arbitra
 behavioral equivalence. The extraction evidence is historical provenance; editing the saved Blueprint
 does not update its original extraction hash or rewrite the source package.
 
-Hold&Win, fixed/session-local accumulating jackpots and executable base/ante/free-game purchase modes use the existing authoring, `validate`, `build SOURCE --target tsPackage|blueprint|parWorkbook`, `par`, `sim --mode <id|all>`, `report` and `replay` commands. Extended mechanic configuration survives package extraction and XLSX conversion. WASM supports these declared feature histories; paid-grid outcome-library/Stake targets still fail with a support diagnostic for histories they cannot preserve. There is no top-level export command. See [authored mechanics](game-packages.md#authored-holdwin-jackpot-and-bet-modes).
+Lock & Spin, fixed/session-local accumulating jackpots and executable base/ante/free-game purchase modes use the existing authoring, `validate`, `build SOURCE --target tsPackage|blueprint|parWorkbook`, `par`, `sim --mode <id|all>`, `report` and `replay` commands. Extended mechanic configuration survives package extraction and XLSX conversion. WASM supports these declared feature histories; paid-grid outcome-library/Stake targets still fail with a support diagnostic for histories they cannot preserve. There is no top-level export command. See [authored mechanics](game-packages.md#authored-lock-and-spin-jackpot-and-bet-modes).
 
 ## Feature chains with limits
 

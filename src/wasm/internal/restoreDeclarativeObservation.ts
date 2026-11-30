@@ -1,10 +1,10 @@
 import {capFreeGamesGrant, resolveFreeGamesEntry, resolveFreeGamesRound} from "../../session/videoslot/FreeGamesRoundHandler.js";
 import type {FreeGamesStateDetermining} from "../../session/FreeGamesStateDetermining.js";
-import {resolveHoldAndWinProgression} from "../../session/videoslot/holdandwin/HoldAndWinRoundHandler.js";
-import {SymbolSetHoldAndWinCollector} from "../../session/videoslot/holdandwin/SymbolSetHoldAndWinCollector.js";
-import {MinimumCountHoldAndWinTrigger} from "../../session/videoslot/holdandwin/MinimumCountHoldAndWinTrigger.js";
-import {SumWithMultiplierHoldAndWinPayoutAggregator} from "../../session/videoslot/holdandwin/SumWithMultiplierHoldAndWinPayoutAggregator.js";
-import type {LockedHoldAndWinSymbol} from "../../session/videoslot/holdandwin/LockedHoldAndWinSymbol.js";
+import {resolveLockAndSpinProgression} from "../../session/videoslot/lockandspin/LockAndSpinRoundHandler.js";
+import {SymbolSetLockAndSpinCollector} from "../../session/videoslot/lockandspin/SymbolSetLockAndSpinCollector.js";
+import {MinimumCountLockAndSpinTrigger} from "../../session/videoslot/lockandspin/MinimumCountLockAndSpinTrigger.js";
+import {SumWithMultiplierLockAndSpinPayoutAggregator} from "../../session/videoslot/lockandspin/SumWithMultiplierLockAndSpinPayoutAggregator.js";
+import type {LockedSpinSymbol} from "../../session/videoslot/lockandspin/LockedSpinSymbol.js";
 import {SymbolCountJackpotTrigger} from "../../session/videoslot/jackpot/SymbolCountJackpotTrigger.js";
 import {SingleTierJackpotAwarding} from "../../session/videoslot/jackpot/SingleTierJackpotAwarding.js";
 import {PercentageOfBetJackpotContributor} from "../../session/videoslot/jackpot/PercentageOfBetJackpotContributor.js";
@@ -67,7 +67,7 @@ export function restoreDeclarativeObservation(session: VideoSlotSessionHandling,
     if (boundedModel !== !!bounded || bounded && (typeof bounded !== "object" || Array.isArray(bounded))) throw new Error("Missing or unexpected retained featureChains observation for artifact model.");
     if (!!mechanics?.modifiers !== !!modifiers || modifiers && (typeof modifiers !== "object" || Array.isArray(modifiers))) throw new Error("Missing or unexpected retained screenModifiers observation for artifact model.");
     for (const retained of last.featureEvents ?? []) {
-        if (["featureChains", "screenModifiers", "holdAndWin", "jackpot", "chargedBetMode"].includes(retained.type) &&
+        if (["featureChains", "screenModifiers", "lockAndSpin", "jackpot", "chargedBetMode"].includes(retained.type) &&
             stableSlotMathJson(retained.data ?? {}) !== stableSlotMathJson(projectPublicFeatureEvent(retained).data ?? {})) throw new Error(`Invalid retained ${retained.type} observation fields.`);
     }
     const current = observeVideoSlotFeatures(session);
@@ -81,7 +81,7 @@ export function restoreDeclarativeObservation(session: VideoSlotSessionHandling,
     validateNativeFeatureTransition(session, blueprint, finalScreen, before, balances, stake ?? 0, bankableWin, grant, payout);
     const nativeGrant = (session as Partial<WonFreeGamesNumberDetermining>).getWonFreeGamesNumber?.() ?? 0;
     if (nativeGrant !== grant) throw new Error("Retained freeGamesTriggered grant contradicts its model and evaluated screen.");
-    for (const [type, expected] of [["holdAndWin", current.holdAndWin], ["jackpot", current.jackpot],
+    for (const [type, expected] of [["lockAndSpin", current.lockAndSpin], ["jackpot", current.jackpot],
         ["chargedBetMode", current.chargedBetModeId ? {id: current.chargedBetModeId} : undefined]] as const) {
         const retained = artifacts.flatMap(step => step.featureEvents ?? []).filter(event => event.type === type);
         if (retained.length !== (expected ? 1 : 0) || stableSlotMathJson(event(type)) !== stableSlotMathJson(expected)) throw new Error(`Retained ${type} event contradicts its executable observation.`);
@@ -136,8 +136,8 @@ export function restoreDeclarativeObservation(session: VideoSlotSessionHandling,
             positions: win.winningPositions.map(position => [...position]), multipliers: win.multiplierBreakdown.map(item => ({...item, positions: item.positions.map(position => [...position]), values: [...item.values]})), metadata: win.metadata}))), metadata,
     });
     const restored = evaluation(artifacts);
-    const hold = session as VideoSlotSessionHandling & {getHoldAndWinLastRoundOutcome?: () => {kind: string}; getJackpotLastRoundOutcome?: () => {kind: string; baseWinEvaluationResult?: WinEvaluationResult}};
-    const retainedOutcome = hold.getJackpotLastRoundOutcome?.().kind === "awarded" || hold.getHoldAndWinLastRoundOutcome?.().kind === "completed" || hold.getHoldAndWinLastRoundOutcome?.().kind === "suppressed";
+    const hold = session as VideoSlotSessionHandling & {getLockAndSpinLastRoundOutcome?: () => {kind: string}; getJackpotLastRoundOutcome?: () => {kind: string; baseWinEvaluationResult?: WinEvaluationResult}};
+    const retainedOutcome = hold.getJackpotLastRoundOutcome?.().kind === "awarded" || hold.getLockAndSpinLastRoundOutcome?.().kind === "completed" || hold.getLockAndSpinLastRoundOutcome?.().kind === "suppressed";
     const expectedAmounts = validateRetainedWins(session, blueprint, artifacts, retainedOutcome, calculator, bounded, before);
     const wrapped = !!blueprint.mechanics?.cascade || bounded?.weightedBonus?.selectedNow || bounded?.collection?.triggered;
     let result = restored;
@@ -148,7 +148,7 @@ export function restoreDeclarativeObservation(session: VideoSlotSessionHandling,
     // Jackpot keeps the wrapped legacy display independently of its component-only
     // award evaluation. Its existing executable snapshot already owns that base result.
     const legacyResult = jackpot?.kind === "awarded" ? jackpot.baseWinEvaluationResult! : result;
-    const holdOutcome = hold.getHoldAndWinLastRoundOutcome?.();
+    const holdOutcome = hold.getLockAndSpinLastRoundOutcome?.();
     const holdLegacy = holdOutcome?.kind === "completed" || holdOutcome?.kind === "suppressed";
     // The legacy fallback displays the underlying ways/cluster amount, whereas the
     // evaluation DTO reports its multiplied component. Zero factors are not invertible:
@@ -224,7 +224,7 @@ function validateRetainedWins(session: VideoSlotSessionHandling, blueprint: Game
             if (stableSlotMathJson(step.wins) !== stableSlotMathJson(expected.wins)) throw new Error("Retained winning set contradicts its native award.");
             // Hold respins deliberately suppress ordinary math, including on completion.
             // Paid entry (even immediate completion) retains its full ordinary winning set.
-            const ordinary = blueprint.mechanics?.holdAndWin && before?.hold ? [] : result.getWinComponents();
+            const ordinary = blueprint.mechanics?.lockAndSpin && before?.hold ? [] : result.getWinComponents();
             result = new WinEvaluationResult({winComponents: [...ordinary, ...native.getWinComponents().filter(component => ["value", "jackpot"].includes(component.getType()))]});
         } else {
             const special: ValueWinComponent[] = [];
@@ -274,29 +274,29 @@ function validateNativeFeatureTransition(session: VideoSlotSessionHandling, blue
         if (native.getFreeGamesNum() !== next.num || native.getFreeGamesSum() !== next.sum || Math.abs(native.getFreeGamesBank() - next.bank) > 32 * Number.EPSILON * Math.max(1, native.getFreeGamesBank(), next.bank)) throw new Error("Free-games counters or bank contradict their accepted entry, grant or continuation transition.");
         if (payout !== undefined && Math.abs(payout - next.payout - jackpot) > 32 * Number.EPSILON * Math.max(1, session.getCreditsAmount(), next.payout, payout)) throw new Error("Free-games bank release contradicts its accepted wallet payout.");
     }
-    const hold = mechanics?.holdAndWin;
+    const hold = mechanics?.lockAndSpin;
     if (hold) {
         const native = session as VideoSlotSessionHandling & {
-            isHoldAndWinActive(): boolean; getLockedHoldAndWinSymbols(): readonly LockedHoldAndWinSymbol[];
-            getHoldAndWinLastRoundOutcome(): {kind: string; payout?: number}; getHoldAndWinEntryBet(): number; getHoldAndWinRespinsRemaining(): number;
+            isLockAndSpinActive(): boolean; getLockedSpinSymbols(): readonly LockedSpinSymbol[];
+            getLockAndSpinLastRoundOutcome(): {kind: string; payout?: number}; getLockAndSpinEntryBet(): number; getLockAndSpinRespinsRemaining(): number;
         };
-        const locks = native.getLockedHoldAndWinSymbols();
-        const outcome = native.getHoldAndWinLastRoundOutcome();
-        const candidates = new SymbolSetHoldAndWinCollector(hold.symbolEffects).collect(screen, []);
-        const triggered = new MinimumCountHoldAndWinTrigger(hold.minimumCount).isTriggered(candidates);
-        if (!before || !before.hold && (native.isHoldAndWinActive() || outcome.kind === "completed") !== triggered ||
-            (before.hold || triggered) && stableSlotMathJson([...locks].sort((a, b) => a.position[0] - b.position[0] || a.position[1] - b.position[1])) !== stableSlotMathJson(candidates)) throw new Error("HoldAndWin entry or locks contradict its accepted screen and model trigger.");
+        const locks = native.getLockedSpinSymbols();
+        const outcome = native.getLockAndSpinLastRoundOutcome();
+        const candidates = new SymbolSetLockAndSpinCollector(hold.symbolEffects).collect(screen, []);
+        const triggered = new MinimumCountLockAndSpinTrigger(hold.minimumCount).isTriggered(candidates);
+        if (!before || !before.hold && (native.isLockAndSpinActive() || outcome.kind === "completed") !== triggered ||
+            (before.hold || triggered) && stableSlotMathJson([...locks].sort((a, b) => a.position[0] - b.position[0] || a.position[1] - b.position[1])) !== stableSlotMathJson(candidates)) throw new Error("LockAndSpin entry or locks contradict its accepted screen and model trigger.");
         if (before.hold || triggered) {
             if (!Number.isSafeInteger(before.locks) || before.locks < 0 || !Number.isSafeInteger(before.holdRemaining) ||
-                before.hold && (before.locks > locks.length || before.holdRemaining < 1 || before.holdRemaining > hold.initialRespins)) throw new Error("HoldAndWin prior locks or respins contradict its accepted transition.");
-            const next = resolveHoldAndWinProgression(hold.initialRespins, before.holdRemaining, locks.length - (before.hold ? before.locks : 0),
+                before.hold && (before.locks > locks.length || before.holdRemaining < 1 || before.holdRemaining > hold.initialRespins)) throw new Error("LockAndSpin prior locks or respins contradict its accepted transition.");
+            const next = resolveLockAndSpinProgression(hold.initialRespins, before.holdRemaining, locks.length - (before.hold ? before.locks : 0),
                 locks.length >= blueprint.reels * blueprint.rows, !before.hold);
             let kind = before.hold ? "suppressed" : "ordinary";
             if (next.completed) kind = "completed";
-            if (native.isHoldAndWinActive() !== !next.completed || native.getHoldAndWinRespinsRemaining() !== (next.completed ? 0 : next.remaining) || outcome.kind !== kind) throw new Error("HoldAndWin completion contradicts its accepted lock and respin transition.");
+            if (native.isLockAndSpinActive() !== !next.completed || native.getLockAndSpinRespinsRemaining() !== (next.completed ? 0 : next.remaining) || outcome.kind !== kind) throw new Error("LockAndSpin completion contradicts its accepted lock and respin transition.");
         }
-        if ((before.hold || triggered) && native.getHoldAndWinEntryBet() !== session.getBet()) throw new Error("HoldAndWin entry denomination contradicts its accepted play.");
-        if (outcome.kind === "completed" && outcome.payout !== new SumWithMultiplierHoldAndWinPayoutAggregator(hold.payout.amountsAreBetMultiples).aggregate(locks, session.getBet())) throw new Error("HoldAndWin payout contradicts its authored payout contract.");
+        if ((before.hold || triggered) && native.getLockAndSpinEntryBet() !== session.getBet()) throw new Error("LockAndSpin entry denomination contradicts its accepted play.");
+        if (outcome.kind === "completed" && outcome.payout !== new SumWithMultiplierLockAndSpinPayoutAggregator(hold.payout.amountsAreBetMultiples).aggregate(locks, session.getBet())) throw new Error("LockAndSpin payout contradicts its authored payout contract.");
     }
     const jackpot = mechanics?.jackpot;
     if (jackpot) {

@@ -31,7 +31,7 @@ import type {VideoSlotWithJackpotSessionHandling} from "./VideoSlotWithJackpotSe
 import type {VideoSlotWithJackpotSessionState} from "./VideoSlotWithJackpotSessionState.js";
 
 // A first-class jackpot mechanic, composed onto any existing VideoSlotSessionHandling exactly the way
-// VideoSlotWithFreeGamesSession/VideoSlotWithHoldAndWinSession compose their own mechanics — via decoration,
+// VideoSlotWithFreeGamesSession/VideoSlotWithLockAndSpinSession compose their own mechanics — via decoration,
 // not by changing VideoSlotSession itself. Every one of "fixed"/"local"/"progressive"-style jackpot sources
 // is just a different JackpotPoolRepresenting implementation (see FixedJackpotPool/AccumulatingJackpotPool),
 // never a different code path here. Deliberately does not implement any wallet/operator jackpot
@@ -47,7 +47,7 @@ import type {VideoSlotWithJackpotSessionState} from "./VideoSlotWithJackpotSessi
 //
 // Transparently forwards StakeAmountDetermining/SimulationCategoryDetermining from the wrapped session for
 // every round the jackpot itself had no say in — critical for correct stacking (e.g. wrapping a
-// VideoSlotWithHoldAndWinSession or VideoSlotWithFreeGamesSession): without this, a caller checking
+// VideoSlotWithLockAndSpinSession or VideoSlotWithFreeGamesSession): without this, a caller checking
 // isStakeAmountDetermining() on *this* decorator would never see through to the wrapped session's own
 // zero-stake respin/free-round signal, silently overcharging a real-money stake during what should be a free
 // round of whatever this jackpot decorator happens to wrap.
@@ -241,7 +241,7 @@ export class VideoSlotWithJackpotSession<T extends string | number | symbol = st
         return this.supportsStakeAmount(this.baseSession) ? this.baseSession.getStakeAmount() : this.getBet();
     }
 
-    // Standard result API stabilization, mirroring VideoSlotWithHoldAndWinSession's own: "ordinary" forwards
+    // Standard result API stabilization, mirroring VideoSlotWithLockAndSpinSession's own: "ordinary" forwards
     // straight to the wrapped session; "awarded" reports baseWinAmount + amount — both components genuinely
     // applied to credits this round (see JackpotRoundHandler.afterRoundPlayed()).
     public getPayoutAmount(): number | undefined {
@@ -260,14 +260,14 @@ export class VideoSlotWithJackpotSession<T extends string | number | symbol = st
         return outcome.baseWinAmount + outcome.amount;
     }
 
-    // Same stabilization for the unified win-breakdown surface. Unlike Hold & Win's own reconstruction (which
+    // Same stabilization for the unified win-breakdown surface. Unlike Lock & Spin's own reconstruction (which
     // has to proportionally split one payout across several locked symbols, and therefore worry about
-    // floating-point residual — see VideoSlotWithHoldAndWinSession's own doc comment), a jackpot award is
+    // floating-point residual — see VideoSlotWithLockAndSpinSession's own doc comment), a jackpot award is
     // always exactly one amount, so there is no splitting and no residual to manage: the reconstruction is
     // exact by construction, *with or without* a symbolId — a ValueWinComponent when the award carries one,
     // a JackpotWinComponent (see its own doc comment) when it doesn't, so getTotalWin() always equals
     // getWinAmount() above regardless. getWinningLines()/getWinningScatters()/getLinesWinning()/
-    // getScattersWinning() are deliberately *not* overridden — unlike a Hold & Win respin, a jackpot round
+    // getScattersWinning() are deliberately *not* overridden — unlike a Lock & Spin respin, a jackpot round
     // never discards or suppresses the wrapped session's own line/scatter result, so the inherited
     // pass-through (see AbstractVideoSlotSessionDecorator) is already correct.
     public override getWinEvaluationResult(): WinEvaluationResult<T> {
@@ -287,14 +287,14 @@ export class VideoSlotWithJackpotSession<T extends string | number | symbol = st
     }
 
     // SimulationCategoryDetermining: pure transparency, *never* reports "jackpot" itself here — always
-    // forwards to the wrapped session's own opinion when it has one (e.g. "holdAndWin"/"base" from a wrapped
-    // VideoSlotWithHoldAndWinSession), or punts entirely (empty string — "no opinion," per this interface's
+    // forwards to the wrapped session's own opinion when it has one (e.g. "lockAndSpin"/"base" from a wrapped
+    // VideoSlotWithLockAndSpinSession), or punts entirely (empty string — "no opinion," per this interface's
     // own doc comment) when it doesn't, letting StakeBasedSimulationRoundCategoryDeterminer decide instead.
     //
     // This is deliberate, not an oversight: AggregateSimulationRunner reads a session's category *before*
     // play() but its payout *after* play() (see its own "read before play(), same as nominalBet" comment) —
-    // fine for something knowable in advance, like "is the upcoming round a respin" (Hold & Win's own
-    // isHoldAndWinActive()), but a jackpot trigger is only ever discovered *during* play(), once the grid
+    // fine for something knowable in advance, like "is the upcoming round a respin" (Lock & Spin's own
+    // isLockAndSpinActive()), but a jackpot trigger is only ever discovered *during* play(), once the grid
     // exists. Reporting "jackpot" here for the round that just won would actually attribute that category to
     // the *next* round instead (whatever lastRoundOutcome happened to say before that next round's own
     // play() overwrites it) — a real, silent misattribution bug, not a rounding-error-scale imprecision. See

@@ -277,7 +277,7 @@ export function instantiateDeclarativeWasmRuntime(model: DeclarativeWasmModel, m
                 {
                     const strips = check.generator.getResolvedReelStrips();
                     const generated = (step: typeof artifacts[number]) => step.generatedScreen ?? step.screen;
-                    const modified = [...(observation.getModifierObservation?.()?.rules.flatMap(rule => rule.positions) ?? []), ...(observeVideoSlotFeatures(observation).holdAndWin?.locks.map(lock => lock.position) ?? [])];
+                    const modified = [...(observation.getModifierObservation?.()?.rules.flatMap(rule => rule.positions) ?? []), ...(observeVideoSlotFeatures(observation).lockAndSpin?.locks.map(lock => lock.position) ?? [])];
                     const masked = (reel: number, row: number) => modified.some(position => {
                         const mapped = projection ? projection.map(position, "evaluated", "generated") : position;
                         return mapped?.[0] === reel && mapped[1] === row;
@@ -336,13 +336,13 @@ export function instantiateDeclarativeWasmRuntime(model: DeclarativeWasmModel, m
                 // While pending, only the bank is unpaid; terminal release is already in credits.
                 const priorFreeWin = round ? priorImmediateWin : priorImmediateWin + (verifier.beforePlay().pending ? bank : 0);
                 verifier.validateAcceptedTransition(checkpoint.before, mathematicalEntry, !mathematicalEntry, {entryPosition: accounting.entryPosition, roundingScale: round ? round.totalWin : Math.max(state.credits, accounting.credits),
-                    wins: {weightedBonus: priorImmediateWin, respins: priorImmediateWin, freeGames: priorFreeWin, holdAndWin: 0}});
+                    wins: {weightedBonus: priorImmediateWin, respins: priorImmediateWin, freeGames: priorFreeWin, lockAndSpin: 0}});
                 const expectedAnalytics = verifier.afterPlay(checkpoint.before, mathematicalWin, round?.mode ?? (blueprint.betModes ? state.feature.plainMath?.artifact.betMode : undefined));
                 const finalIsPresentation = !!round && round.stageCursor > 1;
                 if (stableSlotMathJson(verifier.toState()) !== stableSlotMathJson(state.feature.analytics) ||
                     stableSlotMathJson(last.analytics) !== stableSlotMathJson(finalIsPresentation ? undefined : copy(expectedAnalytics))) throw new Error("Retained analytics contradicts its accepted mathematical observation.");
                 const current = observeVideoSlotFeatures(check.session);
-                for (const key of ["holdAndWin", "jackpot", "chargedBetModeId"] as const) if (stableSlotMathJson(current[key]) !== stableSlotMathJson(last.network?.[key])) throw new Error(`Feature ${key} contradicts its last accepted observation.`);
+                for (const key of ["lockAndSpin", "jackpot", "chargedBetModeId"] as const) if (stableSlotMathJson(current[key]) !== stableSlotMathJson(last.network?.[key])) throw new Error(`Feature ${key} contradicts its last accepted observation.`);
                 for (const field of ["freeGamesNum", "freeGamesSum", "freeGamesBank"] as const) {
                     const method = Reflect.get(check.session, `get${field[0].toUpperCase()}${field.slice(1)}`);
                     if (typeof method === "function" && Reflect.apply(method, check.session, []) !== Reflect.get(last.network!, field)) throw new Error("Free-game state contradicts its last accepted observation.");

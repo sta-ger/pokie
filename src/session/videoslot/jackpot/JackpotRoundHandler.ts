@@ -26,8 +26,8 @@ import type {VideoSlotWithJackpotSessionHandling} from "./VideoSlotWithJackpotSe
 // - **Award resolution**: once triggered, "awarding" resolves which configured pool pays out and how much,
 //   calling that pool's own award() exactly once (see JackpotAwarding).
 // - **Payout attribution**: the awarded amount is added directly to credits, on top of whatever the wrapped
-//   session's own round already paid (never discarded/suppressed, unlike a Hold & Win respin) — see
-//   JackpotRoundOutcome's own doc comment on why this outcome model is simpler than Hold & Win's.
+//   session's own round already paid (never discarded/suppressed, unlike a Lock & Spin respin) — see
+//   JackpotRoundOutcome's own doc comment on why this outcome model is simpler than Lock & Spin's.
 // - **Statistics**: session.getJackpotPoolStatistics() (keyed by poolId, updated via
 //   applyJackpotPoolStatisticsDelta()) is the single source of truth for contribution/award-count/
 //   total-awarded, per pool — every contribution and every award updates it, whether or not this round

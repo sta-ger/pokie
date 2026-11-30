@@ -233,7 +233,7 @@ spin. The free-game wins themselves are later rounds and are **not** records in 
 authored additive free-games shape, Studio derives exact total RTP from the paid-spin trigger probability and
 award distribution plus the geometric retrigger series; the result is shown separately from the paid-spin RTP.
 Other feature payouts that settle in later rounds remain outside the paid-spin library and use Simulation. A
-game with no finite paid-spin enumeration (cascades, hold-and-win, a resizable grid,...) simply has no
+game with no finite paid-spin enumeration (cascades, lock-and-spin, a resizable grid,...) simply has no
 exact strategy: generation fails closed with a
 `WeightedOutcomeLibraryGenerationError` (`weighted-outcome-library-generation-unsupported`) rather than guessing
 at one.
@@ -342,7 +342,7 @@ Outcome library folder; it can then be used with `pokie validate`, `pokie sim`, 
 
 - `<packageRoot>` — required. The game must opt into exact enumeration via
  `PokieGame.createExactEnumerationSession` (see "Opting a game into exact enumeration" above); a game that
- doesn't — one with no finite paid-spin reel enumeration, such as cascades or hold-and-win — has no exact
+ doesn't — one with no finite paid-spin reel enumeration, such as cascades or lock-and-spin — has no exact
  strategy, and `generate` fails closed with exit code `1` and the `WeightedOutcomeLibraryGenerationError`'s
  `weighted-outcome-library-generation-unsupported` code rather than guessing at one.
 - `--mode <betModeId>` — the `betMode` threaded onto every generated outcome's record; also folds into the

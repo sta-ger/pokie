@@ -98,7 +98,7 @@ export function validatePersistedSession(value: unknown, game: PokieGame, live?:
                 }
             }
             if (schema.kind === "free-games") pending ||= (feature?.freeGamesNum ?? 0) < (feature?.freeGamesSum ?? 0);
-            if (schema.kind === "hold-and-win") {
+            if (schema.kind === "lock-and-spin") {
                 pending ||= feature?.active === true;
             }
             feature = feature?.base as typeof feature;
@@ -137,7 +137,7 @@ export function validatePersistedSession(value: unknown, game: PokieGame, live?:
             }
         }
         if (entrySchema.kind === "feature-chains" && (entryFeature?.remaining ?? 0) > 0 && entryFeature?.entryBet !== (entry?.bet ?? state.bet)) return {status: "corrupt-state", reason: "Respin entry denomination differs from retained charged entry."};
-        if (entrySchema.kind === "hold-and-win" && (entryFeature?.active || entryFeature?.lastOutcome?.kind === "completed") && entryFeature.entryBet !== (entry?.bet ?? state.bet)) return {status: "corrupt-state", reason: "HoldAndWin entry denomination differs from retained charged entry."};
+        if (entrySchema.kind === "lock-and-spin" && (entryFeature?.active || entryFeature?.lastOutcome?.kind === "completed") && entryFeature.entryBet !== (entry?.bet ?? state.bet)) return {status: "corrupt-state", reason: "LockAndSpin entry denomination differs from retained charged entry."};
         if (entrySchema.kind === "bet-modes" && entry?.mode !== undefined && entryFeature?.chargedBetModeId !== entry.mode) return {status: "corrupt-state", reason: "Charged bet mode differs from retained entry attribution."};
         entryFeature = entryFeature?.base as typeof entryFeature;
         entrySchema = entrySchema.base;

@@ -265,7 +265,7 @@ static overlaySymbols(symbols: string[][], overrides: {position: number[]; symbo
  providing too few for a reel **throws** (a short reel would silently corrupt the grid otherwise).
 - **`overlaySymbols`** — stamps a symbol onto specific cells with no gravity and no removal: expanding wilds
  (override a whole reel), walking/random wilds (override scattered cells before win evaluation), sticky
- wilds/Hold & Win respins (override held positions on a freshly generated grid), mystery-symbol reveal (override
+ wilds/Lock & Spin respins (override held positions on a freshly generated grid), mystery-symbol reveal (override
  every placeholder with the resolved symbol). Later entries in `overrides` win ties on the same position.
  Out-of-range positions are ignored rather than throwing.
 
