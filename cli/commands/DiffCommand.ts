@@ -27,6 +27,7 @@ import {createCommanderCliCommand, isCommanderHelpDisplay, translateCommanderErr
 import {parseNonEmptyPathOption} from "./internal/parseNonEmptyPathOption.js";
 import {describeDestinationFilesystemProblem} from "./internal/describeDestinationFilesystemProblem.js";
 import {isSimulationReport} from "./internal/isSimulationReport.js";
+import {recognizeStandaloneStakeOutcomeDirectory} from "./internal/recognizeStandaloneStakeOutcomeDirectory.js";
 import {renderOutcomeSourceProjectDiff} from "./internal/renderOutcomeSourceProjectDiff.js";
 
 type DiffFormat = "summary" | "json";
@@ -233,7 +234,13 @@ export class DiffCommand implements CliCommandHandling {
     // filesystem failure (for example, an opaque EISDIR from trying to read a bundle as JSON).
     private async tryDiffOutcomeSourceProjects(options: DiffOptions): Promise<number | false> {
         if (options.comparison === "definition") return this.diffDefinitions(options, options.leftPath, options.rightPath);
-        const [left, right] = await Promise.all([this.resolveProject.resolve(options.leftPath, {readConfigurationProvenance: false}), this.resolveProject.resolve(options.rightPath, {readConfigurationProvenance: false})]);
+        const [resolvedLeft, resolvedRight] = await Promise.all([this.resolveProject.resolve(options.leftPath, {readConfigurationProvenance: false}), this.resolveProject.resolve(options.rightPath, {readConfigurationProvenance: false})]);
+        // A foreign Stake Engine outcome directory has no pokie-info.json, so the project resolver deliberately
+        // does not classify it as a reconstructable project. Aggregate analysis/diff is read-only, though, and
+        // the standalone reader is exactly the supported path for such a directory -- use the same fallback
+        // report already uses instead of rejecting a comparison the canonical differ can perform.
+        const left = resolvedLeft ?? recognizeStandaloneStakeOutcomeDirectory(options.leftPath);
+        const right = resolvedRight ?? recognizeStandaloneStakeOutcomeDirectory(options.rightPath);
         const definition = (project: PokieProject | undefined): boolean => project !== undefined && !["outcomeLibrary", "stakeAdapter"].includes(project.type);
         if (options.comparison === "auto" && definition(left) && definition(right)) return this.diffDefinitions(options, left!, right!);
         if (options.ci) throw new Error("--ci requires two definition sources (or explicit --comparison definition).");

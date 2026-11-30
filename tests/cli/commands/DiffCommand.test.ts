@@ -1,8 +1,25 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import zlib from "zlib";
 import {PROJECT_TYPE_CAPABILITIES, type ProjectResolving} from "@fromstan/pokie";
 import {DiffCommand} from "../../../cli/commands/DiffCommand.js";
+
+function writeForeignStakeOutcomeDirectory(dir: string, winningPayout: number): void {
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(
+        path.join(dir, "index.json"),
+        JSON.stringify({modes: [{name: "base", cost: 1, events: "vendor-books.zst", weights: "vendor-lookup.csv"}]}),
+    );
+    fs.writeFileSync(path.join(dir, "vendor-lookup.csv"), `0,900,0\n1,100,${winningPayout}\n`);
+    const books = [
+        {id: 0, payoutMultiplier: 0, events: [{index: 0, type: "vendorAnticipation"}]},
+        {id: 1, payoutMultiplier: winningPayout, events: [{index: 0, type: "vendorMultiplier", value: 2}]},
+    ]
+        .map((line) => JSON.stringify(line))
+        .join("\n") + "\n";
+    fs.writeFileSync(path.join(dir, "vendor-books.zst"), zlib.zstdCompressSync(Buffer.from(books, "utf-8")));
+}
 
 function resolvingOnly(existing: string): ProjectResolving {
     return {
@@ -91,6 +108,37 @@ describe("DiffCommand", () => {
                 /is a directory but not a recognized Outcome Library or Stake Engine export/,
             );
         } finally {
+            fs.rmSync(directory, {recursive: true, force: true});
+        }
+    });
+
+    it("compares two manifest-less foreign Stake Engine directories through the standalone reader", async () => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-diff-foreign-stake-"));
+        const left = path.join(directory, "left");
+        const right = path.join(directory, "right");
+        const out = path.join(directory, "diff.json");
+        writeForeignStakeOutcomeDirectory(left, 150);
+        writeForeignStakeOutcomeDirectory(right, 300);
+        const logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
+        try {
+            await new DiffCommand().run([left, right, "--format", "json", "--out", out]);
+
+            const printed = JSON.parse(logSpy.mock.calls[0][0]) as {
+                comparisonKind: string;
+                left: {kind: string};
+                right: {kind: string};
+                perMode: Record<string, {rtp: {left: number; right: number; delta: number}}>;
+            };
+            const written = JSON.parse(fs.readFileSync(out, "utf-8")) as typeof printed;
+            expect(printed).toEqual(written);
+            expect(written.comparisonKind).toBe("aggregate-analysis");
+            expect(written.left.kind).toBe("stakeEngine");
+            expect(written.right.kind).toBe("stakeEngine");
+            expect(written.perMode.base.rtp.left).toBeCloseTo(0.15, 10);
+            expect(written.perMode.base.rtp.right).toBeCloseTo(0.3, 10);
+            expect(written.perMode.base.rtp.delta).toBeCloseTo(0.15, 10);
+        } finally {
+            logSpy.mockRestore();
             fs.rmSync(directory, {recursive: true, force: true});
         }
     });

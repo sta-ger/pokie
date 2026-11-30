@@ -17,6 +17,10 @@ python3 /path/to/pokie/examples/slotgame1-stake-port/reference/feature_base.py 2
 
 # 20,000 forced-entry features for a buy mode
 python3 /path/to/pokie/examples/slotgame1-stake-port/reference/feature_buy.py bonus 20000
+
+# The original release validator against the POKIE Stake export (needs real zstandard)
+python3 /path/to/pokie/examples/slotgame1-stake-port/reference/validate_pokie_artifact.py \
+    --publish-dir /path/to/pokie/examples/slotgame1-stake-port/out/stake
 ```
 
 Recorded results used by the comparison:
@@ -31,6 +35,7 @@ Recorded results used by the comparison:
 | bonus features, 20,000 | mean 38.6284x, 9.538 respins |
 | multiplier_bonus features, 20,000 | mean 66.9056x, 8.487 respins |
 | collector_boost features, 20,000 | mean 95.70785x, 15.033 respins |
+| release validator on POKIE `out/stake` | base FAIL (95.8098% < 96.0%), bonus PASS (96.0257%), multiplier_bonus FAIL (96.7674% > 96.7%), collector_boost PASS (96.0967%) |
 
 The original 1,000,000-book artifact's own base sample happened to be lower (feature mean
 52.9636x over 9,292 triggers, SE ≈ 0.92x); that difference is within sampling error and is

@@ -55,22 +55,39 @@ exercise.
 ## Reproduce
 
 ```bash
-# From the repository root, build the ESM output first (the example imports dist/esm).
-npm run build-esm
+# From the repository root, build the ESM output and CLI (the example imports dist/esm and
+# verify.sh uses dist/cli/pokie.js for the standalone report/diff steps).
+npm run build-cli
 
 cd examples/slotgame1-stake-port
 
-# Focused Python regression scenarios
-node src/engine-selfcheck.mjs
-
-# Generate libraries + Stake export. Sizes are configurable.
-node src/generate.mjs --base-samples=500000 --buy-samples=200000 --out=out
-
-# Stream both artifacts, exact line/trigger enumeration, feature simulation and report.
-node src/compare.mjs --port=out/stake --features=1000000 --out=out/report
+# All steps: Python regression scenarios, libraries, Stake export, comparison, pokie report/diff.
+./verify.sh
 ```
 
-`compare.mjs` writes `out/report.json` and `out/report.md`.
+Individual steps, with configurable sizes:
+
+```bash
+node src/engine-selfcheck.mjs
+node src/generate.mjs --base-samples=500000 --buy-samples=200000 --out=out
+node src/compare.mjs --port=out/stake --features=1000000 --out=out/report
+node ../../dist/cli/pokie.js report out/stake --format json > out/pokie-report.json
+node ../../dist/cli/pokie.js diff /path/to/original/library/publish_files out/stake --format json --out out/pokie-diff.json
+```
+
+`compare.mjs` writes `out/report.json` and `out/report.md`. `pokie diff` is the POKIE-native
+aggregate comparison and also accepts the original manifest-less math-sdk directory (it uses the
+standalone reader, not the POKIE-only import path).
+
+The original game's own release validator can be run against the POKIE artifact too; it is stricter
+than the POKIE format checks because it hardcodes the math-sdk filenames and the 96.0%-96.7% RTP
+band:
+
+```bash
+python3 reference/validate_pokie_artifact.py --publish-dir out/stake
+```
+
+That script needs the original checkout and a Python environment with `zstandard`.
 
 ## What “same” means here
 
@@ -133,7 +150,13 @@ books.
    `withBookLineExtrasProjector(...)`. This example uses it to emit the original
    `criteria`/`baseGameWins`/`freeGameWins`/`state` fields. Top-level book keys and state schemas
    now match the original.
-4. The authored Blueprint Hold&Win gap and exact-enumeration gap are described below.
+4. `pokie diff` classified a Stake Engine directory only through `pokie-info.json`, so it rejected
+   the original manifest-less math-sdk artifact even though `pokie report` already accepted it.
+   Fixed by sharing the report command's standalone-directory fallback (see
+   `cli/commands/internal/recognizeStandaloneStakeOutcomeDirectory.ts`), with a regression test in
+   `tests/cli/commands/DiffCommand.test.ts`. Both commands now run the same bounded-memory
+   standalone reader/analyzer/differ pipeline on foreign artifacts.
+5. The authored Blueprint Hold&Win gap and exact-enumeration gap are described below.
 
 ## Known differences / limitations
 
@@ -141,7 +164,16 @@ books.
   are emitted here only because the example opts into the extras projector. A generic POKIE export
   that doesn't opt in stays minimal.
 - File names differ (`lookUpTable_<mode>_0.csv` vs `lookup_<mode>.csv`); both are valid because
-  `index.json` names them.
+  `index.json` names them. The original release validator hardcodes the math-sdk names, so
+  `reference/validate_pokie_artifact.py` calls its `validate_mode()` directly with the POKIE index.
+- The original release validator also enforces a strict **sample** RTP band (96.0%-96.7%). The
+  current POKIE artifact passes `bonus` (96.0257%) and `collector_boost` (96.0967%), but its
+  `base` sample is 95.8098% (below 96.0%) and its `multiplier_bonus` sample is 96.7674% (above
+  96.7%). This is not a POKIE format/schema difference: the POKIE model and a fresh run of the
+  original Python engine agree on the current source (base feature mean 53.77045x vs 53.721155x
+  over 200,000 features), while the checked-in original 1M-book base sample happens to be
+  52.9636x. The source target/revision vs the checked-in artifact needs reconciling before a
+  strict release re-sample; re-running the source audit/package pipeline is the right next step.
 - JSON key order differs because POKIE writes canonical JSON; object key order is not semantic.
 - Exact enumeration is a game-level decision, not an engine-wide guarantee: POKIE exposes
   `PokieGame.createExactEnumerationSession` for packages with a finite deterministic space, but this

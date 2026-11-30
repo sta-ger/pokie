@@ -4,6 +4,58 @@ This file records the result of the run described in `README.md`. The generated 
 `out/stake/`; the full comparison is in `out/report.md` and `out/report.json` (both gitignored,
 regenerable with `verify.sh`).
 
+## Reverification on current develop
+
+Re-run on 2026-11-30 against POKIE `develop` HEAD `39b7a608c` (the current commit when this
+verification started; the tree also contains the later `pokie diff` foreign-directory fix described
+below). `npm run build-cli`, the focused Stake/outcome-library tests (126 passed), and
+`npm run typecheck` all pass.
+
+Fresh artifact and comparison (deterministic seeds; same counts as the original run):
+
+- `out/stake/`: 4 modes, `base=1`, `bonus=40`, `multiplier_bonus=70`, `collector_boost=100`;
+  500,000 base books and 200,000 books per buy mode.
+- `out/report.md` / `out/report.json`: **PASS** — identical modes/costs, event vocabulary and
+  per-event key sets, non-`wincap` event sequences, top-level book keys, frontend `state`
+  schema/consistency, and 0 integrity errors across 1,100,000 POKIE books and 4,000,000 original
+  books.
+- `out/pokie-report.json`: `pokie report out/stake` — 0 issues; RTP 95.8098% / 96.0257% /
+  96.7674% / 96.0967% for base / bonus / multiplier_bonus / collector_boost.
+- `out/pokie-diff.json`: `pokie diff <original publish_files> out/stake` — 0 issues on either side,
+  all four modes matched by name; RTP deltas −0.4478 / −0.2290 / +0.5595 / −0.1019 percentage
+  points respectively.
+
+### Original release validator
+
+The original game's `validate_publish.py` is a stricter, sample-level release gate. Running its own
+`validate_mode()` against the POKIE artifact (via
+`reference/validate_pokie_artifact.py`, which uses the POKIE `index.json` filenames) gives:
+
+| Mode | Original validator | POKIE LUT RTP |
+|---|---|---:|
+| base | **FAIL** — outside 96.0%-96.7% | 95.8098% |
+| bonus | PASS | 96.0257% |
+| multiplier_bonus | **FAIL** — outside 96.0%-96.7% | 96.7674% |
+| collector_boost | PASS | 96.0967% |
+
+The two failures are sample-level and small: base is 0.1902 percentage points below the floor,
+multiplier_bonus 0.0674 points above the ceiling. The POKIE model and a fresh run of the **current
+original Python engine** agree on the underlying math: base feature mean 53.77045x (POKIE, 1M
+features) vs 53.721155x (original Python, 200,000 features), implying ~97.0% base RTP for both. The
+checked-in original 1M-book base artifact's own sample is 52.9636x (~96.26%), which is why it
+passes. This is a source-revision/target issue (the checked-in base artifact predates parts of the
+current source and `game_calculations.py`'s hash differs from the spec), not a POKIE export
+difference. A release re-sample from the current source needs the source audit/targets reconciled
+first; do not hide it by cherry-picking a seed.
+
+### Additional POKIE fix found during this reverification
+
+`pokie diff` rejected a manifest-less foreign Stake Engine directory, even though `pokie report`
+and the standalone reader/analyzer already supported it. Fixed by sharing the report command's
+standalone-directory recognition fallback; `pokie diff <original> <port>` now runs the same
+bounded-memory pipeline (tested with `NODE_OPTIONS=--max-old-space-size=512`) and reports 0 reader
+issues for both the original and POKIE artifacts.
+
 ## Provenance
 
 - Original checkout: `/path/to/math-sdk/games/slotgame-1`

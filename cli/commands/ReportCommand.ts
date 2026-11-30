@@ -9,8 +9,6 @@ import {
     OutcomeSourceProjectAnalyzer,
     OutcomeSourceProjectAnalyzing,
     OutcomeSourceProjectReport,
-    PokieProject,
-    PROJECT_TYPE_CAPABILITIES,
     describeProjectType,
     type ProjectType,
     ProjectResolving,
@@ -30,6 +28,7 @@ import {canonicalPlannedPath} from "./internal/canonicalPlannedPath.js";
 import {createCommanderCliCommand, isCommanderHelpDisplay, translateCommanderError} from "./internal/CommanderCliAdapter.js";
 import {parseNonEmptyPathOption} from "./internal/parseNonEmptyPathOption.js";
 import {isSimulationReport as isCoreSimulationReport} from "./internal/isSimulationReport.js";
+import {recognizeStandaloneStakeOutcomeDirectory} from "./internal/recognizeStandaloneStakeOutcomeDirectory.js";
 import {renderOutcomeSourceHtml, renderOutcomeSourceMarkdown} from "./internal/renderOutcomeSourceReport.js";
 import {writeOutputFileAtomically} from "./internal/writeOutputFile.js";
 
@@ -106,7 +105,7 @@ export class ReportCommand implements CliCommandHandling {
         const inputPath = packIndexPath ?? reportPath;
         const project = packIndexPath !== undefined
             ? undefined
-            : (await this.resolveProjectSafely(reportPath)) ?? this.recognizeStandaloneStakeOutcomeDirectory(reportPath);
+            : (await this.resolveProjectSafely(reportPath)) ?? recognizeStandaloneStakeOutcomeDirectory(reportPath);
         if (project?.type === "outcomeLibrary" || project?.type === "stakeAdapter") {
             if (template !== undefined) throw new Error("--template is supported only for canonical pack inputs.");
             let outcomeSourceReport: OutcomeSourceProjectReport;
@@ -363,30 +362,6 @@ export class ReportCommand implements CliCommandHandling {
             }
             return undefined;
         }
-    }
-
-    // ProjectTargetResolver intentionally recognizes only POKIE-produced Stake exports: its result feeds
-    // reconstruction and other project operations that require pokie-info.json provenance. Reporting is
-    // different: the standalone Stake reader is explicitly designed for a compatible foreign directory, so
-    // recognize the minimal on-disk intent signal here and route it through that same canonical reader. Merely
-    // finding index.json is deliberate -- malformed contents must reach the reader to produce its actionable
-    // structural diagnostics rather than falling through to readReportJson() and exposing EISDIR.
-    private recognizeStandaloneStakeOutcomeDirectory(reportPath: string): PokieProject | undefined {
-        const rootPath = path.resolve(reportPath);
-        try {
-            if (!fs.statSync(rootPath).isDirectory() || !fs.statSync(path.join(rootPath, "index.json")).isFile()) {
-                return undefined;
-            }
-        } catch {
-            return undefined;
-        }
-
-        return {
-            type: "stakeAdapter",
-            rootPath,
-            capabilities: PROJECT_TYPE_CAPABILITIES.stakeAdapter,
-            provenance: 'recognized compatible Stake Engine outcome directory ("index.json"; no pokie-info.json required)',
-        };
     }
 
     // A source's canonical analysis is attempted before JSON parsing in run(). If it failed, retain the
