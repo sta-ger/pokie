@@ -19,9 +19,19 @@ export function BufferedNumberInput({
             value={draft}
             onChange={setDraft}
             onBlur={() => {
+                // A blank or non-numeric draft is not the number zero. Number("") is 0, so committing
+                // it here used to turn a cleared bet/payline field into a real zero the author never
+                // entered. Restore the last committed value instead; a field that genuinely supports
+                // removal (for example the optional max-win cap) has its own explicit Remove action.
+                if (typeof draft === "string" && draft.trim().length === 0) {
+                    setDraft(value);
+                    return;
+                }
                 const parsed = Number(draft);
                 if (Number.isFinite(parsed)) {
                     onCommit(parsed);
+                } else {
+                    setDraft(value);
                 }
             }}
         />

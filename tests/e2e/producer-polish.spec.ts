@@ -316,6 +316,24 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await expect(saveDialog).toContainText("The original is unchanged");
 });
 
+test("a cleared or non-numeric bet draft is rejected by restoring the committed value", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("tab", {name: /Bets/}).click();
+    const bet = page.getByRole("textbox", {name: "Bet 1", exact: true});
+    await expect(bet).toHaveValue("1");
+
+    // Number("") is 0, so this used to commit a real zero bet and invalidate the design even though
+    // the author never typed a number. The old value must return and the draft must stay saveable.
+    await bet.fill("abc");
+    await bet.blur();
+    await expect(bet).toHaveValue("1");
+    await bet.fill("");
+    await bet.blur();
+    await expect(bet).toHaveValue("1");
+    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
+});
+
 test("Undo edit restores the previous paytable value and Redo puts it back", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
@@ -432,6 +450,39 @@ test("a Play session can start with preview credits", async ({page}) => {
     await startingCredits.fill("8000");
     await page.getByRole("button", {name: "Reset Play session"}).click();
     await expect(page.getByText("8000", {exact: true})).toBeVisible({timeout: 30_000});
+});
+
+test("a bet above the session's credits is blocked with an actionable message, not a generic retry", async ({page}) => {
+    test.setTimeout(180_000);
+    const id = `credits-short-${Date.now()}`;
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill(id);
+    await page.getByLabel("Game name").fill("Short Credits E2E");
+    await page.getByRole("button", {name: "Create game design"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+    await page.getByRole("button", {name: "Play", exact: true}).click();
+    await page.getByRole("textbox", {name: "Starting credits (optional)"}).fill("2");
+    await page.getByRole("button", {name: "Start playing"}).click();
+    await expect(page.getByRole("button", {name: "Select bet 5"})).toBeVisible({timeout: 30_000});
+    await page.getByRole("button", {name: "Select bet 5"}).click();
+
+    const notice = page.locator('[data-pokie-insufficient-credits="true"]');
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(/This session has 2\.00 credits, but the selected bet is 5/);
+    const spin = page.getByRole("button", {name: "Spin", exact: true});
+    await expect(spin).toBeDisabled();
+    await expect(page.getByRole("button", {name: "Find any win", exact: true})).toBeDisabled();
+
+    // The guard is about this bet, not the session: a lower available bet must still play, and the
+    // stale warning must disappear instead of permanently disabling Spin.
+    await page.getByRole("button", {name: "Select bet 1"}).click();
+    await expect(notice).toHaveCount(0);
+    await expect(spin).toBeEnabled();
+    await spin.click();
+    await expect(page.getByText(/This paid round is complete/).first()).toBeVisible({timeout: 30_000});
+    await expect(page.getByText(/couldn't be completed/i)).toHaveCount(0);
 });
 
 test("symbol artwork can be selected by typing a path", async ({page}) => {

@@ -279,6 +279,22 @@ export function PlayTab({
             : availableBetModes[0];
     const mode =
         selectedBetMode !== null && availableBetModes.includes(selectedBetMode) ? selectedBetMode : defaultMode;
+    // A paid spin is charged before it runs. When the session's own reported credits are below the
+    // selected bet, the server correctly blocks it, but its canPlayNextGame() reason is technical and
+    // the old client rendered that refusal as a generic "try again" failure. Disable the action and
+    // explain the actual fix instead; an unfinished feature round is allowed regardless of credits.
+    const availableCredits = activeSession?.credits;
+    const creditsBelowSelectedBet =
+        !pendingRound && availableCredits !== undefined && bet !== undefined && availableCredits < bet;
+    const insufficientCreditsMessage =
+        creditsBelowSelectedBet && availableCredits !== undefined
+            ? `This session has ${availableCredits.toFixed(2)} credits, but the selected bet is ${bet}. Choose a lower bet or reset the session with more starting credits.`
+            : undefined;
+    const describeScenarioTitle = (unavailableReason: string | undefined, defaultTitle: string): string | undefined => {
+        if (creditsBelowSelectedBet) return insufficientCreditsMessage;
+        if (pendingRound) return "Finish the current paid round before starting a scenario search.";
+        return unavailableReason ?? defaultTitle;
+    };
     useEffect(() => {
         setSelectedBet((previous) => {
             if (previous !== null && availableBets.includes(Number(previous))) return previous;
@@ -318,7 +334,7 @@ export function PlayTab({
                 <ErrorState message={describeRuntimeActionError(session.subject ?? "This session", session.message)} />
             );
     } else if (session.status === "blocked") {
-        errorNotice = <ErrorState message={describeRuntimeActionError("This spin", session.message)} />;
+        errorNotice = <ErrorState message={describeRuntimeActionError("This spin", session.message)} detail={session.message} />;
     } else if (session.status === "not-found" || session.status === "no-active-project") {
         errorNotice = <ErrorState message={session.message} />;
     }
@@ -534,6 +550,8 @@ export function PlayTab({
                 <QuickActions>
                     <Button
                         loading={loading}
+                        disabled={creditsBelowSelectedBet}
+                        title={insufficientCreditsMessage}
                         onClick={() => {
                             setPendingAction("spin");
                             onSpin(bet, mode, delivery);
@@ -554,6 +572,11 @@ export function PlayTab({
                         </Button>
                     )}
                 </QuickActions>
+                {insufficientCreditsMessage !== undefined && (
+                    <Alert color="yellow" variant="light" mt="xs" role="status" data-pokie-insufficient-credits="true" title="Not enough credits for this bet">
+                        <Text size="sm">{insufficientCreditsMessage}</Text>
+                    </Alert>
+                )}
                 {activeSession?.logicalRound?.status === "pending" && delivery === "stepwise" && (
                     <Text size="sm" c="dimmed" mb="sm">
                         Tip: press “Finish whole round” or choose “Whole round in one click” above to finish free games
@@ -662,13 +685,8 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findAnyWinReason !== undefined || pendingRound}
-                        title={
-                            pendingRound
-                                ? "Finish the current paid round before starting a scenario search."
-                                : findAnyWinReason ??
-                                  "Plays real spins at the selected bet until a win is found; up to 2,000 spins are charged."
-                        }
+                        disabled={creditsBelowSelectedBet || findAnyWinReason !== undefined || pendingRound}
+                        title={describeScenarioTitle(findAnyWinReason, "Plays real spins at the selected bet until a win is found; up to 2,000 spins are charged.")}
                         onClick={() => {
                             setPendingAction("findAnyWin");
                             onFindAnyWin(bet, mode);
@@ -679,13 +697,8 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findSymbolWinReason !== undefined || pendingRound || !selectedSymbol}
-                        title={
-                            pendingRound
-                                ? "Finish the current paid round before starting a scenario search."
-                                : findSymbolWinReason ??
-                                  "Plays real spins at the selected bet until the chosen symbol wins; up to 2,000 spins are charged."
-                        }
+                        disabled={creditsBelowSelectedBet || findSymbolWinReason !== undefined || pendingRound || !selectedSymbol}
+                        title={describeScenarioTitle(findSymbolWinReason, "Plays real spins at the selected bet until the chosen symbol wins; up to 2,000 spins are charged.")}
                         onClick={() => {
                             if (selectedSymbol === null) return;
                             setPendingAction("findSymbolWin");
@@ -697,13 +710,8 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findFreeGamesReason !== undefined || pendingRound}
-                        title={
-                            pendingRound
-                                ? "Finish the current paid round before starting a scenario search."
-                                : findFreeGamesReason ??
-                                  "Plays real spins at the selected bet until free games trigger; up to 2,000 spins are charged. The first trigger can settle at 0.00 — use Finish whole round to inspect the feature."
-                        }
+                        disabled={creditsBelowSelectedBet || findFreeGamesReason !== undefined || pendingRound}
+                        title={describeScenarioTitle(findFreeGamesReason, "Plays real spins at the selected bet until free games trigger; up to 2,000 spins are charged. The first trigger can settle at 0.00 — use Finish whole round to inspect the feature.")}
                         onClick={() => {
                             setPendingAction("findFreeGames");
                             onFindFreeGames(bet, mode);
@@ -714,13 +722,8 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findFreeGamesReason !== undefined || pendingRound}
-                        title={
-                            pendingRound
-                                ? "Finish the current paid round before starting a scenario search."
-                                : findFreeGamesReason ??
-                                  "Plays real spins at the selected bet until a complete free-games round settles with a win; up to 2,000 spins are charged."
-                        }
+                        disabled={creditsBelowSelectedBet || findFreeGamesReason !== undefined || pendingRound}
+                        title={describeScenarioTitle(findFreeGamesReason, "Plays real spins at the selected bet until a complete free-games round settles with a win; up to 2,000 spins are charged.")}
                         onClick={() => {
                             setPendingAction("findWinningFreeGames");
                             onFindWinningFreeGames(bet, mode);
