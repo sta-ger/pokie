@@ -450,6 +450,18 @@ export function ReplayTab({
             .filter(entry => entry.sessionId === selectedSpin.sessionId && entry.logicalRound?.roundId === selectedSpin.logicalRound?.roundId)
             .reduce<StudioRuntimeSessionView | undefined>((latest, entry) =>
                 latest === undefined || (entry.logicalRound?.cursor ?? 0) > (latest.logicalRound?.cursor ?? 0) ? entry : latest, undefined);
+    const selectedRoundSpins = selectedSpin?.logicalRound?.roundId === undefined
+        ? []
+        : loadedSpins
+            .filter(entry => entry.sessionId === selectedSpin.sessionId && entry.logicalRound?.roundId === selectedSpin.logicalRound?.roundId)
+            .sort((left, right) => (left.studioRound ?? 0) - (right.studioRound ?? 0));
+    const selectedRoundPosition = selectedRoundSpins.findIndex((entry) =>
+        entry.sessionId === selectedSpin?.sessionId &&
+        (entry.studioRound ?? entry.studioRequestId) === (selectedSpin?.studioRound ?? selectedSpin?.studioRequestId));
+    // The selected trigger's own logical round snapshot still says "1 spin" at that screen. Use the
+    // completed last screen's cursor for the paid-round total, while the position comes from the
+    // round-filtered entries above.
+    const selectedRoundScreenTotal = selectedRoundLatest?.logicalRound?.mathematicalCursor ?? selectedRoundSpins.length;
 
     const markLoaded = useCallback((method: FindMethod, resultReady: boolean): void => {
         setLoadedForMethod(method);
@@ -1143,15 +1155,20 @@ export function ReplayTab({
                     {findMethod === "spin" && selectedSpin && (
                         <div ref={spinInspectorRef} data-pokie-spin-inspector tabIndex={-1}>
                             <PageSection legend="Spin inspector">
-                                <Group gap="xs" mb="xs">
+                                <Group gap="xs" mb={4}>
                                     <Badge variant="light">Selected</Badge>
                                     <Text size="sm" fw={600}>
                                         Spin {selectedSpin.studioRound ?? selectedSpinIndex + 1}
                                     </Text>
-                                    <Text size="xs" c="dimmed">
-                                        List position {selectedSpinIndex + 1} of {selectedSessionSpins.length}.
-                                    </Text>
                                 </Group>
+                                <Text size="xs" c="dimmed" mb="xs">
+                                    {selectedRoundSpins.length > 0
+                                        ? `Screen ${Math.max(1, selectedRoundPosition + 1)} of ${selectedRoundScreenTotal} in this paid round.`
+                                        : `List position ${selectedSpinIndex + 1} of ${selectedSessionSpins.length}.`}
+                                    {selectedRoundSpins.length > 0 && selectedRoundScreenTotal !== selectedSessionSpins.length
+                                        ? ` Session position ${selectedSpinIndex + 1} of ${selectedSessionSpins.length}.`
+                                        : ""}
+                                </Text>
                                 <Text size="xs" c="dimmed" mb="xs">
                                     Each recorded entry is one spin/screen. A paid round can contain several spins when free games retrigger.
                                 </Text>
