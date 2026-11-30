@@ -1569,9 +1569,15 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
     });
     await expect(page.getByText(/reports exact total RTP/).first()).toBeVisible();
     await page.getByRole("combobox", {name: "Metric"}).click();
-    await page.getByRole("option", {name: "Bonus trigger frequency"}).click();
-    await expect(page.getByRole("combobox", {name: "Feature event"})).toHaveValue("Free games triggered");
-    await expect(page.getByText(/Targeting Bonus trigger frequency/)).toBeVisible();
+    // Trigger frequency is structural (scatter placement/reel weights), so the compact Blueprint
+    // search intentionally offers it as a disabled metric with an explanation instead of pretending a
+    // paytable/free-game award tuning field can move it.
+    await expect(page.getByRole("option", {name: "Bonus trigger frequency"})).toHaveAttribute(
+        "data-combobox-disabled",
+        "true",
+    );
+    await expect(page.getByText(/Bonus trigger frequency is disabled in this compact search/)).toBeVisible();
+    await page.keyboard.press("Escape");
 
     await page.getByRole("button", {name: "Simulation", exact: true}).click();
     const change = page.getByRole("button", {name: "Change settings", exact: true});
