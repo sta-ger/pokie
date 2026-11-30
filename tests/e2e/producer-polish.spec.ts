@@ -471,6 +471,50 @@ test("a generated reel keeps counts and weights tables independent when switchin
     }
 });
 
+test("an external source edit is surfaced before the guided Save can silently do nothing", async ({page}) => {
+    test.setTimeout(180_000);
+    const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-source-drift-e2e-"));
+    const projectPath = path.join(fixtureDir, "source-drift.json");
+    const fixture = JSON.parse(
+        fs.readFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), "utf8"),
+    ) as {info: {id: string; name: string}};
+    fixture.info.id = `source-drift-${Date.now()}`;
+    fixture.info.name = "Source Drift E2E";
+    fs.writeFileSync(projectPath, JSON.stringify(fixture, null, 2));
+    try {
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: /advanced options/}).click();
+        await page.locator("input:visible").first().fill(projectPath);
+        await page.getByRole("button", {name: "Load", exact: true}).first().click();
+        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        await expect(save).toBeEnabled({timeout: 60_000});
+        await save.click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+        await page.getByRole("button", {name: "Game design", exact: true}).click();
+        await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+        await expect(page.getByRole("button", {name: "Save to source file", exact: true})).toBeVisible({timeout: 60_000});
+
+        const changed = JSON.parse(fs.readFileSync(projectPath, "utf8")) as {info: {name: string}};
+        changed.info.name = "Changed Outside Studio";
+        fs.writeFileSync(projectPath, JSON.stringify(changed, null, 2));
+
+        const drift = page.locator('[data-pokie-source-drift="true"]');
+        await expect(drift).toBeVisible({timeout: 20_000});
+        await expect(drift).toContainText(/changed on disk/i);
+        // The guided Save must not look actionable while the source it would overwrite has moved.
+        const primary = page.locator("#blueprint-create-game");
+        await expect(primary).toBeDisabled();
+        await expect(primary).toHaveAttribute("title", /Reload the changed saved version/i);
+
+        await drift.getByRole("button", {name: "Reload saved version", exact: true}).click();
+        await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Changed Outside Studio", {timeout: 60_000});
+        await expect(drift).toHaveCount(0);
+    } finally {
+        fs.rmSync(fixtureDir, {recursive: true, force: true});
+    }
+});
+
 test("Bet modes explain their producer-facing fields", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();

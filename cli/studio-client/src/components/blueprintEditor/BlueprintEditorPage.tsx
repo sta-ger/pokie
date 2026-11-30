@@ -1516,8 +1516,14 @@ export function BlueprintEditorPage({
     const guidedActionPending = managedSaveView.status === "loading" || validationView.status === "loading" || workspaceOpenPending || guidedSavePending;
     // A validation in flight does not disable the primary action: click-to-save is queued and
     // completes against the validated revision. Only a definitively blocking result disables it.
-    const guidedActionDisabled = sequenceDraftDirty || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending ||
+    const guidedActionDisabled = sequenceDraftDirty || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined ||
         validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
+    let guidedActionTitle: string | undefined;
+    if (sourceDrift !== undefined) {
+        guidedActionTitle = "Reload the changed saved version before saving.";
+    } else if (guidedSavePending) {
+        guidedActionTitle = "Studio is checking the latest edit, then it will save and open the workspace.";
+    }
     let saveAndTuneDisabledReason: string | undefined;
     if (managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending) {
         saveAndTuneDisabledReason = "Wait for the current save to finish.";
@@ -1668,7 +1674,7 @@ export function BlueprintEditorPage({
                                 aria-describedby={guidedActionDescriptionId}
                                 loading={managedSaveView.status === "loading" || workspaceOpenPending}
                                 aria-busy={guidedActionPending || undefined}
-                                title={guidedSavePending ? "Studio is checking the latest edit, then it will save and open the workspace." : undefined}
+                                title={guidedActionTitle}
                             >
                                 {guidedActionLabel}
                             </Button>
@@ -1755,6 +1761,28 @@ export function BlueprintEditorPage({
                             <Text id="blueprint-create-game-sequences" c="dimmed" size="sm" mb="sm">
                             Apply or cancel whole-sequence edits before saving.
                             </Text>
+                        )}
+                        {sourceDrift !== undefined && (
+                            <div data-pokie-source-drift="true">
+                                <RecoveryNotice
+                                    title={sourceDrift.kind === "changed"
+                                        ? "This saved game design changed on disk"
+                                        : "The saved game design source is no longer readable"}
+                                    message={sourceDrift.kind === "changed"
+                                        ? "Reload the saved version before saving so changes made outside Studio are not overwritten."
+                                        : sourceDrift.message}
+                                    actionLabel={sourceDrift.kind === "changed" && blueprintPath !== undefined
+                                        ? "Reload saved version"
+                                        : "Open file tools"}
+                                    onAction={() => {
+                                        if (sourceDrift.kind === "changed" && blueprintPath !== undefined) {
+                                            handleLoad(blueprintPath);
+                                        } else {
+                                            openAdvanced();
+                                        }
+                                    }}
+                                />
+                            </div>
                         )}
                         {workspaceOpenError && (
                             <RecoveryNotice
