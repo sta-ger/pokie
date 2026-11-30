@@ -1,8 +1,0 @@
-{
-    "name": "blank-entry-game",
-    "version": "1.0.0",
-    "pokie": {
-        "entry": "   "
-    },
-    "private": true
-}
