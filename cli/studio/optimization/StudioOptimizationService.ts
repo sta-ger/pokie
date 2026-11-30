@@ -11,7 +11,7 @@ import {
     OptimizationInputError,
     validateOptimizationRequest,
 } from "../../../src/optimization/validateOptimizationRequest.js";
-import {digest, projectRevision} from "../../../src/optimization/internal/optimizationData.js";
+import {digest, jsonHash, projectRevision} from "../../../src/optimization/internal/optimizationData.js";
 import {applyAuthoredFiles} from "../../../src/optimization/internal/applyAuthoredFiles.js";
 import {writeOptimizationBackup, type OptimizationBackup} from "../../../src/optimization/internal/optimizationBackup.js";
 import {ProjectTargetResolver} from "../../../src/project/ProjectTargetResolver.js";
@@ -35,6 +35,11 @@ export type StudioOptimizationContext = {
     isCurrent(): boolean;
     /** Called synchronously at commit; its returned cleanup remains owned by this operation. */
     onAuthoredCommit?(): Promise<void>;
+    /**
+     * Save a Blueprint candidate as a separate managed project without touching the source. StudioServer
+     * supplies this so the optimization service never has to know about project folders or registration.
+     */
+    createManagedProject?(blueprint: unknown): Promise<{statusCode: number; body: unknown}>;
 };
 export class StudioOptimizationService {
     private accepting = true;
@@ -54,7 +59,7 @@ export class StudioOptimizationService {
         this.jobs = jobs;
         this.optimizer = optimizer;
     }
-    public handle(method: string, action: "support" | "start" | "save" | "apply" | "undo", body: unknown, context: StudioOptimizationContext): Promise<{status: number; body: unknown}> {
+    public handle(method: string, action: "support" | "start" | "save" | "apply" | "undo" | "publish-new", body: unknown, context: StudioOptimizationContext): Promise<{status: number; body: unknown}> {
         if (!this.accepting || this.releasing) return Promise.resolve({status: 409, body: {error: "Studio optimization is shutting down or changing Project."}});
         const controller = new AbortController();
         this.admissions.add(controller);
@@ -124,7 +129,7 @@ export class StudioOptimizationService {
 
     private async handleOwned(
         method: string,
-        action: "support" | "start" | "save" | "apply" | "undo",
+        action: "support" | "start" | "save" | "apply" | "undo" | "publish-new",
         body: unknown,
         context: StudioOptimizationContext,
         signal: AbortSignal,
@@ -138,6 +143,8 @@ export class StudioOptimizationService {
                 jobId?: unknown;
                 undoId?: unknown;
                 destination?: unknown;
+                gameId?: unknown;
+                gameName?: unknown;
             };
             if (!submitted || typeof submitted !== "object") throw new Error("Expected an optimization request.");
             if (submitted.expectedProjectRoot !== context.projectRoot || !context.isCurrent()) return {status: 409, body: {error: "Project changed. Reopen the intended Project before optimizing or saving."}};
@@ -193,6 +200,64 @@ export class StudioOptimizationService {
                 } finally {
                     this.mutations.delete(mutationKey);
                 }
+            }
+            if (action === "publish-new") {
+                if (typeof submitted.jobId !== "string" || submitted.jobId.trim().length === 0) {
+                    throw new Error("jobId is required.");
+                }
+                if (typeof submitted.gameId !== "string" || submitted.gameId.trim().length === 0) {
+                    throw new Error("A Game id is required for the new project.");
+                }
+                if (typeof submitted.gameName !== "string" || submitted.gameName.trim().length === 0) {
+                    throw new Error("A Game name is required for the new project.");
+                }
+                if (context.createManagedProject === undefined) {
+                    throw new Error("Creating a managed project is unavailable in this Studio session.");
+                }
+                const job = this.jobs.get(context.projectId, submitted.jobId);
+                const retained = this.candidates.get(submitted.jobId);
+                if (!job || job.operation !== "optimization" || job.status !== "completed" || !retained || !context.isCurrent()) {
+                    return {status: 409, body: {error: "Candidate unavailable or Project changed. Optimize again."}};
+                }
+                const resultDetail = job.result?.detail as {status?: unknown} | undefined;
+                if (resultDetail === undefined || (resultDetail.status !== "success" && resultDetail.status !== "attained")) {
+                    throw new Error("Only a successful reviewed candidate can be saved as a new project.");
+                }
+                const request = validateOptimizationRequest(submitted.request);
+                if (jsonHash(retained.request) !== jsonHash(request)) {
+                    throw new Error("The reviewed policy does not match this candidate. Run the optimization again.");
+                }
+                if (retained.candidate.type !== "blueprint") {
+                    throw new Error("Saving a reviewed candidate as a new Studio project is supported for a game design only.");
+                }
+                // A Blueprint candidate can be the authored file itself (`candidate.blueprint.json`) or a
+                // directory containing it, depending on the adapter's prepare() contract.
+                const candidatePath = retained.candidate.path;
+                const candidateIsFile = fs.existsSync(candidatePath) && fs.statSync(candidatePath).isFile();
+                const blueprintPath = candidateIsFile
+                    ? candidatePath
+                    : [
+                        path.join(candidatePath, "candidate.blueprint.json"),
+                        path.join(candidatePath, "blueprint.json"),
+                    ].find((entry) => fs.existsSync(entry));
+                if (blueprintPath === undefined) {
+                    throw new Error("The reviewed candidate has no game-design source to save.");
+                }
+                const blueprint = JSON.parse(fs.readFileSync(blueprintPath, "utf8")) as unknown;
+                if (!blueprint || typeof blueprint !== "object" || Array.isArray(blueprint)) {
+                    throw new Error("The reviewed candidate is not a game design.");
+                }
+                const info = (blueprint as Record<string, unknown>).info;
+                if (!info || typeof info !== "object" || Array.isArray(info)) {
+                    throw new Error("The reviewed candidate has no game identity.");
+                }
+                (blueprint as Record<string, unknown>).info = {
+                    ...(info as Record<string, unknown>),
+                    id: submitted.gameId.trim(),
+                    name: submitted.gameName.trim(),
+                };
+                const created = await context.createManagedProject(blueprint);
+                return {status: created.statusCode, body: created.body};
             }
             if (action === "save" || action === "apply") {
                 if (

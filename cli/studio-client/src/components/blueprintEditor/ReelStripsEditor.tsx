@@ -71,7 +71,7 @@ function ReelStripFieldset({reelIndex, strip, symbols, mutate, artwork}: {reelIn
             <Group align="flex-end" gap="xs" mt={4}>
                 <Textarea
                     aria-label={`Paste reel ${reelIndex + 1} symbols`}
-                    placeholder="A, K, Q, J, J, S"
+                    placeholder={symbols.slice(0, 6).join(", ") || "Symbol ids"}
                     autosize
                     minRows={1}
                     value={pasteValue}

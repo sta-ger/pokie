@@ -149,6 +149,20 @@ test("a wild symbol can be placed on every reel in one confirmed action", async 
     expect(await page.getByText("W", {exact: true}).count()).toBeGreaterThanOrEqual(5);
 });
 
+test("a scatter symbol can be placed on every reel in one confirmed action", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("tab", {name: /Symbols/}).click();
+    await page.getByLabel("New symbol id").fill("S");
+    await page.getByRole("button", {name: "Add symbol"}).click();
+    await page.getByRole("checkbox", {name: "Symbol 5 is scatter"}).check();
+    await page.getByRole("button", {name: "Place on all reels"}).click();
+    await expect(page.getByText(/changes the reel strips, feature trigger frequency and RTP/i)).toBeVisible();
+    await page.getByRole("button", {name: "Confirm"}).click();
+    await expect(page.getByText("Scatter placed on the reels")).toBeVisible({timeout: 30_000});
+    await page.getByRole("tab", {name: /Reels/}).click();
+    expect(await page.getByText("S", {exact: true}).count()).toBeGreaterThanOrEqual(5);
+});
+
 test("the starter and the separate 20-line shape are visually distinct", async ({page}) => {
     await page.goto("/#/home/design");
     const starter = page.locator("[data-pokie-starter-choice]");
@@ -260,6 +274,46 @@ test("the scatter/free-games wizard keeps its primary actions visible", async ({
     expect(box?.width ?? 0).toBeGreaterThan(600);
     await expect(page.locator('[data-pokie-free-games-actions="true"]')).toBeInViewport();
     await expect(page.getByRole("button", {name: "Add scatter and free games"})).toBeInViewport();
+});
+
+test("a free-games design can be scaled to a whole-round target and saved as a separate project", async ({page}) => {
+    test.setTimeout(360_000);
+    const id = `feature-scale-${Date.now()}`;
+    const variantId = `${id}-variant`;
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByLabel("Game id").fill(id);
+    await page.getByLabel("Game name").fill("Feature Scale E2E");
+    await page.getByRole("button", {name: "Create game design"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
+    await page.getByRole("button", {name: "Game design", exact: true}).click();
+    await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+    await page.waitForTimeout(1500);
+    await page.getByRole("tab", {name: /Mechanics/}).click();
+    await page.getByRole("button", {name: "Set up scatter + free games"}).click();
+    const wizard = page.getByRole("dialog");
+    await expect(wizard.getByRole("checkbox", {name: /Also add .* as a Wild/})).toBeChecked();
+    await wizard.getByRole("checkbox", {name: /I understand this is a demo starting point/}).check();
+    await wizard.getByRole("button", {name: "Add scatter and free games"}).click();
+    await page.getByRole("button", {name: "Save to source file"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
+    await page.getByRole("button", {name: "Game design", exact: true}).click();
+    await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+    await expect(page.getByRole("combobox", {name: "Paytable scale RTP scope"})).toHaveValue(/Whole paid round/);
+    await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
+    const result = page.locator('[data-pokie-balance-paytable-result="true"]');
+    await expect(result).toBeVisible({timeout: 240_000});
+    await expect(result).toContainText(/Target Whole paid round .*96\.0000%/);
+    await expect(result).toContainText("Hit frequency (paid spins)");
+    await expect(page.locator('[data-pokie-validation-scope="math"]')).toContainText(/exact preview/i);
+    await result.getByRole("button", {name: "Save as new project"}).click();
+    const saveDialog = page.getByRole("dialog");
+    await expect(saveDialog).toBeVisible();
+    await saveDialog.getByLabel("New Game id").fill(variantId);
+    await saveDialog.getByLabel("New Game name").fill("Feature Scale Variant");
+    await saveDialog.getByRole("button", {name: "Create new project"}).click();
+    await expect(saveDialog.getByText("New project created")).toBeVisible({timeout: 60_000});
+    await expect(saveDialog).toContainText("The original is unchanged");
 });
 
 test("Undo edit restores the previous paytable value and Redo puts it back", async ({page}) => {
@@ -527,10 +581,10 @@ test("Finish whole round records every screen and inspects the paid trigger", as
         expect(recordedSpins).toBeGreaterThan(1);
 
         // The default view hides free-game steps, but the paid trigger must still be the one visible
-        // row (and Inspect paid trigger must select it, not the final free spin).
+        // row (and Open spin inspector must select it, not the final free spin).
         await expect(page.locator(`[data-pokie-recorded-spin-round-id="${roundId}"]`)).toHaveCount(1);
         await expect(page.locator(`[data-pokie-recorded-spin-round-id="${roundId}"][data-pokie-recorded-spin-stake="1"]`)).toHaveCount(1);
-        await multiSpinHeader.getByRole("button", {name: "Inspect paid trigger"}).click();
+        await multiSpinHeader.getByRole("button", {name: "Open spin inspector"}).click();
         await expect(page.locator('[aria-current="true"]')).toHaveAttribute("data-pokie-recorded-spin-stake", "1");
 
         // Showing feature steps must reveal every recorded screen, not just the final one.

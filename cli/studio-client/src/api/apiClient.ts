@@ -1678,7 +1678,7 @@ export async function previewMathDefinitionDiff(fetchImpl: FetchLike, request: {
     return body as import("./types.js").MathDefinitionDiff;
 }
 
-export async function optimizationAction<T>(fetchImpl: FetchLike, action: "support" | "start" | "save" | "apply" | "undo", body: unknown, signal?: AbortSignal): Promise<T> {
+export async function optimizationAction<T>(fetchImpl: FetchLike, action: "support" | "start" | "save" | "apply" | "undo" | "publish-new", body: unknown, signal?: AbortSignal): Promise<T> {
     const response = await fetchImpl(`/api/project/optimization/${action}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body), signal});
     const value = await response.json() as T & {error?: string};
     if (!response.ok) throw new Error(value.error ?? "Optimization request failed.");

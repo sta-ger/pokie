@@ -265,22 +265,29 @@ export function toggleWildSymbol(blueprint: Record<string, unknown>, id: string)
     toggleMembership(blueprint, "wilds", id);
 }
 
-export type WildPlacementResult =
+export type SymbolPlacementResult =
     | {status: "applied"; reels: number}
     | {status: "unchanged"; reason: string}
     | {status: "unsupported"; reason: string};
+/** Backwards-compatible alias for callers that only know the wild-placement action. */
+export type WildPlacementResult = SymbolPlacementResult;
 
-/**
- * One guided action a producer reaches for: make this symbol a wild and put it on every reel. It
- * deliberately supports the two representations the starter/Design flow uses (literal strips and
- * shared symbol weights) and refuses the advanced per-reel generated modes rather than guessing how
- * a wild should be injected into a constraint-based generator. The caller confirms the RTP change.
- */
-export function placeWildOnEveryReel(blueprint: Record<string, unknown>, symbolId: string): WildPlacementResult {
+type PlaceableSpecialSymbol = "wild" | "scatter";
+
+function placeSpecialOnEveryReel(
+    blueprint: Record<string, unknown>,
+    symbolId: string,
+    kind: PlaceableSpecialSymbol,
+): SymbolPlacementResult {
     const id = symbolId.trim();
+    const label = kind === "wild" ? "wild" : "scatter";
     if (id.length === 0) return {status: "unsupported", reason: "Choose a symbol id first."};
     if (!asStringArray(blueprint.symbols).includes(id)) addSymbol(blueprint, id);
-    if (!asStringArray(blueprint.wilds).includes(id)) toggleWildSymbol(blueprint, id);
+    if (kind === "wild") {
+        if (!asStringArray(blueprint.wilds).includes(id)) toggleWildSymbol(blueprint, id);
+    } else if (!asStringArray(blueprint.scatters).includes(id)) {
+        toggleScatterSymbol(blueprint, id);
+    }
 
     if (Array.isArray(blueprint.reelStrips)) {
         const strips = asReelStrips(blueprint.reelStrips).map((strip) => [...strip]);
@@ -298,7 +305,7 @@ export function placeWildOnEveryReel(blueprint: Record<string, unknown>, symbolI
     if (blueprint.reelStripGeneration !== undefined) {
         return {
             status: "unsupported",
-            reason: "This design uses per-reel generated strips. Add the wild in Reels → per-reel modeler, or switch to symbol weights.",
+            reason: `This design uses per-reel generated strips. Add the ${label} in Reels → per-reel modeler, or switch to symbol weights.`,
         };
     }
 
@@ -314,8 +321,28 @@ export function placeWildOnEveryReel(blueprint: Record<string, unknown>, symbolI
 
     return {
         status: "unsupported",
-        reason: "This design has no literal strips or shared symbol weights yet. Add reels in Reels, then place the wild again.",
+        reason: `This design has no literal strips or shared symbol weights yet. Add reels in Reels, then place the ${label} again.`,
     };
+}
+
+/**
+ * One guided action a producer reaches for: make this symbol a wild and put it on every reel. It
+ * deliberately supports the two representations the starter/Design flow uses (literal strips and
+ * shared symbol weights) and refuses the advanced per-reel generated modes rather than guessing how
+ * a wild should be injected into a constraint-based generator. The caller confirms the RTP change.
+ */
+export function placeWildOnEveryReel(blueprint: Record<string, unknown>, symbolId: string): SymbolPlacementResult {
+    return placeSpecialOnEveryReel(blueprint, symbolId, "wild");
+}
+
+/**
+ * The scatter counterpart of placeWildOnEveryReel. It is deliberately a separate, explicit action:
+ * scattering on every reel raises trigger frequency sharply, so the caller must confirm the RTP and
+ * feature-frequency change. The guided scatter/free-games wizard remains the safer path when the
+ * producer only wants three scatter reels.
+ */
+export function placeScatterOnEveryReel(blueprint: Record<string, unknown>, symbolId: string): SymbolPlacementResult {
+    return placeSpecialOnEveryReel(blueprint, symbolId, "scatter");
 }
 
 export function toggleScatterSymbol(blueprint: Record<string, unknown>, id: string): void {
@@ -639,6 +666,7 @@ export function repeatSelectedReelStrips(
     blueprint: Record<string, unknown>,
     selectedReels: readonly number[],
     minimumStops: number,
+    options: {readonly exactLength?: boolean} = {},
 ): void {
     if (!Number.isSafeInteger(minimumStops) || minimumStops < 1) return;
     const selected = new Set(selectedReels);
@@ -647,7 +675,12 @@ export function repeatSelectedReelStrips(
         if (!selected.has(index) || strip.length === 0) return strip;
         const repeats = Math.max(1, Math.ceil(minimumStops / strip.length));
         if (repeats === 1) return strip;
-        return Array.from({length: strip.length * repeats}, (_, stop) => strip[stop % strip.length]!);
+        const repeated = Array.from({length: strip.length * repeats}, (_, stop) => strip[stop % strip.length]!);
+        // The guided demo can ask for an exact length (for example 7 stops) instead of the next whole
+        // multiple of the authored strip (10). That keeps a wild-augmented starter under the exact-preview
+        // cap without silently using three extra stops. The slice preserves the authored order, apart from
+        // the repeated prefix that created the extra stops.
+        return options.exactLength === true ? repeated.slice(0, Math.max(strip.length, minimumStops)) : repeated;
     });
 }
 

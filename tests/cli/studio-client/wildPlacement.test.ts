@@ -1,4 +1,4 @@
-import {placeWildOnEveryReel} from "../../../cli/studio-client/src/domain/blueprintFormOps.js";
+import {placeScatterOnEveryReel, placeWildOnEveryReel} from "../../../cli/studio-client/src/domain/blueprintFormOps.js";
 
 describe("placeWildOnEveryReel", () => {
     it("adds a new wild symbol and one stop to every literal reel", () => {
@@ -52,5 +52,35 @@ describe("placeWildOnEveryReel", () => {
         const result = placeWildOnEveryReel(blueprint, "W");
         expect(result.status).toBe("unsupported");
         expect(blueprint.reelStripGeneration).toBeDefined();
+    });
+});
+
+describe("placeScatterOnEveryReel", () => {
+    it("marks the symbol as scatter and appends one stop to every reel", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 3,
+            rows: 3,
+            symbols: ["A", "K"],
+            reelStrips: [["A", "K"], ["K", "A"], ["A", "A"]],
+            paytable: {A: {"3": 5}},
+        };
+        const result = placeScatterOnEveryReel(blueprint, "S");
+        expect(result).toEqual({status: "applied", reels: 3});
+        expect(blueprint.symbols).toEqual(["A", "K", "S"]);
+        expect(blueprint.scatters).toEqual(["S"]);
+        expect(blueprint.reelStrips).toEqual([["A", "K", "S"], ["K", "A", "S"], ["A", "A", "S"]]);
+    });
+
+    it("does not duplicate a scatter already present on every reel", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 2,
+            symbols: ["A", "S"],
+            scatters: ["S"],
+            reelStrips: [["A", "S"], ["S", "A"]],
+            paytable: {A: {"2": 5}},
+        };
+        const result = placeScatterOnEveryReel(blueprint, "S");
+        expect(result.status).toBe("unchanged");
+        expect(blueprint.reelStrips).toEqual([["A", "S"], ["S", "A"]]);
     });
 });

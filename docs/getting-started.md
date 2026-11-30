@@ -40,6 +40,24 @@ saved game design remains editable; an exported game package is read-only in Stu
 Applying a reviewed optimization asks for confirmation and can be undone once from the same Studio session, until the
 source changes, the undo expires after 15 minutes, or Studio restarts.
 
+For a uniform RTP move, open **Game design → Edit full design → Math preview** and use **Scale paytable to
+target RTP**. The target accepts 90–98%; when free games exist, choose **Paid spin only** or **Whole paid
+round (incl. free games)**. Studio computes exact before/after RTP, paid-spin hit frequency, volatility
+and max win, then leaves the scaled draft unsaved for review. **Save as new project** creates a separate
+managed project with a fresh Game id, so the original can stay at its old RTP. Fixed feature awards do not
+scale with the paytable; always read the exact after-values.
+
+**Optimize math** is the field-level search. It exposes paytable and free-game award values; **Select all
+visible fields** and **Suggest all candidates** are available when a producer wants a broader review, but
+a very broad cartesian search stays bounded and should not replace the uniform scale for a large RTP move.
+**Bonus trigger frequency** is disabled for an authored Blueprint because scatter placement and reel
+weights are structural; edit **Reels** to change it. For a reviewed candidate, **Save as new project**
+keeps the current source unchanged.
+
+In **Replay → Played rounds**, a multi-spin paid round has **Open spin inspector** (starts at the paid
+trigger and steps through every recorded screen) and **Reproduce whole round** (runs the complete recorded
+round for audit). The reproduction job reports paid rounds, not individual screens.
+
 ### Duplicate a game, import a PAR, and read the numbers
 
 - **Duplicate:** in **Projects**, a saved game design has **Duplicate**. Studio creates a new managed

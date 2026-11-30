@@ -23,6 +23,7 @@ import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "reac
 import {getExactMath, getGameModel, optimizationAction} from "../../api/apiClient";
 import type {
     GameModelProjection,
+    StudioBlueprintSaveManagedView,
     StudioExactMathView,
     StudioJobView,
     StudioOptimizationRequest,
@@ -452,6 +453,7 @@ export function OptimizationPanel({
     exactMathRefreshKey,
     onStarted,
     onApplied,
+    onProjectCreated,
 }: {
     projectRoot: string;
     jobs: ReturnType<typeof useProjectJobs>;
@@ -463,6 +465,8 @@ export function OptimizationPanel({
     exactMathRefreshKey?: number;
     onStarted?: (sourceRevision: string) => void;
     onApplied?: () => void;
+    /** A reviewed candidate was saved as a separate managed project (for the Projects list). */
+    onProjectCreated?: (registeredProject?: import("../../api/types").StudioProjectRegistryView) => void;
 }) {
     const fetchImpl = useStudioApi();
     const confirm = useConfirm();
@@ -478,9 +482,11 @@ export function OptimizationPanel({
     }>();
     const support = supportSnapshot?.sourceChange === sourceChange ? supportSnapshot?.value : undefined;
     const [busy, setBusy] = useState(false);
-    const [busyAction, setBusyAction] = useState<"support" | "start" | "save" | "apply" | "undo">();
+    const [busyAction, setBusyAction] = useState<"support" | "start" | "save" | "apply" | "undo" | "publish-new">();
     const [error, setError] = useState<string>();
     const [destination, setDestination] = useState("");
+    const [newProjectId, setNewProjectId] = useState("");
+    const [newProjectName, setNewProjectName] = useState("");
     const [saved, setSaved] = useState<string>();
     const [applied, setApplied] = useState(false);
     const [appliedRevision, setAppliedRevision] = useState<string | undefined>(undefined);
@@ -604,6 +610,14 @@ export function OptimizationPanel({
         }
     }, [text]);
     const request = parsed.request;
+    const currentGameId = model?.basics.status === "available" && typeof model.basics.data.id === "string" && model.basics.data.id.length > 0
+        ? model.basics.data.id
+        : "game";
+    const currentGameName = model?.basics.status === "available" && typeof model.basics.data.name === "string" && model.basics.data.name.length > 0
+        ? model.basics.data.name
+        : currentGameId;
+    const effectiveNewProjectId = newProjectId.trim().length > 0 ? newProjectId.trim() : `${currentGameId}-copy`;
+    const effectiveNewProjectName = newProjectName.trim().length > 0 ? newProjectName.trim() : `${currentGameName} copy`;
     const target = request?.targets[0];
     const targetMetric = target === undefined ? undefined : findOptimizationMetric(target);
     const scope = request?.policy.scope;
@@ -620,6 +634,15 @@ export function OptimizationPanel({
     const exactFreeGames = exactMathView?.freeGamesRtp?.status === "available" ? exactMathView.freeGamesRtp : undefined;
     const exactTotalRtp = exactFreeGames?.totalRtp;
     const featureEvents = exactMathView?.featureEvents ?? [];
+    // Authored Blueprint optimization only exposes numeric paytable and free-game-award leaves. Reel
+    // placement/scatter weight is structural, not a numeric leaf, so offering "bonus trigger frequency"
+    // there is a dead end: the target cannot move any selected field.
+    const blueprintNumericTuning = support?.adapter === "blueprint:v1";
+    // Trigger frequency moves only through native outcome weights/variants, not through a paytable or
+    // free-games award. The compact form intentionally exposes those authored leaves, so until the
+    // support check discovers a native weight field, do not offer a target that cannot be tuned here.
+    const nativeOutcomeTuning = (support?.writable ?? []).some((path) => (/\/outcomes\//).test(path) || (/\/variants\//).test(path) || (/\/weights$/).test(path));
+    const featureFrequencyTunable = featureEvents.length > 0 && nativeOutcomeTuning;
     const domainSize = request === undefined ? 0 : optimizationDomainSize(request.policy);
     const searchSpaceIsLarge = domainSize > LARGE_SEARCH_SPACE_WARNING;
     const budgetCapsSearch = request !== undefined && domainSize > request.policy.budget;
@@ -638,6 +661,8 @@ export function OptimizationPanel({
         return path.toLowerCase().includes(filter) || describeTunablePath(path).toLowerCase().includes(filter);
     });
     const visiblePaths = filteredPaths.slice(0, 200);
+    const allVisibleSelected = visiblePaths.length > 0 && visiblePaths.every((path) => selectedPaths.includes(path));
+    const someVisibleSelected = visiblePaths.some((path) => selectedPaths.includes(path));
 
     let matchesRequest = false;
     try {
@@ -737,12 +762,51 @@ export function OptimizationPanel({
             }
         });
     };
-    const addTunable = (path: string): void => {
+    const addTunables = (paths: readonly string[]): void => {
         setFieldSelectionNotice(undefined);
         updateTunables((next) => {
-            if (next.policy.tunables.some((tunable) => tunable.path === path)) return;
-            next.policy.tunables.push({path, values: suggestedTunableValues(path, model)});
+            for (const path of paths) {
+                if (next.policy.tunables.some((tunable) => tunable.path === path)) continue;
+                next.policy.tunables.push({path, values: suggestedTunableValues(path, model)});
+            }
         });
+    };
+    const addTunable = (path: string): void => {
+        addTunables([path]);
+    };
+    const keepOnlyFirstTunable = (): void => {
+        const first = request?.policy.tunables[0]?.path;
+        if (first === undefined) return;
+        setFieldSelectionNotice("Kept the first selected field. Select another field before clearing it if you need a different starting point.");
+        updateTunables((next) => {
+            next.policy.tunables = next.policy.tunables.filter((tunable) => tunable.path === first);
+        });
+    };
+    const suggestAllCandidates = (): void => {
+        if (request === undefined || target === undefined) return;
+        const suggestions = new Map<string, number[]>();
+        for (const tunable of request.policy.tunables) {
+            const suggestion = suggestTunableCandidates({
+                path: tunable.path,
+                target,
+                scope: request.policy.scope,
+                model,
+                exactMath,
+                rounding: candidateRounding,
+            });
+            if (suggestion !== undefined) suggestions.set(tunable.path, suggestion.values);
+        }
+        if (suggestions.size === 0) {
+            setFieldSelectionNotice("No candidate suggestions were available for the selected fields.");
+            return;
+        }
+        updateTunables((next) => {
+            for (const tunable of next.policy.tunables) {
+                const values = suggestions.get(tunable.path);
+                if (values !== undefined) tunable.values = values;
+            }
+        });
+        setFieldSelectionNotice(`Suggested candidates for ${suggestions.size} selected field${suggestions.size === 1 ? "" : "s"}. Review the search space before running.`);
     };
     const removeTunable = (path: string): void => {
         // An empty tunable list is not a valid optimization policy. Keep the compact form usable and
@@ -878,6 +942,44 @@ export function OptimizationPanel({
                         onApplied?.();
                     }
                 }
+            }
+        } catch (failure) {
+            if (current === generation.current) setError(failure instanceof Error ? failure.message : String(failure));
+        } finally {
+            if (current === generation.current) {
+                setBusy(false);
+                setBusyAction(undefined);
+            }
+        }
+    };
+    const publishAsNewProject = async (): Promise<void> => {
+        if (job?.id === undefined || request === undefined) return;
+        const current = ++generation.current;
+        controller.current?.abort();
+        controller.current = new AbortController();
+        setBusy(true);
+        setBusyAction("publish-new");
+        setError(undefined);
+        setSaved(undefined);
+        try {
+            const value = await optimizationAction<StudioBlueprintSaveManagedView>(
+                fetchImpl,
+                "publish-new",
+                {
+                    jobId: job.id,
+                    request,
+                    gameId: effectiveNewProjectId,
+                    gameName: effectiveNewProjectName,
+                    expectedProjectRoot: projectRoot,
+                },
+                controller.current.signal,
+            );
+            if (current !== generation.current) return;
+            if (value.status === "ok") {
+                setSaved(`Created "${value.name}" as a new project at ${value.path}. The current project is unchanged.`);
+                onProjectCreated?.(value.registeredProject);
+            } else {
+                setError(value.error);
             }
         } catch (failure) {
             if (current === generation.current) setError(failure instanceof Error ? failure.message : String(failure));
@@ -1088,7 +1190,7 @@ export function OptimizationPanel({
                                     data={OPTIMIZATION_METRICS.map((option) => ({
                                         value: option.metric,
                                         label: option.label,
-                                        disabled: option.metric === "featureFrequency" && featureEvents.length === 0 && targetMetric?.metric !== "featureFrequency",
+                                        disabled: option.metric === "featureFrequency" && !featureFrequencyTunable,
                                     }))}
                                     value={targetMetric.metric}
                                     allowDeselect={false}
@@ -1145,6 +1247,14 @@ export function OptimizationPanel({
                                 />
                             </Group>
                         )}
+                        {!featureFrequencyTunable && targetMetric?.metric === "featureFrequency" && (
+                            <Alert color="yellow" variant="light" mt="sm" title="Trigger frequency is not a numeric tuning field">
+                                {blueprintNumericTuning
+                                    ? "Authored Blueprint optimization changes paytable payouts and free-game awards. Scatter placement and reel weights are structural, so edit Reels to change trigger frequency."
+                                    : "This compact search has no native outcome-weight or variant field that moves trigger frequency. Use an outcome-library project, or edit the reel/scatter layout directly."}{" "}
+                                Choose RTP, hit frequency, volatility or max win here instead.
+                            </Alert>
+                        )}
                         {targetMetric?.metric === "featureFrequency" && target !== undefined && (
                             featureEvents.length > 0 ? (
                                 <Select
@@ -1177,6 +1287,13 @@ export function OptimizationPanel({
                                 percentage points (pp); 1 pp is one hundredth of the displayed percentage. The ±0.5 pp
                                 default is a first-pass tolerance: widen it for exploration, or tighten it when the
                                 exact target matters.
+                            </Text>
+                        )}
+                        {!featureFrequencyTunable && featureEvents.length > 0 && (
+                            <Text size="xs" c="dimmed" mt={4}>
+                                Bonus trigger frequency is disabled in this compact search because it is driven by
+                                scatter placement or native outcome weights, not by paytable or free-games award
+                                values. Edit Reels to change it, or use an outcome-library project.
                             </Text>
                         )}
                         {freeGamesConfigured && (
@@ -1301,6 +1418,34 @@ export function OptimizationPanel({
                                         exact linear estimate.
                                     </Text>
                                 </Group>
+                                <Group gap="xs" mb="sm" wrap="wrap">
+                                    <Button
+                                        size="xs"
+                                        variant="default"
+                                        onClick={() => addTunables(visiblePaths)}
+                                        disabled={allVisibleSelected || visiblePaths.length === 0}
+                                        data-pokie-select-all-fields="true"
+                                    >
+                                        Select all visible fields
+                                    </Button>
+                                    <Button
+                                        size="xs"
+                                        variant="subtle"
+                                        onClick={keepOnlyFirstTunable}
+                                        disabled={request.policy.tunables.length <= 1}
+                                    >
+                                        Keep only first
+                                    </Button>
+                                    <Button
+                                        size="xs"
+                                        variant="default"
+                                        onClick={suggestAllCandidates}
+                                        disabled={request.policy.tunables.length === 0}
+                                        data-pokie-suggest-all="true"
+                                    >
+                                        Suggest all candidates
+                                    </Button>
+                                </Group>
                                 {candidatePaths.length > 8 && (
                                     <TextInput
                                         label="Filter fields"
@@ -1320,7 +1465,21 @@ export function OptimizationPanel({
                                     <Table aria-label="Fields available for tuning">
                                         <Table.Thead>
                                             <Table.Tr>
-                                                <Table.Th aria-label="Tune" />
+                                                <Table.Th>
+                                                    <Checkbox
+                                                        aria-label="Select all visible tuning fields"
+                                                        checked={allVisibleSelected}
+                                                        indeterminate={!allVisibleSelected && someVisibleSelected}
+                                                        disabled={visiblePaths.length === 0}
+                                                        onChange={(event) => {
+                                                            if (event.currentTarget.checked) {
+                                                                addTunables(visiblePaths);
+                                                            } else {
+                                                                keepOnlyFirstTunable();
+                                                            }
+                                                        }}
+                                                    />
+                                                </Table.Th>
                                                 <Table.Th>Field</Table.Th>
                                                 <Table.Th>Current</Table.Th>
                                                 <Table.Th>Candidate values</Table.Th>
@@ -1595,6 +1754,11 @@ export function OptimizationPanel({
                                     ? " Open Advanced options to raise the budget, or narrow the candidate lists."
                                     : " Tuning fewer fields or narrowing the candidate lists keeps the exact search quick."}
                             </Text>
+                            <Text size="xs" mt={4}>
+                                For a large, uniform RTP move, Game design → Edit full design →{" "}
+                                <strong>Scale paytable to target RTP</strong> is faster than selecting every field. Use
+                                this optimizer for a reviewed, field-level adjustment.
+                            </Text>
                             {requiresLargeSearchAcknowledgement && (
                                 <Checkbox
                                     mt="xs"
@@ -1687,6 +1851,11 @@ export function OptimizationPanel({
                     The previous design values are being restored. The saved model refreshes when the write completes.
                 </Alert>
             )}
+            {busyAction === "publish-new" && (
+                <Alert color="blue" role="status" aria-live="polite" title="Creating a new project">
+                    Saving the reviewed candidate as a separate managed project. The current project stays unchanged.
+                </Alert>
+            )}
             {result &&
                 verdictBody &&
                 (historicalResult ? (
@@ -1743,25 +1912,74 @@ export function OptimizationPanel({
                                 Apply reviewed changes
                         </Button>
                     )}
-                    <TextInput
-                        label="Save candidate to"
-                        description="Copy the reviewed candidate to a separate destination instead of changing the source."
-                        value={destination}
-                        onChange={(event) => setDestination(event.currentTarget.value)}
-                    />
-                    {!destination.trim() && (
-                        <Text size="xs" c="dimmed">
-                            Type a destination path to enable saving the reviewed candidate.
+                    {result.candidate.type === "blueprint" ? (
+                        <Stack gap="xs" mt="sm" data-pokie-save-candidate-new-project="true">
+                            <Text fw={600}>Save as new project</Text>
+                            <Text size="xs" c="dimmed">
+                                Keep the original project unchanged and create a separate managed project with this
+                                reviewed candidate. This is the producer-friendly way to keep a 94% and a 96% variant.
+                            </Text>
+                            <TextInput
+                                label="New Game id"
+                                value={newProjectId}
+                                placeholder={`${currentGameId}-copy`}
+                                onChange={(event) => setNewProjectId(event.currentTarget.value)}
+                                disabled={busy}
+                            />
+                            <TextInput
+                                label="New Game name"
+                                value={newProjectName}
+                                placeholder={`${currentGameName} copy`}
+                                onChange={(event) => setNewProjectName(event.currentTarget.value)}
+                                disabled={busy}
+                            />
+                            <Group>
+                                <Button
+                                    disabled={busy}
+                                    onClick={() => {
+                                        publishAsNewProject().catch((failure: unknown) =>
+                                            setError(failure instanceof Error ? failure.message : String(failure)),
+                                        );
+                                    }}
+                                >
+                                    Save as new project
+                                </Button>
+                            </Group>
+                        </Stack>
+                    ) : (
+                        <Text size="xs" c="dimmed" mt="sm">
+                            Saving the reviewed candidate as a new Studio project is available for a game design. Apply
+                            this candidate to the current project, or use its own export workflow.
                         </Text>
                     )}
-                    <Button
-                        disabled={busy || !destination.trim()}
-                        onClick={() => {
-                            action("save");
-                        }}
-                    >
+                    <AdvancedDisclosure label="save candidate to a raw path">
+                        <Text size="xs" c="dimmed" mb="xs">
+                            Power-user escape hatch for a build or exchange file. Most producers should use “Save as new
+                            project” above.
+                        </Text>
+                        <TextInput
+                            label="Save candidate to"
+                            description="Copy the reviewed candidate to a separate destination instead of changing the source."
+                            value={destination}
+                            onChange={(event) => setDestination(event.currentTarget.value)}
+                        />
+                        {!destination.trim() && (
+                            <Text size="xs" c="dimmed">
+                                Type a destination path to enable saving the reviewed candidate.
+                            </Text>
+                        )}
+                        <Button
+                            size="xs"
+                            variant="default"
+                            mt="xs"
+                            disabled={busy || !destination.trim()}
+                            onClick={() => {
+                                action("save");
+                            }}
+                        >
                             Save reviewed candidate
-                    </Button>
+                        </Button>
+                    </AdvancedDisclosure>
                 </>
             )}
             {appliedToSource && undoNotice === undefined && (

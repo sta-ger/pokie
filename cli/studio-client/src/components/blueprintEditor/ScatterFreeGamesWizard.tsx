@@ -9,6 +9,7 @@ import {errorMessage} from "../../domain/errorMessage";
 import {asStringList} from "../../domain/asStringList";
 import {
     applyScatterFreeGamesSetup,
+    placeWildOnEveryReel,
     readFreeGames,
     repeatSelectedReelStrips,
 } from "../../domain/blueprintFormOps";
@@ -16,10 +17,17 @@ import {
     defaultScatterReels,
     previewScatterFreeGamesSetup,
     suggestScatterSymbolId,
+    suggestWildSymbolId,
 } from "../../domain/scatterFreeGamesSetup";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
+
+function wildAwareDemoStopTarget(selectedReelCount: number): number {
+    if (selectedReelCount >= 3) return 7;
+    if (selectedReelCount === 2) return 8;
+    return 9;
+}
 
 type ExactPreviewState =
     | {status: "idle"}
@@ -45,6 +53,9 @@ export function ScatterFreeGamesWizard({
 }) {
     const existing = readFreeGames(blueprint);
     const [symbolId, setSymbolId] = useState(() => suggestScatterSymbolId(blueprint));
+    const existingWilds = asStringList(blueprint.wilds);
+    const wildSymbolId = existingWilds[0] ?? suggestWildSymbolId(blueprint);
+    const [addWild, setAddWild] = useState(() => existingWilds.length === 0);
     const reelStripLengths = Array.isArray(blueprint.reelStrips)
         ? blueprint.reelStrips.map((strip) => Array.isArray(strip) ? strip.length : 0)
         : [];
@@ -53,25 +64,34 @@ export function ScatterFreeGamesWizard({
         && blueprint.reelStripGeneration === undefined
         && blueprint.symbolWeights === undefined;
     const [selectedReels, setSelectedReels] = useState<number[]>(() => defaultScatterReels(reelStripLengths.length));
-    // Three selected reels at ten stops each, with the other two starter reels at five stops, produce
-    // exactly 10 × 10 × 10 × 5 × 5 = 25,000 reel-stop combinations — the exact-preview cap. Repeating
-    // each selected strip preserves its symbol proportions, so the base-game mix is not silently changed.
+    // The optional wild starter appends one stop to each literal reel (unless that reel already has
+    // the wild). Include that stop in the local trigger preview and in the demo-reel target so the
+    // one-click starter still fits the 25,000-outcome exact-preview cap.
+    const wildAlreadyOnEveryReel = Array.isArray(blueprint.reelStrips)
+        && blueprint.reelStrips.length > 0
+        && blueprint.reelStrips.every((strip) => Array.isArray(strip) && strip.includes(wildSymbolId));
+    const wildAddsStop = addWild && !wildAlreadyOnEveryReel;
     const [longerDemoReels, setLongerDemoReels] = useState(true);
     const canUseLongerDemoReels = selectedReels.length > 0 && selectedReels.length <= 3;
     const useLongerDemoReels = longerDemoReels && canUseLongerDemoReels;
+    // Repeating each selected strip preserves its symbol proportions, so the base-game mix is not
+    // silently changed. With a wild appended to every reel, the selected strips need one fewer stop
+    // than the old 10-stop target to stay under the 25,000-outcome exact-preview cap.
+    const demoStopTarget = wildAddsStop ? wildAwareDemoStopTarget(selectedReels.length) : 10;
     const effectiveReelStripLengths = useLongerDemoReels
         ? reelStripLengths.map((length, index) =>
             selectedReels.includes(index) && length > 0
-                ? length * Math.max(1, Math.ceil(10 / length))
+                ? Math.max(length, demoStopTarget)
                 : length,
         )
         : reelStripLengths;
-    const effectiveOutcomeSpace = effectiveReelStripLengths.reduce(
+    const previewReelStripLengths = effectiveReelStripLengths.map((length) => wildAddsStop && length > 0 ? length + 1 : length);
+    const effectiveOutcomeSpace = previewReelStripLengths.reduce(
         (product, length) => product * Math.max(1, length),
         1,
     );
     // A new demo must not start above 100% RTP with an unbounded retrigger tail. On the 5-stop starter
-    // with three 10-stop demo reels these awards land in the normal range; the exact preview below
+    // with the longer demo reels these awards land in the normal range; the exact preview below
     // remains the authority and shows the actual total for the current reels.
     const [awards, setAwards] = useState<Record<number, number | string>>(() => ({
         3: existing?.awardsByCount["3"] ?? 7,
@@ -118,7 +138,7 @@ export function ScatterFreeGamesWizard({
         parsedMaxFreeGames !== undefined && (!Number.isSafeInteger(parsedMaxFreeGames) || parsedMaxFreeGames < 1);
     const preview = previewScatterFreeGamesSetup({
         rows,
-        reelStripLengths: effectiveReelStripLengths,
+        reelStripLengths: previewReelStripLengths,
         selectedReels,
         awards: invalidAward ? {3: 0, 4: 0, 5: 0} : parsedAwards,
     });
@@ -172,10 +192,13 @@ export function ScatterFreeGamesWizard({
         error = "This setup can retrigger without a hard cap: trigger probability × average award ≥ 1 would leave total RTP unbounded. Reduce the awards, use fewer scatter reels, or set a maximum free-games cap below.";
     }
     const applyToDraft = (draft: Record<string, unknown>): void => {
-        if (useLongerDemoReels) repeatSelectedReelStrips(draft, selectedReels, 10);
+        if (useLongerDemoReels) repeatSelectedReelStrips(draft, selectedReels, demoStopTarget, {exactLength: true});
         applyScatterFreeGamesSetup(draft, trimmedId, selectedReels, parsedAwards, {
             maxFreeGames: parsedMaxFreeGames,
         });
+        // Apply the wild after the scatter: chooseScatterReplacementIndex prefers an unpaid symbol,
+        // so adding the wild first would make it the likely stop replaced by the scatter.
+        if (addWild) placeWildOnEveryReel(draft, wildSymbolId);
     };
     const calculateExactRtp = (): void => {
         if (error !== undefined) return;
@@ -257,16 +280,16 @@ export function ScatterFreeGamesWizard({
             <div style={{flex: 1, overflowY: "auto", minHeight: 0, paddingRight: "var(--mantine-spacing-xs)"}} data-pokie-free-games-scroll="true">
                 <Stack gap="sm">
                     <Text size="sm" c="dimmed">
-                    Add a new scatter symbol, place it on the reels, and enable free games in one step.
-                    These are <strong>safe demo values</strong>: 7 free games for three scatters, a 50-free-game cap
-                    and the 10-stop demo reels option enabled. The exact preview below shows the actual total for the
+                    Add a new scatter symbol, place it on the reels, enable free games, and optionally put a Wild on
+                    every reel in one step. These are <strong>safe demo values</strong>: 7 free games for three scatters, a 50-free-game cap
+                    and the longer-demo-reels option enabled. The exact preview below shows the actual total for the
                     current reels; tune the awards, paytable or reel weights after adding the feature. One existing
                     stop on each selected reel is replaced, so the base-game RTP changes too.
                     </Text>
                     <Text size="xs" c="dimmed">
                     This starter has only {reelLengthDescription}. That is useful for a quick demo, but a scatter
                     placed on one stop is visible very often; a production game needs a much rarer scatter. Use the
-                    10-stop demo reels option below for a closer demo, or import a PAR sheet for a production-like
+                    longer-demo-reels option below for a closer demo, or import a PAR sheet for a production-like
                     scatter frequency. The cap keeps retriggers finite; you can clear it explicitly for an unbounded
                     experiment.
                     </Text>
@@ -318,16 +341,16 @@ export function ScatterFreeGamesWizard({
                         </Group>
                     </Checkbox.Group>
                     <Checkbox
-                        label="Use 10-stop demo reels on the scatter reels"
-                        description="Repeats each selected reel to at least 10 stops. On the 5-stop starter with three scatter reels this stays at the 25,000-outcome exact-preview cap and lowers the demo trigger frequency without changing unselected reels."
+                        label={`Use longer demo reels (${demoStopTarget}-stop target on the scatter reels)`}
+                        description={`Repeats each selected reel toward ${demoStopTarget} stops, including the extra wild stop, so the starter stays within the 25,000-outcome exact-preview cap and lowers the demo trigger frequency without changing unselected reels.`}
                         checked={useLongerDemoReels}
                         disabled={!canUseLongerDemoReels}
                         onChange={(event) => setLongerDemoReels(event.currentTarget.checked)}
                     />
                     {selectedReels.length > 3 && (
                         <Text size="xs" c="dimmed">
-                        The 10-stop option is limited to three scatter reels. With more selected reels, the exact
-                        preview may exceed its 25,000-outcome cap; turn it off or import a PAR sheet for a
+                        The longer-demo-reels option is limited to three scatter reels. With more selected reels, the
+                        exact preview may exceed its 25,000-outcome cap; turn it off or import a PAR sheet for a
                         production-like scatter frequency.
                         </Text>
                     )}
@@ -338,6 +361,14 @@ export function ScatterFreeGamesWizard({
                         Simulation / a sampled outcome table for a larger design.
                         </Alert>
                     )}
+                    <Checkbox
+                        label={`Also add "${wildSymbolId}" as a Wild on every reel`}
+                        description="One extra wild stop is appended to each literal reel (reels that already contain it are skipped). The exact preview includes this wild; check the RTP it produces."
+                        checked={addWild}
+                        disabled={!literalReels}
+                        onChange={(event) => setAddWild(event.currentTarget.checked)}
+                        data-pokie-wild-starter="true"
+                    />
                     <Group align="flex-end" gap="sm">
                         <NumberInput
                             label="3 scatters free games awarded"

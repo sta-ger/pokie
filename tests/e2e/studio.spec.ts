@@ -1133,7 +1133,7 @@ test.describe.serial("managed project labels", () => {
         // Selecting a spin must take the reader to its inspector instead of leaving it below the whole list.
         await expect(page.locator("[data-pokie-spin-inspector]")).toBeInViewport({timeout: 15_000});
         await expect(page.getByRole("button", {name: "Back to played rounds"})).toBeVisible();
-        const openRecord = page.getByRole("button", {name: "Replay whole round"});
+        const openRecord = page.getByRole("button", {name: "Reproduce whole round"});
         await expect(openRecord).toBeVisible({timeout: 30_000});
         await openRecord.click();
 
@@ -1721,9 +1721,9 @@ test("Replay groups free spins under the paid round's full spin count", async ({
     await expect(roundRows).toHaveCount(recordedSpins);
     await expect(page.locator(`[data-pokie-recorded-spin-round-id="${roundId}"][data-pokie-recorded-spin-stake="1"]`)).toHaveCount(1);
     await expect(page.locator(`[data-pokie-recorded-spin-round-id="${roundId}"][data-pokie-recorded-spin-stake="0"]`)).toHaveCount(recordedSpins - 1);
-    await multiSpinHeader.getByRole("button", {name: "Inspect paid trigger"}).click();
-    await expect(multiSpinHeader.getByRole("button", {name: "Replay whole round"})).toBeVisible({timeout: 30_000});
-    await multiSpinHeader.getByRole("button", {name: "Load & reproduce"}).click();
+    await multiSpinHeader.getByRole("button", {name: "Open spin inspector"}).click();
+    await expect(multiSpinHeader.getByRole("button", {name: "Reproduce whole round"})).toBeVisible({timeout: 30_000});
+    await multiSpinHeader.getByRole("button", {name: "Reproduce whole round"}).click();
     await expect(page.getByText("Loaded replay")).toBeVisible({timeout: 30_000});
     await expect(page.getByText(/Source: Recreated/)).toBeVisible({timeout: 60_000});
     fs.rmSync(path.dirname(projectPath), {recursive: true, force: true});

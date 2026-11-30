@@ -474,7 +474,10 @@ export function ReplayTab({
         // the completed last screen's stateAfter is the round's final state.
         const stateBefore = paidEntry?.debug?.stateBefore ?? debug.stateBefore;
         const stateAfter = debug.stateAfter ?? paidEntry?.debug?.stateAfter;
-        setSelectedSpin(entry);
+        // The loaded card is a whole-round audit, but the selectable screen should be the paid trigger,
+        // not the last free spin. Keeping the trigger selected makes the context consistent if the
+        // author switches back to the spin inspector.
+        setSelectedSpin(paidEntry ?? entry);
         setRecordedReplayError(undefined);
         setPendingRecordedReplay(`${entry.sessionId}:${entry.studioRound ?? entry.studioRequestId}`);
         setAutoReproduceRequested(reproduceAfterLoad);
@@ -580,7 +583,7 @@ export function ReplayTab({
     }
     const reproduceDisabled = (findMethod === "artifact" && artifactReproducibility?.status === "blocked") ||
         (findMethod === "simulation" && (selectedSimEntry === undefined || simulationUnavailableReason !== undefined));
-    // "Load & reproduce" is one author action: after the recorded descriptor validates, run the
+    // "Reproduce whole round" is one author action: after the recorded descriptor validates, run the
     // same Reproduce request the shared action bar would run. A failed load never auto-runs.
     useEffect(() => {
         if (!autoReproduceRequested || expected.status !== "loaded" || findMethod !== "artifact" || reproduceTarget === undefined) return;
@@ -952,31 +955,21 @@ export function ReplayTab({
                                                                         <Button
                                                                             size="xs"
                                                                             variant="default"
-                                                                            title="Inspect the paid trigger screen and this paid round's total stake and payout."
+                                                                            title="Open the paid trigger and step through every recorded screen in this paid round."
                                                                             onClick={() => inspectSpin(paidEntry)}
                                                                         >
-                                                                            Inspect paid trigger
+                                                                            Open spin inspector
                                                                         </Button>
                                                                     )}
                                                                     {groupLastEntry.logicalRound?.status === "completed" && (groupLastEntry.logicalRound?.cursor ?? 0) > 1 && groupLastEntry.debug?.recording !== undefined && (
-                                                                        <>
-                                                                            <Button
-                                                                                size="xs"
-                                                                                variant="subtle"
-                                                                                title="Replay the complete recorded paid round. The loaded screen may be a free-game step with stake 0."
-                                                                                onClick={() => openRecordedRound(groupLastEntry, paidEntry)}
-                                                                            >
-                                                                                Replay whole round
-                                                                            </Button>
-                                                                            <Button
-                                                                                size="xs"
-                                                                                variant="subtle"
-                                                                                title="Load this recorded paid round and reproduce it immediately."
-                                                                                onClick={() => openRecordedRound(groupLastEntry, paidEntry, true)}
-                                                                            >
-                                                                                Load & reproduce
-                                                                            </Button>
-                                                                        </>
+                                                                        <Button
+                                                                            size="xs"
+                                                                            variant="subtle"
+                                                                            title="Load the complete recorded paid round and reproduce it for audit. The job counts paid rounds, not individual screens."
+                                                                            onClick={() => openRecordedRound(groupLastEntry, paidEntry, true)}
+                                                                        >
+                                                                            Reproduce whole round
+                                                                        </Button>
                                                                     )}
                                                                 </Group>
                                                                 {paidEntry !== undefined && (
@@ -986,9 +979,9 @@ export function ReplayTab({
                                                                 )}
                                                                 <Text size="xs" c="dimmed" mt={4}>
                                                                     This paid round contains extra screens with stake 0, such as free-game steps or cascades.
-                                                                    Inspect paid trigger shows the trigger screen and the round total; Replay whole round
-                                                                    loads the completed record (press Reproduce to run all spins); Load &amp; reproduce
-                                                                    runs it immediately.
+                                                                    Open spin inspector starts at the paid trigger and lets you step through all recorded
+                                                                    screens. Reproduce whole round loads the complete recorded round and runs its audit
+                                                                    reproduction; the job reports paid rounds, not individual screens.
                                                                 </Text>
                                                             </div>
                                                         )}
@@ -1205,16 +1198,9 @@ export function ReplayTab({
                                     <Button
                                         variant="default"
                                         disabled={!selectedSpinMatchesCurrentGame}
-                                        onClick={() => openRecordedRound(selectedSpin)}
-                                    >
-                                        {selectedSpin.logicalRound?.status === "completed" ? "Replay whole round" : "Replay paid trigger"}
-                                    </Button>
-                                    <Button
-                                        variant="subtle"
-                                        disabled={!selectedSpinMatchesCurrentGame}
                                         onClick={() => openRecordedRound(selectedSpin, undefined, true)}
                                     >
-                                        Load & reproduce
+                                        {selectedSpin.logicalRound?.status === "completed" ? "Reproduce whole round" : "Reproduce paid trigger"}
                                     </Button>
                                     {savedExactMathStale && (
                                         <Text size="xs" c="dimmed" mt={4} data-pokie-recorded-replay-stale-note="true">
@@ -1243,8 +1229,8 @@ export function ReplayTab({
                             {selectedSpin.debug?.recording && recordedSpinStake(selectedSpin) === 0 && (
                                 <Text size="sm" c="dimmed">
                                     {selectedSpin.logicalRound?.status === "completed"
-                                        ? "This is a free-game step with stake 0. Use “Inspect paid trigger” for the trigger and the round total, or “Replay whole round” above to reproduce the whole paid round."
-                                        : "This is a free-game step. Use “Inspect paid trigger” for the trigger; the completed round becomes available after the feature ends."}
+                                        ? "This is a free-game step with stake 0. Use “Open spin inspector” on the paid-round header to start at the trigger and step through every screen, or “Reproduce whole round” to run the complete recorded round for audit."
+                                        : "This is a free-game step. Use “Open spin inspector” for the trigger; the completed round becomes available after the feature ends."}
                                 </Text>
                             )}
                             {/* The Loaded replay card's Reproducible row above already says there's nothing to reproduce;
@@ -1487,7 +1473,7 @@ export function ReplayTab({
                                                 <Alert color="blue" variant="light" title="This recording is a free-game step" mb="sm">
                                                     <Text size="sm">
                                                         The recorded stake is 0 because this screen is a free spin, not the paid trigger.
-                                                        Use Played rounds → Inspect paid trigger to see the paid round&apos;s total stake and payout.
+                                                        Use Played rounds → Open spin inspector to see the paid round&apos;s total stake and payout.
                                                     </Text>
                                                 </Alert>
                                             )}

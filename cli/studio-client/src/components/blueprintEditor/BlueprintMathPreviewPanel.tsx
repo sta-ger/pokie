@@ -1,4 +1,4 @@
-import {Alert, Button, Group, Progress, SimpleGrid, Text, Title} from "@mantine/core";
+import {Alert, Button, Group, NumberInput, Progress, Select, SimpleGrid, Table, Text, Title} from "@mantine/core";
 import {useEffect, useRef, useState} from "react";
 import {formatAnalysisNumber} from "../../../../../src/internal/formatAnalysisNumber";
 import {describeRtpSanityWarning} from "../../../../../src/reporting/describeRtpSanityWarning";
@@ -7,6 +7,12 @@ import type {StudioBlueprintMathPreviewView} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage} from "../../domain/errorMessage";
 import {describeFeatureEventLabel} from "../../domain/featureEventLabels";
+import {
+    describePaytableBalanceMetricRows,
+    describePaytableBalanceScope,
+    type PaytableBalanceNotice,
+    type PaytableBalanceScope,
+} from "../../domain/paytableBalance";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
 import {PageSection} from "../common/PageSection";
@@ -39,6 +45,9 @@ export function BlueprintMathPreviewPanel({
     onBalancePaytable,
     balancePaytablePending = false,
     balancePaytableNotice,
+    balancePaytableProgress,
+    hasFreeGames = false,
+    onSaveAsNewProject,
 }: {
     blueprint: unknown;
     /** "saved" keeps the same preview mounted after a Game Model save; "draft" is Design Game. */
@@ -55,10 +64,19 @@ export function BlueprintMathPreviewPanel({
     onSaveAndTune?: () => void;
     /** Why the save-and-tune action is unavailable in the current editor state. */
     saveAndTuneDisabledReason?: string;
-    /** Optional featureless-draft action: uniformly scale the paytable to a ~96% exact RTP. */
-    onBalancePaytable?: () => void;
+    /**
+     * Uniformly scale every authored paytable payout to a producer-selected exact RTP target. The scope
+     * is explicit because a free-games design has two legitimate RTP readings: paid entry and whole round.
+     */
+    onBalancePaytable?: (request: {targetRtp: number; scope: PaytableBalanceScope}) => void;
     balancePaytablePending?: boolean;
-    balancePaytableNotice?: {status: "ok"; rtp: number} | {status: "error"; message: string};
+    balancePaytableNotice?: PaytableBalanceNotice;
+    /** Advisory enumeration progress while the scale action computes before/after exact math. */
+    balancePaytableProgress?: {phase: "before" | "after"; processed?: bigint; total?: bigint};
+    /** Whether the draft has free games; enables the paid/whole-round scope choice. */
+    hasFreeGames?: boolean;
+    /** Keep the current design and write the scaled draft as a separate managed project. */
+    onSaveAsNewProject?: () => void;
     /**
      * Optional "keep this result" handoff for an already-saved design. The preview deliberately never
      * writes the project's outcome table; this opens the Overview with the exact-table action armed.
@@ -70,6 +88,11 @@ export function BlueprintMathPreviewPanel({
     const [state, setState] = useState<PreviewState>({status: "idle"});
     const [progress, setProgress] = useState<{processed: bigint; total: bigint}>();
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
+    const [targetRtpPct, setTargetRtpPct] = useState<number | string>(96);
+    const [balanceScope, setBalanceScope] = useState<PaytableBalanceScope>(hasFreeGames === true ? "whole" : "paid");
+    const effectiveTargetRtpPct = typeof targetRtpPct === "number" && Number.isFinite(targetRtpPct)
+        ? Math.min(98, Math.max(90, targetRtpPct))
+        : 96;
     // Save itself does not change the authored content, so a save must not erase an exact result the
     // author just computed. Only an actual value change resets it (and aborts any request in flight).
     const blueprintContent = JSON.stringify(blueprint);
@@ -127,8 +150,11 @@ export function BlueprintMathPreviewPanel({
     }, [blueprintContent, fetchImpl]);
 
     useEffect(() => {
-        onStatusChange?.(state.status);
-    }, [onStatusChange, state.status]);
+        // A successful paytable scale computed exact math outside this panel (the page owns the draft
+        // mutation), so expose the same "exact preview available" status instead of leaving the
+        // readiness badge on "draft not checked" right beside a just-computed exact target.
+        onStatusChange?.(balancePaytableNotice?.status === "ok" ? "ok" : state.status);
+    }, [balancePaytableNotice, onStatusChange, state.status]);
 
     // Exact enumeration is opaque server work. The progress endpoint is advisory; the elapsed clock
     // is the honest fallback signal when the server cannot report a processed/total count yet.
@@ -196,33 +222,129 @@ export function BlueprintMathPreviewPanel({
                     ? "Calculate exact RTP, hit frequency and volatility from the saved design without writing the project's outcome table. Small designs are enumerated completely; nothing is written and no sampled estimate is presented as exact."
                     : "Calculate exact RTP, hit frequency and volatility from this draft without saving a project. Small designs are enumerated completely; nothing is written and no sampled estimate is presented as exact."}
             </Text>
-            <QuickActions>
+            <Group align="end" gap="sm" wrap="wrap">
                 <Button onClick={calculate} loading={state.status === "loading"} disabled={disabledReason !== undefined}>
                     Preview exact math
                 </Button>
                 {onBalancePaytable !== undefined && (
-                    <Button
-                        variant="default"
-                        onClick={onBalancePaytable}
-                        loading={balancePaytablePending}
-                        disabled={disabledReason !== undefined}
-                        data-pokie-balance-paytable="true"
-                        title="Uniformly scale every authored paytable payout from the current exact RTP to about 96%. Review the exact result and save the design yourself."
-                    >
-                        Scale paytable to 96% RTP
-                    </Button>
+                    <>
+                        <NumberInput
+                            label="Target RTP (%)"
+                            aria-label="Target RTP for paytable scaling"
+                            value={targetRtpPct}
+                            onChange={setTargetRtpPct}
+                            min={90}
+                            max={98}
+                            step={0.01}
+                            decimalScale={2}
+                            allowDecimal
+                            disabled={disabledReason !== undefined || balancePaytablePending}
+                            style={{width: 150}}
+                            data-pokie-balance-target="true"
+                        />
+                        {hasFreeGames === true && (
+                            <Select
+                                label="Scale target"
+                                aria-label="Paytable scale RTP scope"
+                                data={[
+                                    {value: "whole", label: "Whole paid round (incl. free games)"},
+                                    {value: "paid", label: "Paid spin only"},
+                                ]}
+                                value={balanceScope}
+                                allowDeselect={false}
+                                onChange={(value) => {
+                                    if (value === "paid" || value === "whole") setBalanceScope(value);
+                                }}
+                                disabled={disabledReason !== undefined || balancePaytablePending}
+                                style={{width: 280}}
+                            />
+                        )}
+                        <Button
+                            variant="default"
+                            onClick={() => onBalancePaytable({targetRtp: effectiveTargetRtpPct / 100, scope: balanceScope})}
+                            loading={balancePaytablePending}
+                            disabled={disabledReason !== undefined}
+                            data-pokie-balance-paytable="true"
+                            title={`Uniformly scale every authored paytable payout to about ${effectiveTargetRtpPct}% exact ${describePaytableBalanceScope(balanceScope)} RTP. Review the exact result and save the design yourself.`}
+                        >
+                            Scale paytable to {effectiveTargetRtpPct}% RTP
+                        </Button>
+                    </>
                 )}
-            </QuickActions>
+            </Group>
             {onBalancePaytable !== undefined && (
                 <Text size="xs" c="dimmed" mt={4}>
-                    Uniformly scales every paytable payout and reruns exact math. Nothing is saved until you review and
-                    save the design.
+                    Uniformly scales every paytable payout and reruns exact math. Fixed feature awards do not scale, so
+                    review the exact result before saving. Nothing is saved until you review and save the design.
                 </Text>
+            )}
+            {balancePaytableProgress !== undefined && (
+                <Alert color="blue" variant="light" mt="sm" title={balancePaytableProgress.phase === "before" ? "Calculating the current exact RTP" : "Calculating the scaled exact RTP"} role="status">
+                    <Text size="sm">
+                        Exact enumeration can take a while on a larger game. You can keep this page open; the result
+                        replaces this message when it finishes.
+                    </Text>
+                    {balancePaytableProgress.total !== undefined && balancePaytableProgress.total > 0n && balancePaytableProgress.processed !== undefined ? (
+                        <div>
+                            <Progress
+                                mt="xs"
+                                value={Number((balancePaytableProgress.processed * 10_000n) / balancePaytableProgress.total) / 100}
+                                aria-label="Paytable scale exact RTP progress"
+                            />
+                            <Text size="xs" c="dimmed" mt={4}>
+                                {balancePaytableProgress.processed.toLocaleString("en-US")} / {balancePaytableProgress.total.toLocaleString("en-US")} raw combinations
+                            </Text>
+                        </div>
+                    ) : (
+                        <Text size="xs" c="dimmed" mt={4}>
+                            Preparing the exact enumeration…
+                        </Text>
+                    )}
+                </Alert>
             )}
             {balancePaytableNotice?.status === "ok" && (
                 <Alert color="teal" variant="light" title="Paytable scaled" mt="sm" data-pokie-balance-paytable-result="true">
-                    Exact RTP is now <strong>{(balancePaytableNotice.rtp * 100).toFixed(4)}%</strong>. Review hit frequency,
-                    volatility and max win, then save the design if the shape still suits the game.
+                    <Text size="sm">
+                        Target {describePaytableBalanceScope(balancePaytableNotice.scope)} RTP{" "}
+                        <strong>{formatAnalysisNumber(balancePaytableNotice.targetRtp * 100, 4)}%</strong>; exact result{" "}
+                        <strong>{formatAnalysisNumber(balancePaytableNotice.after.rtp * 100, 4)}%</strong>.
+                    </Text>
+                    <Table mt="xs" withRowBorders={false} aria-label="Paytable scale before and after">
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Metric</Table.Th>
+                                <Table.Th>Before</Table.Th>
+                                <Table.Th>After</Table.Th>
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {describePaytableBalanceMetricRows(balancePaytableNotice.before, balancePaytableNotice.after).map((row) => (
+                                <Table.Tr key={row.label}>
+                                    <Table.Td>{row.label}</Table.Td>
+                                    <Table.Td>{row.before}</Table.Td>
+                                    <Table.Td>{row.after}</Table.Td>
+                                </Table.Tr>
+                            ))}
+                        </Table.Tbody>
+                    </Table>
+                    <Text size="xs" c="dimmed" mt={4}>
+                        Hit frequency, volatility and max win are exact paid-spin metrics. Whole-round versions need
+                        Simulation. Save the design if the shape still suits the game.
+                    </Text>
+                    {Math.abs(balancePaytableNotice.after.rtp - balancePaytableNotice.targetRtp) > 0.005 && (
+                        <Alert color="yellow" variant="light" mt="sm" title="Scaled result is outside the target">
+                            Fixed feature awards do not scale with the paytable. The exact{" "}
+                            {describePaytableBalanceScope(balancePaytableNotice.scope)} RTP is{" "}
+                            {formatAnalysisNumber(balancePaytableNotice.after.rtp * 100, 4)}%, not the requested{" "}
+                            {formatAnalysisNumber(balancePaytableNotice.targetRtp * 100, 4)}%. Review the feature awards
+                            or use Optimize math for a field-level adjustment.
+                        </Alert>
+                    )}
+                    {onSaveAsNewProject !== undefined && (
+                        <Button size="xs" variant="default" mt="xs" onClick={onSaveAsNewProject} data-pokie-balance-save-as-new="true">
+                            Save as new project
+                        </Button>
+                    )}
                 </Alert>
             )}
             {balancePaytableNotice?.status === "error" && (
