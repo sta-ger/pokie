@@ -120,7 +120,7 @@ describe("canonical package extraction CLI", () => {
         const bytes = fs.readFileSync(path.join(source, "index.js"));
         const extracted = await new PackageBlueprintExtraction().extract(source);
         const destination = path.join(root, "model.json");
-        expect(await command().run([source, "--target", "blueprint", "--out", destination, "--dry-run"])).toBe(0);
+        expect(await command().run([source, "--target", "blueprint", "--out", destination, "--dry-run", "--details"])).toBe(0);
         for (const field of extracted.fields) expect(output()).toContain(`${field.path}: ${field.status}: ${field.authority}`);
         for (const limit of extracted.comparisonLimits) expect(output()).toContain(limit);
         expect(output()).toContain(source);
@@ -135,6 +135,25 @@ describe("canonical package extraction CLI", () => {
         });
         expect(fs.readFileSync(path.join(source, "index.js"))).toEqual(bytes);
     }, 3 * PACKAGE_EXTRACTION_TEST_TIMEOUT);
+
+    it("summarizes package extraction by default and prints full fields with --details", async () => {
+        const source = writeDescriptorPackage(root);
+        const extracted = await new PackageBlueprintExtraction().extract(source);
+        const destination = path.join(root, "model.json");
+
+        expect(await command().run([source, "--target", "blueprint", "--out", destination, "--dry-run"])).toBe(0);
+        const compact = output();
+        expect(compact).toContain("model fields");
+        expect(compact).toContain(`comparison limits ${extracted.comparisonLimits.length} declared`);
+        expect(compact).not.toContain("comparison boundary");
+        expect(compact).not.toContain(`${extracted.fields[0]!.path}: ${extracted.fields[0]!.status}: ${extracted.fields[0]!.authority}`);
+
+        log.mockClear();
+        expect(await command().run([source, "--target", "blueprint", "--out", destination, "--dry-run", "--details"])).toBe(0);
+        const detailed = output();
+        for (const field of extracted.fields) expect(detailed).toContain(`${field.path}: ${field.status}: ${field.authority}`);
+        for (const limit of extracted.comparisonLimits) expect(detailed).toContain(limit);
+    });
 
     it("keeps default sibling destination and extraction in build help", async () => {
         const source = writeDescriptorPackage(root);
@@ -164,7 +183,7 @@ describe("canonical package extraction CLI", () => {
         if (status === "unsupported") descriptorBody = 'return {descriptorVersion: 1, blueprintSchemaVersion: 1, sourceKind: "custom", model, unsupported: [{path: "mechanics.custom", code: "opaque-feature", message: "Custom behavior cannot be represented"}]};';
         const source = writeDescriptorPackage(root, {descriptorBody});
         const bytes = fs.readFileSync(path.join(source, "index.js"));
-        await expect(command().run([source, "--target", "blueprint", "--out", path.join(root, "model.json")])).rejects.toThrow(`extraction ${status}`);
+        await expect(command().run([source, "--target", "blueprint", "--out", path.join(root, "model.json"), "--details"])).rejects.toThrow(`extraction ${status}`);
         expect(output()).toContain(`package model ${status}`);
         expect(output()).toContain("comparison boundary");
         if (status === "unsupported") {

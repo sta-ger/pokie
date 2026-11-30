@@ -79,7 +79,7 @@ type ScopeModeSummary = {
 };
 type ScopeManifestSummary = {readonly modes: readonly ScopeModeSummary[]};
 
-type BuildOptions = {target?: OutputFormat; out?: string; dryRun?: boolean; exact?: boolean; sample?: bigint; seed?: string; portable?: boolean};
+type BuildOptions = {target?: OutputFormat; out?: string; dryRun?: boolean; exact?: boolean; sample?: bigint; seed?: string; portable?: boolean; details?: boolean};
 
 function parsePositiveBigIntOption(value: string, flag: string): bigint {
     if (!(/^[0-9]+$/).test(value) || BigInt(value) <= BigInt(0)) {
@@ -184,6 +184,7 @@ export class BuildCommand implements CliCommandHandling {
             .option("--sample <n>", "directly perform n deterministic Outcome Library draws (requires --seed; only valid with --target outcomeLibrary)", (value: string): bigint => parsePositiveBigIntOption(value, "--sample"))
             .option("--seed <string>", "deterministic seed for --sample")
             .option("--dry-run", "validate and preview without writing anything")
+            .option("--details", "print every package-extraction field and comparison boundary; default prints a summary")
             .option("--portable", "write a portable @fromstan/pokie version range instead of a local file: link for a tsPackage")
             .action(async (projectPath: string, excess: string[], options: BuildOptions) => {
                 // An empty-string positional ("pokie build ''") is present as far as Commander's own
@@ -222,7 +223,7 @@ export class BuildCommand implements CliCommandHandling {
                 if (generation !== undefined) throw new Error("--exact/--sample/--seed require a recognized generation source, not a standalone descriptor.");
                 const descriptorOut = options.out ?? this.resolveDestination(projectPath, options.target);
                 this.assertFileTargetExtension(options.target, descriptorOut);
-                return this.buildDescriptor(projectPath, options.target, descriptorOut, options.dryRun ?? false);
+                return this.buildDescriptor(projectPath, options.target, descriptorOut, options.dryRun ?? false, options.details ?? false);
             }
             throw new Error(`"${projectPath}" was not recognized as a POKIE project.\n\n${PROJECT_HINT}`);
         }
@@ -235,7 +236,7 @@ export class BuildCommand implements CliCommandHandling {
                 ? await this.stakeProjection.prepare(project, out, {...lifecycle, outcomeLibraryGeneration: generation})
                 : await this.registry.preparePlan(project, target, {destinationPath: out, outcomeLibraryGeneration: generation, signal: lifecycle.signal});
             if (conversionPlan.status === "unavailable") {
-                if (conversionPlan.packageExtraction) this.printExtraction(conversionPlan.packageExtraction);
+                if (conversionPlan.packageExtraction) this.printExtraction(conversionPlan.packageExtraction, options.details ?? false);
                 const compatibility = describeFormatConversionPlanDiagnostic(conversionPlan);
                 const message = conversionPlan.diagnostic!.message;
                 // describeFormatConversionPlanDiagnostic already expands an unsupported boundary
@@ -264,29 +265,29 @@ export class BuildCommand implements CliCommandHandling {
         });
 
         if (options.target === "tsPackage" && project.type === "blueprint") {
-            return this.buildTsPackageFromBlueprint(project, out, options.dryRun ?? false, conversionPlan, options.portable === true);
+            return this.buildTsPackageFromBlueprint(project, out, options.dryRun ?? false, conversionPlan, options.portable === true, options.details ?? false);
         }
 
-        return this.buildArtifact(options.target, project, out, options.dryRun ?? false, generation, conversionPlan);
+        return this.buildArtifact(options.target, project, out, options.dryRun ?? false, generation, conversionPlan, options.details ?? false);
     }
 
     // Descriptor readers remain format adapters. Build owns the prepared planner operation,
     // including dry-run source/destination validation and the same SIGINT lifecycle as projects.
-    private async buildDescriptor(source: string, target: OutputFormat, destination: string, dryRun: boolean): Promise<number> {
+    private async buildDescriptor(source: string, target: OutputFormat, destination: string, dryRun: boolean, details: boolean): Promise<number> {
         let result: {readonly published: boolean; readonly issues: readonly ValidationIssue[]};
         try {
             result = await this.runWithArtifactLifecycle(async ({signal}) => {
                 if (target === "outcomeLibrary") {
                     const prepared = new OutcomeLibraryCommand(this.pokieVersion).prepareDescriptorBuildOperation(source, destination, signal);
-                    const execution = await this.executeDescriptorOperation(prepared, dryRun);
+                    const execution = await this.executeDescriptorOperation(prepared, dryRun, details);
                     return {published: execution?.published === true && execution.publication?.index !== undefined, issues: execution?.publication?.issues ?? []};
                 } else if (target === "stakeAdapter") {
                     const prepared = new StakeEngineCommand(this.pokieVersion).prepareDescriptorExportOperation(source, destination, signal);
-                    const execution = await this.executeDescriptorOperation(prepared, dryRun);
+                    const execution = await this.executeDescriptorOperation(prepared, dryRun, details);
                     return {published: execution?.published === true && execution.publication?.info !== undefined, issues: execution?.publication?.issues ?? []};
                 } else {
                     const prepared = new ParCommand(this.pokieVersion).prepareDescriptorExportOperation(source, destination, signal);
-                    const execution = await this.executeDescriptorOperation(prepared, dryRun);
+                    const execution = await this.executeDescriptorOperation(prepared, dryRun, details);
                     return {published: execution?.published === true, issues: execution?.publication ?? execution?.read.issues ?? []};
                 }
             });
@@ -316,6 +317,7 @@ export class BuildCommand implements CliCommandHandling {
     private async executeDescriptorOperation<ReadResult, PublishedResult>(
         prepared: {readonly plan: FormatConversionPlan; readonly validate: () => Promise<void> | void; readonly execution: FormatConversionExecution<ReadResult, PublishedResult>},
         dryRun: boolean,
+        details = false,
     ): Promise<FormatConversionExecutionResult<ReadResult, PublishedResult> | undefined> {
         const planner = new FormatConversionPlanner();
         if (!dryRun) {
@@ -329,7 +331,7 @@ export class BuildCommand implements CliCommandHandling {
             register: undefined,
             cleanup: ({read, error}) => prepared.execution.cleanup?.({read, error}),
         });
-        this.printPlanSummary(prepared.plan);
+        this.printPlanSummary(prepared.plan, details);
         return undefined;
     }
 
@@ -370,7 +372,14 @@ export class BuildCommand implements CliCommandHandling {
     // load -> validate -> materialize reels -> generate sequence, so the CLI must not run a second, subtly
     // different copy before calling the registry. Dry runs are intentionally read-only previews and therefore
     // retain their own validation/materialization probe without producing an artifact.
-    private async buildTsPackageFromBlueprint(project: PokieProject, out: string, dryRun: boolean, plan: FormatConversionPlan, portable = false): Promise<number> {
+    private async buildTsPackageFromBlueprint(
+        project: PokieProject,
+        out: string,
+        dryRun: boolean,
+        plan: FormatConversionPlan,
+        portable = false,
+        details = false,
+    ): Promise<number> {
         if (dryRun) {
             const blueprint = this.loadBlueprint(project.rootPath);
             const issues = this.validator.validate(blueprint);
@@ -405,7 +414,7 @@ export class BuildCommand implements CliCommandHandling {
             }
 
             this.printDryRunSummary(blueprint as GameBlueprint, project.rootPath, out);
-            this.printPlanSummary(plan);
+            this.printPlanSummary(plan, details);
             return 0;
         }
 
@@ -468,10 +477,11 @@ export class BuildCommand implements CliCommandHandling {
         dryRun: boolean,
         generation: BuildOutputOptions["outcomeLibraryGeneration"],
         plan: FormatConversionPlan,
+        details = false,
     ): Promise<number> {
         if (dryRun) {
             console.log(`Dry run -- would build "${target}" from "${project.rootPath}" (${project.provenance}) to "${out}". No files written.`);
-            this.printPlanSummary(plan);
+            this.printPlanSummary(plan, details);
             return 0;
         }
 
@@ -494,7 +504,7 @@ export class BuildCommand implements CliCommandHandling {
         console.log(`  source           ${project.rootPath}`);
         if (result.parConversion) this.printParConversion(result.parConversion);
         if (result.importedBlueprintPath !== undefined) console.log(`  imported Blueprint ${result.importedBlueprintPath}`);
-        if (result.packageExtraction) this.printExtraction(result.packageExtraction);
+        if (result.packageExtraction) this.printExtraction(result.packageExtraction, details);
         if (result.conversionEvidencePath !== undefined) console.log(`  conversion evidence ${result.conversionEvidencePath}`);
         const manifest = target === "outcomeLibrary"
             ? result.outcomeLibraryManifest ?? this.readOutcomeLibraryManifest(result.outputPath)
@@ -777,7 +787,7 @@ export class BuildCommand implements CliCommandHandling {
         for (const fact of report.facts) console.log(`  ${fact.kind} ${fact.code}: ${fact.message}`);
     }
 
-    private printPlanSummary(plan: FormatConversionPlan): void {
+    private printPlanSummary(plan: FormatConversionPlan, details = false): void {
         if (plan.parConversion) this.printParConversion(plan.parConversion);
         console.log("Conversion plan:");
         console.log(`  steps            ${plan.steps.map((step) => step.choice === step.kind ? step.kind : `${step.choice} ${step.kind}`).join(" → ") || "no executable steps"}`);
@@ -792,7 +802,7 @@ export class BuildCommand implements CliCommandHandling {
             console.log("  evidence eligibility determined by durable PAR conversion facts and Meta/hash origin");
         }
         if (plan.packageExtraction) {
-            this.printExtraction(plan.packageExtraction);
+            this.printExtraction(plan.packageExtraction, details);
             if (plan.source.configurationProvenance?.inputBindingHash) console.log(`  source binding ${plan.source.configurationProvenance.inputBindingHash}`);
             if (plan.target.kind === "blueprint") console.log(`  conversion evidence ${plan.target.canonicalLocation}.conversion-evidence.json`);
         }
@@ -800,13 +810,24 @@ export class BuildCommand implements CliCommandHandling {
         if (parImportLosses.length > 0) console.log(`  PAR import boundary ${parImportLosses.join(" ")}`);
         if (plan.preflight.losses.length > 0) console.log(`  data boundary    ${plan.preflight.losses.join(" ")}`);
     }
-    private printExtraction(extraction: import("@fromstan/pokie").PackageBlueprintExtractionResult): void {
+    private printExtraction(extraction: import("@fromstan/pokie").PackageBlueprintExtractionResult, details = false): void {
         console.log(`  package model ${extraction.status} (${extraction.source.kind})`);
         console.log(`  extraction source ${extraction.source.location ?? "caller-owned game"} (${extraction.source.gameId ?? "unknown id"}, v${extraction.source.gameVersion ?? "unknown"})`);
         if (extraction.blueprintHash) console.log(`  extracted Blueprint hash ${extraction.blueprintHash}`);
         for (const issue of extraction.diagnostics) console.log(`  ${issue.path}: ${issue.code}: ${issue.message}`);
-        for (const field of extraction.fields) console.log(`  ${field.path}: ${field.status}: ${field.authority}`);
-        for (const limit of extraction.comparisonLimits) console.log(`  comparison boundary ${limit}`);
+        if (details) {
+            for (const field of extraction.fields) console.log(`  ${field.path}: ${field.status}: ${field.authority}`);
+            for (const limit of extraction.comparisonLimits) console.log(`  comparison boundary ${limit}`);
+            return;
+        }
+        if (extraction.fields.length > 0) {
+            const counts = new Map<string, number>();
+            for (const field of extraction.fields) counts.set(field.status, (counts.get(field.status) ?? 0) + 1);
+            console.log(`  model fields     ${extraction.fields.length} (${[...counts].map(([status, count]) => `${status} ${count}`).join(", ")})`);
+        }
+        if (extraction.comparisonLimits.length > 0) {
+            console.log(`  comparison limits ${extraction.comparisonLimits.length} declared (use --details to print them)`);
+        }
     }
 }
 

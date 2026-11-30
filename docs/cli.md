@@ -525,7 +525,7 @@ pokie build ./sample-slot --target outcomeLibrary --out ./sample-slot-outcomes
 The public CLI supports the executable output formats `json`, `markdown`, and `html`. Project-defined mode names are accepted where a command exposes `--mode`; `pokie sim` additionally accepts `all` to process every declared mode.
 
 ```
-pokie build <project> --target <format> [--exact | --sample <n> --seed <string>] [--out <path>] [--dry-run] [--portable] [--portable]
+pokie build <project> --target <format> [--exact | --sample <n> --seed <string>] [--out <path>] [--dry-run] [--portable] [--details]
 ```
 
 ```
@@ -557,6 +557,10 @@ Options:
  empty directory (a file target like `wasm` or `parWorkbook` must simply not exist yet) — see [Conflict
  handling](#conflict-handling-an-existing---out-destination) below.
 - `--dry-run` — validate and preview without writing anything.
+- `--details` — print every package-extraction field and every comparison boundary in a package-to-Blueprint/PAR
+ summary. Without it, the summary shows the model status, source, Blueprint hash, diagnostics, a count of fields by
+ status and the number of comparison limits. The full list is audit evidence, not something a routine build needs
+ on screen; it remains available in the conversion-evidence sidecar either way.
 - `--portable` — for `--target tsPackage`, write a normal `@fromstan/pokie` version range (`^2.0.0`) instead of the default relative local `file:` link. Use this for a package that will be copied or published; the default keeps the generated package immediately loadable next to the checkout that built it without leaking an absolute host path into `package.json` or `package-lock.json`.
 
 The executable source × target matrix is exported as `BUILD_PRODUCT_MATRIX`: its conditional supported edges are
