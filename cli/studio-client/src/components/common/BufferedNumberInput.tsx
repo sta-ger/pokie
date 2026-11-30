@@ -6,6 +6,8 @@ import {useEffect, useState} from "react";
 export function BufferedNumberInput({
     value,
     onCommit,
+    allowEmpty = false,
+    onEmpty,
     ...rest
 }: Omit<NumberInputProps, "value" | "onChange" | "onBlur"> & {
     value: number | string;
@@ -14,6 +16,9 @@ export function BufferedNumberInput({
      * keeping text the model never accepted (for example a fractional payline row).
      */
     onCommit: (value: number) => boolean | void;
+    /** Optional fields may be cleared to `undefined` through `onEmpty` instead of restoring `value`. */
+    allowEmpty?: boolean;
+    onEmpty?: () => void;
 }) {
     const [draft, setDraft] = useState<number | string>(value);
     useEffect(() => {
@@ -31,7 +36,11 @@ export function BufferedNumberInput({
                 // entered. Restore the last committed value instead; a field that genuinely supports
                 // removal (for example the optional max-win cap) has its own explicit Remove action.
                 if (typeof draft === "string" && draft.trim().length === 0) {
-                    setDraft(value);
+                    if (allowEmpty && onEmpty !== undefined) {
+                        onEmpty();
+                    } else {
+                        setDraft(value);
+                    }
                     return;
                 }
                 const parsed = Number(draft);

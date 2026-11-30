@@ -99,6 +99,12 @@ export function RoundSummary({
     let roundTitle = "Paid round complete";
     if (session.logicalRound?.status === "pending") roundTitle = "Paid round in progress";
     if (session.logicalRound?.status === "exhausted") roundTitle = "Paid round stopped at its bound";
+    // A pending paid round was staked at its entry bet and its remaining free/bonus screens are not
+    // charged again. Letting the player switch bet or mode here made "Total bet" describe a next round
+    // that cannot start yet, while the round breakdown still (correctly) showed the original stake.
+    // Keep the current round's own bet/mode visible and non-selectable until it settles; the selector
+    // returns afterwards for the next spin.
+    const roundPending = session.logicalRound?.status === "pending";
     const [artifactInspectorOpen, setArtifactInspectorOpen] = useState(false);
     const roundWin = session.logicalRound?.totalWin ?? session.debug?.artifact?.totalWin ?? session.win;
     const roundOutcome = roundWin !== undefined && roundWin > 0 ? (
@@ -114,6 +120,12 @@ export function RoundSummary({
         const artifact = describeRoundRecord(session.debug.artifact);
         const presentation = describeRoundPresentation(session.debug.stateBefore, session.debug.stateAfter, artifact.betMode, artifact.steps[artifact.steps.length - 1]?.featureEvents, session);
         const stepScoped = session.logicalRound !== undefined && artifact.stake !== session.logicalRound.totalStake;
+        const roundBet = presentation.currentBet ?? artifact.stake;
+        const roundMode = presentation.currentModeId ?? artifact.betMode;
+        const displayedAvailableBets = roundPending ? [] : (availableBets ?? presentation.availableBets);
+        const displayedBet = roundPending ? roundBet : (selectedBet ?? roundBet);
+        const displayedAvailableModes = roundPending ? [] : (availableModeIds ?? presentation.availableModeIds);
+        const displayedMode = roundPending ? roundMode : (selectedBetMode ?? roundMode);
         return (
             <div>
                 {roundOutcome}
@@ -133,11 +145,11 @@ export function RoundSummary({
                     paytable={presentation.paytable}
                     featureCounters={presentation.featureCounters}
                     lines={presentation.lines}
-                    availableBets={availableBets ?? presentation.availableBets}
-                    currentBet={selectedBet ?? presentation.currentBet ?? artifact.stake}
+                    availableBets={displayedAvailableBets}
+                    currentBet={displayedBet}
                     onSelectBet={onSelectBet}
-                    availableModeIds={availableModeIds ?? presentation.availableModeIds}
-                    currentModeId={selectedBetMode ?? presentation.currentModeId}
+                    availableModeIds={displayedAvailableModes}
+                    currentModeId={displayedMode}
                     onSelectMode={onSelectBetMode}
                 />
                 <Text size="xs" c="dimmed" mt={4}>
@@ -192,6 +204,12 @@ export function RoundSummary({
     } = session;
     const additional = extractAdditionalRoundFields(session);
     const hasAdditional = Object.keys(additional).length > 0;
+    const fallbackBet = session.bet;
+    const fallbackMode = deriveBetModeId(session.betModeId);
+    const displayedAvailableBets = roundPending ? [] : availableBets;
+    const displayedBet = roundPending ? fallbackBet : (selectedBet ?? fallbackBet);
+    const displayedAvailableModes = roundPending ? [] : availableModeIds;
+    const displayedMode = roundPending ? fallbackMode : (selectedBetMode ?? fallbackMode);
 
     return (
         <div>
@@ -222,11 +240,11 @@ export function RoundSummary({
                     credits={session.credits}
                     totalWin={session.win}
                     payoutMultiplier={session.win !== undefined && session.bet !== undefined && session.bet !== 0 ? session.win / session.bet : undefined}
-                    availableBets={availableBets}
-                    currentBet={selectedBet ?? session.bet}
+                    availableBets={displayedAvailableBets}
+                    currentBet={displayedBet}
                     onSelectBet={onSelectBet}
-                    availableModeIds={availableModeIds}
-                    currentModeId={selectedBetMode ?? deriveBetModeId(session.betModeId)}
+                    availableModeIds={displayedAvailableModes}
+                    currentModeId={displayedMode}
                     onSelectMode={onSelectBetMode}
                 />
             )}

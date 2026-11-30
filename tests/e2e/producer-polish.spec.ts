@@ -376,6 +376,41 @@ test("Undo edit restores the previous paytable value and Redo puts it back", asy
     await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("9");
 });
 
+test("reordering bet modes moves their displayed values with them", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("tab", {name: /Bets/}).click();
+    await page.getByRole("button", {name: "Add bet mode"}).click();
+    await page.getByRole("button", {name: "Add bet mode"}).click();
+    const fill = async (name: string, value: string): Promise<void> => {
+        const field = page.getByRole("textbox", {name, exact: true});
+        await field.fill(value);
+        await field.blur();
+    };
+    await fill("Bet mode 1 id", "alpha");
+    await fill("Bet mode 1 label", "Alpha");
+    await fill("Bet mode 1 cost multiplier", "1");
+    await fill("Bet mode 2 id", "beta");
+    await fill("Bet mode 2 label", "Beta");
+    await fill("Bet mode 2 cost multiplier", "2");
+
+    const values = (suffix: string): Promise<string[]> =>
+        page.getByRole("textbox", {name: new RegExp(`^Bet mode \\d+ ${suffix}$`)}).evaluateAll((els) =>
+            els.map((element) => (element as HTMLInputElement).value),
+        );
+
+    await page.getByRole("button", {name: "Move bet mode 2 up"}).click();
+    // The old uncontrolled rows kept showing alpha/beta after the array became beta/alpha, so the
+    // next edit silently changed the wrong mode. Controlled buffered inputs must follow the reorder.
+    await expect.poll(() => values("id")).toEqual(["beta", "alpha"]);
+    await expect.poll(() => values("label")).toEqual(["Beta", "Alpha"]);
+    await expect.poll(() => values("cost multiplier")).toEqual(["2", "1"]);
+
+    await fill("Bet mode 1 id", "edited-first");
+    await expect.poll(() => values("id")).toEqual(["edited-first", "alpha"]);
+    await expect.poll(() => values("label")).toEqual(["Beta", "Alpha"]);
+});
+
 test("Bet modes explain their producer-facing fields", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
@@ -507,6 +542,49 @@ test("a bet above the session's credits is blocked with an actionable message, n
     await page.getByRole("button", {name: "Select bet 1"}).click();
     await spin.click();
     await expect(page.getByText(/This paid round is complete/).first()).toBeVisible({timeout: 30_000});
+});
+
+test("a pending paid round keeps its own bet instead of showing a next-round selection", async ({page}) => {
+    test.setTimeout(240_000);
+    const source = path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json");
+    const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-midfeature-bet-e2e-"));
+    const projectPath = path.join(fixtureDir, "free-games-scope.json");
+    fs.copyFileSync(source, projectPath);
+    const fixture = JSON.parse(fs.readFileSync(projectPath, "utf8")) as {info: {id: string; name: string}};
+    fixture.info.id = `midfeature-bet-${Date.now()}`;
+    fixture.info.name = "Midfeature Bet E2E";
+    fs.writeFileSync(projectPath, JSON.stringify(fixture, null, 2));
+    try {
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: /advanced options/}).click();
+        await page.locator("input:visible").first().fill(projectPath);
+        await page.getByRole("button", {name: "Load", exact: true}).first().click();
+        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        await expect(save).toBeEnabled({timeout: 60_000});
+        await save.click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+        await page.getByRole("button", {name: "Play", exact: true}).click();
+        await page.getByRole("button", {name: "Start playing"}).click();
+        await page.getByRole("button", {name: "Find free games"}).click();
+        const finish = page.getByRole("button", {name: "Finish whole round", exact: true});
+        await expect(finish).toBeVisible({timeout: 120_000});
+
+        // The paid round was staked at 1. Its free spins are not charged again, so a pending round must
+        // not offer (or display) a next-round bet as though the feature were running at that stake.
+        await expect(page.getByText("Total bet: 1", {exact: true})).toBeVisible();
+        await expect(page.getByRole("button", {name: "Select bet 2", exact: true})).toHaveCount(0);
+
+        await finish.click();
+        await expect(page.getByText(/This paid round is complete:/).first()).toBeVisible({timeout: 60_000});
+        await expect(page.getByText("Total bet: 1", {exact: true})).toBeVisible();
+        const nextBet = page.getByRole("button", {name: "Select bet 2", exact: true});
+        await expect(nextBet).toBeVisible();
+        await nextBet.click();
+        await expect(page.getByText("Total bet: 2", {exact: true})).toBeVisible();
+    } finally {
+        fs.rmSync(fixtureDir, {recursive: true, force: true});
+    }
 });
 
 test("symbol artwork can be selected by typing a path", async ({page}) => {
