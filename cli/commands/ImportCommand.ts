@@ -25,7 +25,7 @@ type ImportOptions = {input: string; out?: string; format?: ImportFormat; dryRun
 // Standalone analysis/diff accepts a broader, manifest-less foreign Stake directory, but import
 // cannot honestly reconstruct the POKIE-only provenance fields that format does not contain.
 // Keeping this dispatch in one ordinary verb lets callers move projects without first learning a
-// producer-specific command namespace.
+// generation-specific command namespace.
 export class ImportCommand implements CliCommandHandling {
     private readonly par: ParCommand;
     private readonly stake: StakeEngineCommand;

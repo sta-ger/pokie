@@ -41,7 +41,7 @@ export default defineConfig({
     webServer: {
         command: serverCommand,
         url: `http://127.0.0.1:${port}/api/health`,
-        // Never attach to a developer's real Studio instance: this suite owns a disposable HOME.
+        // Never attach to a local Studio instance: this suite owns a disposable HOME.
         reuseExistingServer,
         timeout: 120_000,
         env: {

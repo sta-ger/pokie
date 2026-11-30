@@ -89,7 +89,7 @@ const GROUP_LABELS: Record<ExportDeployTargetKind, {legend: string; blurb: strin
     },
     buildArtifact: {
         legend: "Build output",
-        blurb: "PAR sheet is POKIE's own math-review workbook; TypeScript and WASM are developer outputs.",
+        blurb: "PAR sheet is POKIE's own math-review workbook; TypeScript and WASM are technical outputs.",
     },
     remoteDeployment: {
         legend: "Remote deployment",
@@ -133,10 +133,10 @@ function describeStakeRoute(route: "reuse" | "generate" | "publish"): string {
 const GROUP_ORDER: readonly ExportDeployTargetKind[] = ["buildArtifact", "outcomeLibrary", "remoteDeployment"];
 
 // Math-review outputs stay in the main flow. These targets are for shipping a game and are collapsed
-// behind one explicit disclosure so a PAR workbook is never visually outranked by four developer cards.
-const DEVELOPER_ARTIFACT_TARGETS: ReadonlySet<StudioOutputFormat> = new Set(["tsPackage", "stakeAdapter", "wasm"]);
-function isDeveloperArtifactCard(card: ExportDeployTargetCard): boolean {
-    return card.artifactTarget !== undefined && DEVELOPER_ARTIFACT_TARGETS.has(card.artifactTarget);
+// behind one explicit disclosure so a PAR workbook is never visually outranked by four technical cards.
+const TECHNICAL_ARTIFACT_TARGETS: ReadonlySet<StudioOutputFormat> = new Set(["tsPackage", "stakeAdapter", "wasm"]);
+function isTechnicalArtifactCard(card: ExportDeployTargetCard): boolean {
+    return card.artifactTarget !== undefined && TECHNICAL_ARTIFACT_TARGETS.has(card.artifactTarget);
 }
 
 // Every "Configure"/etc-free run below runs against this single project-wide mode name -- the project's
@@ -496,7 +496,7 @@ function TargetCard({
     if (!card.supported) summaryStatus = "Unavailable";
     else if (operationPending) summaryStatus = "Running";
     useEffect(() => {
-        // A completed outcome table is a technical artifact, not a form the producer needs open on
+        // A completed outcome table is a technical artifact, not a form you need open on
         // every visit. Keep active work visible, but let a Completed table collapse to its header
         // badge; "Configure" still opens every option.
         if (operationPending || (hasOperation && card.kind !== "outcomeLibrary")) setOpened(true);
@@ -574,7 +574,7 @@ function TargetCard({
                         <Badge size="sm" color="green" variant="light">Math review</Badge>
                     )}
                     {(card.artifactTarget === "tsPackage" || card.artifactTarget === "wasm") && (
-                        <Badge size="sm" color="gray" variant="light">Developer</Badge>
+                        <Badge size="sm" color="gray" variant="light">Technical</Badge>
                     )}
                     <Text className="studio-output-status" data-status={summaryStatus} size="xs" c="dimmed">{summaryStatus}</Text>
                 </Group>
@@ -2209,8 +2209,8 @@ export function ExportDeployTab({capabilities: _capabilities, deployment, recove
                                 ? "No outcome table generator is offered for this project. A table generated earlier can be opened from Projects."
                                 : "Nothing in this group yet."} />
                         );
-                    const primaryCards = kind === "buildArtifact" ? groupCards.filter((card) => !isDeveloperArtifactCard(card)) : groupCards;
-                    const developerCards = kind === "buildArtifact" ? groupCards.filter(isDeveloperArtifactCard) : [];
+                    const primaryCards = kind === "buildArtifact" ? groupCards.filter((card) => !isTechnicalArtifactCard(card)) : groupCards;
+                    const technicalCards = kind === "buildArtifact" ? groupCards.filter(isTechnicalArtifactCard) : [];
                     const renderTargetCard = (card: ExportDeployTargetCard) => {
                         const artifactBuildRun: ArtifactBuildRunView =
                                         (card.artifactTarget !== undefined ? artifactBuildRuns[card.artifactTarget] : undefined) ?? {status: "idle"};
@@ -2274,12 +2274,12 @@ export function ExportDeployTab({capabilities: _capabilities, deployment, recove
                             return (
                                 <>
                                     {primaryCards.map((card) => renderTargetCard(card))}
-                                    {developerCards.length > 0 && (
+                                    {technicalCards.length > 0 && (
                                         <CollapsiblePageSection
-                                            legend="Developer outputs"
-                                            summary={`TypeScript game package, Stake Engine export and portably compiled WASM (${developerCards.length}) — not needed for a math review.`}
+                                            legend="Technical outputs"
+                                            summary={`TypeScript game package, Stake Engine export and portably compiled WASM (${technicalCards.length}) — not needed for a math review.`}
                                         >
-                                            {developerCards.map((card) => renderTargetCard(card))}
+                                            {technicalCards.map((card) => renderTargetCard(card))}
                                         </CollapsiblePageSection>
                                     )}
                                 </>
@@ -2312,7 +2312,7 @@ export function ExportDeployTab({capabilities: _capabilities, deployment, recove
                         <Text size="sm" c="dimmed">
                             Certification and Provably Fair appear once Studio has a runnable game package; Certification
                             can also open a native outcome table. A bare game design or a PAR workbook is not a runtime
-                            package. Build a game package from Developer outputs, open it as a project, then use
+                            package. Build a game package from Technical outputs, open it as a project, then use
                             Certification there and select its outcome-library folder for model-bound evidence.
                         </Text>
                     </AdvancedDisclosure>

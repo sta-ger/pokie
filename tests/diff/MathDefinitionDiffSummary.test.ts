@@ -4,7 +4,7 @@ import {mathDefinitionDiffCiExitCode, summarizeMathDefinitionDiff} from "../../s
 
 function snapshot(name: string, payout: number, revision: string): MathDefinitionSnapshot {
     const model = {
-        info: {id: "test-game", name, version: "1.0.0", author: "Valera"},
+        info: {id: "test-game", name, version: "1.0.0", author: "Test Author"},
         reels: 5,
         rows: 3,
         symbols: ["A"],

@@ -44,11 +44,11 @@ export type StudioRuntimeSessionView = {
     // own 1-based round index (stable across the recorder's own bound and across an idempotent retry of
     // the same requestId -- see StudioRoundRecorder.record()'s own doc comment), the one piece of
     // unambiguous identity that survives everything else about a round changing. `studioRecordedAt` is
-    // when Studio recorded it (no producer returns a timestamp of its own). `studioSource` names which of
+    // when Studio recorded it (no caller returns a timestamp of its own). `studioSource` names which of
     // Studio's own tabs/routes actually produced this round (see StudioRoundSource); `studioOperation`
     // names the concrete action within that tab (see StudioRoundOperation) -- e.g. a Play tab round can be
     // an ordinary "spin" or one found by "find-any-win"/"find-symbol-win"/"find-free-games". `studioProjectRoot`/
-    // `studioSeed` are attached only when the producer genuinely had them at record time (every producer
+    // `studioSeed` are attached only when the caller genuinely had them at record time (every caller
     // except a one-shot outcome-source sample without an explicit seed) -- never invented otherwise.
     // `studioModeName` is the real outcome-library mode this round was drawn against (see
     // StudioRoundProvenance's own doc comment) -- present only for an outcome-library-backed round, absent

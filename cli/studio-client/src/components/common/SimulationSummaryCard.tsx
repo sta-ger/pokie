@@ -22,7 +22,7 @@ export function formatElapsedMs(ms: number): string {
     return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
 }
 
-// The producer question a whole-round report must answer before the reader opens "analytical tables":
+// The author question a whole-round report must answer before the reader opens "analytical tables":
 // how often the bonus runs, how much RTP it contributes, and how long/valuable it is. Both the
 // compact review and the full report render this same summary.
 export function SimulationFeatureSummary({view}: {view: SingleSimulationReportView}) {

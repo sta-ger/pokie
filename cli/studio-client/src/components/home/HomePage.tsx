@@ -333,7 +333,7 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
                 <Text className="studio-intro" size="sm" c="dimmed">
                     Design a game, check exact RTP, simulate, play, and export a PAR sheet — no code needed for
                     those steps. This is a local authoring tool; it does not deploy or certify a game for real-money
-                    use. TypeScript and WASM are developer outputs.
+                    use. TypeScript and WASM are technical outputs.
                 </Text>
                 <div id="home-design-panel" ref={designRef} role="region" aria-labelledby="design-game-heading" tabIndex={-1} style={{display: activeTab === "design" ? undefined : "none"}}>
                     <BlueprintEditorPage

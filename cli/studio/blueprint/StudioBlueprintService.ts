@@ -147,7 +147,7 @@ function existingManagedBlueprintIsOpenable(
 // change the design's own info.id (we never rewrite a deliberate id behind the author's back).
 function suggestAvailableManagedGameId(pathResolver: PokiePathResolver, baseName: string): string | undefined {
     // A busy POKIE Projects folder can easily contain a long run of prior `starter-slot-N` trials
-    // (the producer's own test runs). Do not give up after the first thousand and leave the author
+    // (the local test runs). Do not give up after the first thousand and leave the author
     // with "choose an id" when a free sibling is still one number away.
     for (let suffix = 2; suffix <= 10_000; suffix++) {
         const candidate = `${baseName}-${suffix}`;
@@ -503,7 +503,7 @@ export class StudioBlueprintService {
 
         try {
             fs.mkdirSync(path.dirname(resolved), {recursive: true});
-            // A source overwrite is the one destructive action on the producer's authored file. Keep
+            // A source overwrite is the one destructive action on the authored file. Keep
             // the immediately previous version next to it as `<file>.bak`; this is deliberately a
             // single, discoverable one-level undo, not a hidden revision database. A backup failure
             // must never turn a committed Save into a reported failure.

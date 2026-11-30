@@ -326,7 +326,7 @@ function placeSpecialOnEveryReel(
 }
 
 /**
- * One guided action a producer reaches for: make this symbol a wild and put it on every reel. It
+ * One guided action an author reaches for: make this symbol a wild and put it on every reel. It
  * deliberately supports the two representations the starter/Design flow uses (literal strips and
  * shared symbol weights) and refuses the advanced per-reel generated modes rather than guessing how
  * a wild should be injected into a constraint-based generator. The caller confirms the RTP change.
@@ -339,7 +339,7 @@ export function placeWildOnEveryReel(blueprint: Record<string, unknown>, symbolI
  * The scatter counterpart of placeWildOnEveryReel. It is deliberately a separate, explicit action:
  * scattering on every reel raises trigger frequency sharply, so the caller must confirm the RTP and
  * feature-frequency change. The guided scatter/free-games wizard remains the safer path when the
- * producer only wants three scatter reels.
+ * author only wants three scatter reels.
  */
 export function placeScatterOnEveryReel(blueprint: Record<string, unknown>, symbolId: string): SymbolPlacementResult {
     return placeSpecialOnEveryReel(blueprint, symbolId, "scatter");
@@ -612,7 +612,7 @@ export function readFreeGames(blueprint: Record<string, unknown>): {scatterSymbo
 }
 
 // Turns this mechanic on with the first configured scatter preselected when one exists. That keeps
-// the primary producer flow actionable after Add free games: the award table starts at the engine's
+// the primary author flow actionable after Add free games: the award table starts at the engine's
 // documented 3/4/5-scatter defaults instead of an empty (invalid) table, while every row remains
 // editable and removable. Each row is an EXACT scatter count: removing 4 and 5 intentionally makes
 // four or five scatters award nothing, which the fieldset explains beside the table.

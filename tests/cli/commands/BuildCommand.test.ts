@@ -98,7 +98,7 @@ describe("canonical package extraction CLI", () => {
         expect(fs.readFileSync(source, "utf8")).toBe(JSON.stringify(model));
     }, 3 * PACKAGE_EXTRACTION_TEST_TIMEOUT);
 
-    it("prints producer progress units and absent totals through automatic Stake and package builds", async () => {
+    it("prints generation progress units and absent totals through automatic Stake and package builds", async () => {
         const source = path.join(root, "game.json");
         fs.writeFileSync(source, JSON.stringify({
             info: {id: "progress", name: "Progress", version: "1.0.0"}, reels: 3, rows: 1,

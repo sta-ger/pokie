@@ -16,7 +16,7 @@ import {RoundSummary} from "../common/RoundSummary";
 import {GameScreenView} from "../common/GameScreenView";
 import {describeRuntimeSessionScreen} from "../../domain/interpret/Runtime";
 
-// The public status text is for a game-math author, not a runtime implementer: "step"/"part" are
+// The public status text is for a game team, not a runtime detail: "step"/"part" are
 // internal delivery terms. A mathematical spin and the screen it produced are what the player sees.
 function describeRoundProgress(round: {
     status: "pending" | "completed" | "exhausted";
@@ -201,7 +201,7 @@ export function PlayTab({
     onRestore?: (state: unknown) => void;
     /**
      * Preview-only starting balance control. Native game sessions can start a fresh Play session with
-     * a larger balance so a producer can search for a rare feature without running out of the game's
+     * a larger balance so you can search for a rare feature without running out of the game's
      * default credits. A portable WASM component keeps its own balance, so its caller sets this false.
      */
     canSetStartingCredits?: boolean;
@@ -231,7 +231,7 @@ export function PlayTab({
     // never a placeholder/invented list in the meantime.
     // A transient action failure/loading state carries the last confirmed server session.  Keep its
     // controls and completed round in view so Retry is genuinely recoverable rather than forcing the
-    // designer to reconstruct context that the failed request never invalidated.
+    // author to reconstruct context that the failed request never invalidated.
     const preservedSession = "previousSession" in session ? session.previousSession : undefined;
     const activeSession = session.status === "ok" ? session.session : preservedSession;
     const pendingRound = activeSession?.logicalRound?.status === "pending";

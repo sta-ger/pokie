@@ -44,7 +44,7 @@ const arg = (name, fallback) => {
     const found = process.argv.find((value) => value.startsWith(`--${name}=`));
     return found === undefined ? fallback : found.slice(name.length + 3);
 };
-const ORIGINAL = path.resolve(arg("original", "/home/stager/Work/reelwin/math-sdk/games/slotgame-1/library/publish_files"));
+const ORIGINAL = path.resolve(arg("original", "/path/to/math-sdk/games/slotgame-1/library/publish_files"));
 const PORT = path.resolve(root, arg("port", "out/stake"));
 const REPORT_BASE = path.resolve(root, arg("out", "out/report"));
 const FEATURE_SAMPLES = Number(arg("features", "1000000"));

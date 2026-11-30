@@ -523,7 +523,7 @@ export function ProjectsPanel({
                         <Button variant="default" size="xs" onClick={() => {
                             // Opening a PAR in Design Game replaces the mounted draft. Route it through
                             // the same unsaved-changes guard as opening a project, instead of silently
-                            // discarding the producer's in-progress edits.
+                            // discarding the in-progress edits.
                             guardedDesignNavigation(() => {
                                 handleGoToDesignGame(entry.location);
                                 return Promise.resolve();

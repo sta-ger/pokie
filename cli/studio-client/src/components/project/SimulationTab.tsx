@@ -453,7 +453,7 @@ export function SimulationTab({
         formRef.current = form;
     }, [form]);
 
-    // Compare a completed sample with the exact library for the same saved design, so the math author
+    // Compare a completed sample with the exact library for the same saved design, so the author
     // does not have to remember an RTP from the Overview tab. Missing/stale exact math simply omits the
     // reference; this is a read-only convenience, never a second calculation path.
     const fetchImpl = useStudioApi();
@@ -739,7 +739,7 @@ export function SimulationTab({
                             ? capturedConvergence
                             : buildSimulationConvergence(values.rounds, targetPrecisionNumber);
                         // The engine evaluates adaptive checks independently per worker. A target-precision
-                        // run uses one worker so the checked interval is the combined sample the reviewer
+                        // run uses one worker so the checked interval is the combined sample the reader
                         // sees, not one worker's 1/N share.
                         const workers = targetPrecisionNumber !== undefined ? 1 : values.workers;
                         onRun(values.rounds, values.seed.trim() || undefined, workers, values.modeName || undefined, convergence);
@@ -926,7 +926,7 @@ export function SimulationTab({
                     {outcome !== undefined && (
                         <div>
                             {/* Put the exact reference before the sampled headline when one exists. A
-                                producer should see the proven number before the estimate, not have to
+                                you should see the proven number before the estimate, not have to
                                 scroll past a prominent point estimate to discover it is noisy. */}
                             {outcome.kind === "completed" && exactReference !== undefined && <ExactReferencePanel reference={exactReference} />}
                             {(outcome.kind !== "completed" || (!fullReportOpened && !comparisonVisible)) && <SimulationSummaryCard outcome={outcome} />}

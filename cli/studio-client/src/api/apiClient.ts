@@ -354,7 +354,7 @@ export async function registerProjectImport(fetchImpl: FetchLike, location: stri
 
 // Duplicates a managed Blueprint Project under a new Game id and display name. This copies the design
 // (and the artwork it references) into a fresh POKIE Projects directory; the source is untouched. A
-// game-design project is the producer's unit of iteration, so duplicating one must not require rebuilding
+// game-design project is the project's unit of iteration, so duplicating one must not require rebuilding
 // it by hand from the starter.
 export async function duplicateProjectRegistryEntry(fetchImpl: FetchLike, location: string): Promise<StudioProjectDuplicateResult> {
     const response = await fetchImpl("/api/home/projects/registry/duplicate", {

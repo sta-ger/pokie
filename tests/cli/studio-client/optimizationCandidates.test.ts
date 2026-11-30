@@ -102,7 +102,7 @@ describe("optimization candidate suggestion", () => {
         expect(suggestion?.values).toContain(8.8);
     });
 
-    it("rounds suggestions to the producer-selected paytable precision", () => {
+    it("rounds suggestions to the selected paytable precision", () => {
         const suggest = (rounding: 1 | 0.5 | 0.1 | 0.01) => suggestTunableCandidates({
             path: "/paytable/A/3",
             target: {metric: "rtp", unit: "ratio", value: 0.902375, tolerance: {kind: "absolute", value: 0.001}},

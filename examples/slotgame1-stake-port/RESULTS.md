@@ -6,8 +6,8 @@ regenerable with `verify.sh`).
 
 ## Provenance
 
-- Original checkout: `/home/stager/Work/reelwin/math-sdk/games/slotgame-1`
-  (the path from the request, `~/Work/sta-ger/stake/math-sdk/slotgame-1`, does not exist).
+- Original checkout: `/path/to/math-sdk/games/slotgame-1`
+  (the checkout path originally supplied for this port does not exist).
 - `game_config.py` SHA-256 `46b279dc8e3c99850ea807d87ce492afeb694b9a6da5eb48a21acf7dfbd28914`;
   canonical `BASE_REELS` SHA-256 `24db9fd098f938a24c31e84954bb29bdad69c63aa6939737854ec7dda48e6f82`.
 - `game_calculations.py` SHA-256 `378b2b9b016d7054739c4592afc960eed9d615395ad2cc89b7bd44ee1993449e`.

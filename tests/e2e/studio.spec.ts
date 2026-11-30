@@ -144,7 +144,7 @@ test("switching to symbol weights fills a valid table from the current reels", a
     await expect(page.locator('[data-pokie-readiness-checklist]')).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
 });
 
-test("producer mechanic presets start the other mechanics with explicit values", async ({page}) => {
+test("mechanic presets start the other mechanics with explicit values", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("tab", {name: /Mechanics/}).click();
 
@@ -376,7 +376,7 @@ test("Overview exact math refuses an unsafe one-click enumeration and points to 
     }
 });
 
-test("Build/Export keeps the PAR sheet primary and collapses developer outputs", async ({page}) => {
+test("Build/Export keeps the PAR sheet primary and collapses technical outputs", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
@@ -392,8 +392,8 @@ test("Build/Export keeps the PAR sheet primary and collapses developer outputs",
     await expect(outcomeTableCard).toBeVisible({timeout: 60_000});
     await expect(outcomeTableCard.getByRole("button", {name: /^Configure /})).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByText("TypeScript Game Package", {exact: true}).first()).toBeHidden();
-    await expect(page.getByText("Developer outputs", {exact: true})).toBeVisible();
-    await page.getByRole("button", {name: "Show Developer outputs details"}).click();
+    await expect(page.getByText("Technical outputs", {exact: true})).toBeVisible();
+    await page.getByRole("button", {name: "Show Technical outputs details"}).click();
     await expect(page.getByText("TypeScript Game Package", {exact: true}).first()).toBeVisible();
 });
 
@@ -1284,7 +1284,7 @@ test.describe.serial("managed project labels", () => {
         // result is the same 7-value candidate this test has always asserted.
         await page.getByRole("button", {name: "Show Fields to tune details"}).click();
         // This regression is about Apply/Undo, not the default target. Pin the historic 95% target so
-        // the reviewed candidate remains deterministic after the producer-facing default moved to 96%.
+        // the reviewed candidate remains deterministic after the user-facing default moved to 96%.
         await page.getByLabel(/Target \(%\)/).fill("95");
         const tuneA3 = page.getByLabel("Tune A, 3 symbols payout");
         if (!(await tuneA3.isChecked())) await tuneA3.click();
@@ -1331,7 +1331,7 @@ test.describe.serial("managed project labels", () => {
         await expect(atAGlance).toBeVisible({timeout: 180_000});
         await expect(page.getByText(/computed from a different saved design/)).toHaveCount(0);
         // Switching tabs unmounts the optimization panel, not the 15-minute server receipt. Undo must
-        // remain available when the designer comes back to inspect the applied values.
+        // remain available when the author comes back to inspect the applied values.
         await page.getByRole("button", {name: "Game design", exact: true}).click();
         await page.getByRole("button", {name: "Overview", exact: true}).click();
         await expect(page.getByRole("button", {name: "Undo applied changes"})).toBeVisible({timeout: 30_000});
@@ -1446,22 +1446,22 @@ test.describe.serial("managed project labels", () => {
         await expect(page.getByText(/Exact for this saved design: RTP/)).toBeVisible();
     });
 
-    test("Overview defaults to a whole-round producer summary", async ({page}) => {
+    test("Overview defaults to a whole-round summary", async ({page}) => {
         await page.goto("/");
-        const summary = page.locator('[data-pokie-producer-summary="whole-round"]');
+        const summary = page.locator('[data-pokie-overview-summary="whole-round"]');
         const designHeading = page.getByRole("heading", {name: "Design Your Game"});
         await expect(designHeading.or(summary)).toBeVisible({timeout: 60_000});
         if (await designHeading.isVisible().catch(() => false)) {
             await page.getByRole("button", {name: "Use the starter"}).click();
-            await page.getByLabel("Game id").fill("producer-summary-e2e");
-            await page.getByLabel("Game name").fill("Producer Summary E2E");
+            await page.getByLabel("Game id").fill("overview-summary-e2e");
+            await page.getByLabel("Game name").fill("Overview Summary E2E");
             const create = page.getByRole("button", {name: "Create game design"});
             await expect(create).toBeEnabled({timeout: 60_000});
             await create.click();
             await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
         }
         await expect(summary).toBeVisible({timeout: 60_000});
-        if (await summary.getAttribute("data-pokie-producer-summary-state") === "empty") {
+        if (await summary.getAttribute("data-pokie-overview-summary-state") === "empty") {
             await summary.getByRole("button", {name: "Open Simulation"}).click();
             const change = page.getByRole("button", {name: "Change settings", exact: true});
             if (await change.isVisible().catch(() => false)) await change.click();
@@ -1471,7 +1471,7 @@ test.describe.serial("managed project labels", () => {
             await expect(page.getByText(/Simulation completed/).first()).toBeVisible({timeout: 60_000});
             await page.getByRole("button", {name: "Overview", exact: true}).click();
         }
-        await expect(summary).toHaveAttribute("data-pokie-producer-summary-state", "ready", {timeout: 60_000});
+        await expect(summary).toHaveAttribute("data-pokie-overview-summary-state", "ready", {timeout: 60_000});
         await expect(summary.getByText("RTP summary", {exact: true})).toBeVisible();
         // The featureless starter has no free games, so its paid round *is* the whole round. The
         // summary must not imply a free-games feature it does not have.
@@ -1485,7 +1485,7 @@ test.describe.serial("managed project labels", () => {
         const exactHeadline = page.locator('[data-pokie-exact-headline="true"]');
         await expect(exactHeadline).toBeVisible({timeout: 180_000});
         await expect(exactHeadline).toContainText("Exact RTP (all configured payouts)");
-        await expect(summary.locator('[data-pokie-producer-sample="visible"]')).toContainText("Latest whole-round sample");
+        await expect(summary.locator('[data-pokie-overview-sample="visible"]')).toContainText("Latest whole-round sample");
     });
 });
 
@@ -1529,8 +1529,8 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
     await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 240_000});
     await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("Hit frequency (paid spins)");
     await expect(page.locator('[data-pokie-exact-whole-round-column="true"]')).toContainText("Free-games trigger");
-    const producerSummary = page.locator('[data-pokie-producer-summary="whole-round"]');
-    await expect(producerSummary.locator('[data-pokie-producer-bonus-metrics="true"]')).toContainText("Free-games trigger");
+    const exactOverviewSummary = page.locator('[data-pokie-overview-summary="whole-round"]');
+    await expect(exactOverviewSummary.locator('[data-pokie-overview-bonus-metrics="true"]')).toContainText("Free-games trigger");
     await expect(page.getByText("265.3620%").first()).toBeVisible();
     await expect(page.getByText("208.8856%").first()).toBeVisible();
     await expect(page.getByText("Paid-spin RTP").first()).toBeVisible();
@@ -1551,7 +1551,7 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
         "Whole paid round (incl. free games)",
     );
     await expect(page.getByText(/Targeting Total RTP \(paid \+ free games\)/)).toBeVisible();
-    // Changing only the scope must not silently leave a producer tuning paid-spin RTP on a game
+    // Changing only the scope must not silently leave an author tuning paid-spin RTP on a game
     // whose players experience the whole round. The warning is actionable, not just explanatory.
     await page.getByRole("combobox", {name: "Rounds measured"}).click();
     await page.getByRole("option", {name: "Paid spin", exact: true}).click();
@@ -1598,9 +1598,9 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
     await expect(page.getByText(/additive retriggers/).first()).toBeVisible();
     await expect(page.getByText(/paid rounds completed from .* spins \(paid \+ free\)/i).first()).toBeVisible({timeout: 60_000});
     await page.getByRole("button", {name: "Overview", exact: true}).click();
-    const overviewSummary = page.locator('[data-pokie-producer-summary="whole-round"]');
-    await expect(overviewSummary.locator('[data-pokie-producer-sample-bonus="true"]')).toContainText("Average bonus win", {timeout: 60_000});
-    await expect(overviewSummary.locator('[data-pokie-producer-sample-bonus="true"]')).toContainText("× bet");
+    const overviewSummary = page.locator('[data-pokie-overview-summary="whole-round"]');
+    await expect(overviewSummary.locator('[data-pokie-overview-sample-bonus="true"]')).toContainText("Average bonus win", {timeout: 60_000});
+    await expect(overviewSummary.locator('[data-pokie-overview-sample-bonus="true"]')).toContainText("× bet");
     fs.rmSync(path.dirname(projectPath), {recursive: true, force: true});
 });
 
@@ -1921,9 +1921,9 @@ test("a featureless design reports exact RTP without uncapped free games", async
     await expect(page.getByText("RTP summary", {exact: true})).toBeVisible();
     await expect(page.locator('[data-pokie-exact-scope-note="whole-round"]')).toContainText(/includes every configured payout/i);
     await expect(page.getByText("Uncapped free games", {exact: true})).toHaveCount(0);
-    await expect(page.locator("[data-pokie-producer-uncapped-note]")).toHaveCount(0);
+    await expect(page.locator("[data-pokie-overview-uncapped-note]")).toHaveCount(0);
 
-    // The producer's own portfolio bands are optional, local, and must actually label the same number.
+    // The author's own portfolio bands are optional, local, and must actually label the same number.
     await page.getByRole("button", {name: "Set portfolio bands"}).click();
     await page.getByLabel("Low is below").fill("2");
     await page.getByLabel("Medium is up to").fill("5");
@@ -1976,14 +1976,14 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
     await expect(copyRow).toBeVisible();
     await copyRow.getByRole("button", {name: "Open", exact: true}).click();
     await expect(page.getByRole("heading", {name: "Duplicate Source E2E copy"})).toBeVisible({timeout: 90_000});
-    await expect(page.getByText(/valera-fortune|duplicate-source-e2e-copy/).first()).toBeVisible();
+    await expect(page.getByText(/duplicate-source-e2e-copy/).first()).toBeVisible();
 
     // A saved design must offer the full editor/PAR path without pretending PAR import edits the open
     // project in place. The destination is Start a game, and saving there writes back to this project.
     await page.getByRole("button", {name: "Game design", exact: true}).click();
-    const designerEntry = page.locator("[data-pokie-game-model-open-designer]");
-    await expect(designerEntry).toBeVisible({timeout: 60_000});
-    await designerEntry.getByRole("button", {name: "Edit full design"}).click();
+    const editorEntry = page.locator("[data-pokie-game-model-open-editor]");
+    await expect(editorEntry).toBeVisible({timeout: 60_000});
+    await editorEntry.getByRole("button", {name: "Edit full design"}).click();
     // The Design page deliberately repeats the source path both in the guided action header and near the Build
     // controls; assert the first visible copy rather than tripping Playwright's strict-mode locator.
     await expect(page.getByText(/This design is open from/).first()).toBeVisible({timeout: 90_000});

@@ -19,7 +19,7 @@ import {LoadingState} from "../common/LoadingState";
 import {NextStepCallout} from "../common/NextStepCallout";
 import {QuickActions} from "../common/QuickActions";
 import {ExactMathPanel} from "./ExactMathPanel";
-import {ProducerSummary} from "./ProducerSummary";
+import {OverviewSummary} from "./OverviewSummary";
 import {VolatilityBandsControl} from "../common/VolatilityBandsControl";
 import {hasFeatureTerminationWarning, type ProjectMathStatus} from "../../domain/validationScope";
 import type {ExactMathSummary} from "../../domain/exactMathSummary";
@@ -136,10 +136,10 @@ export function OverviewTab({
             <div style={{marginBottom: "var(--mantine-spacing-sm)"}}>
                 <VolatilityBandsControl compact />
             </div>
-            {/* A producer reads whole-round behaviour first. The exact card below remains the proven
+            {/* An author reads whole-round behaviour first. The exact card below remains the proven
                 paid-spin reference; this summary defaults to the latest current simulation so the first
                 metrics on the page are the ones a player actually experiences. */}
-            <ProducerSummary
+            <OverviewSummary
                 projectRoot={header.projectRoot}
                 refreshKey={exactMathRefreshKey}
                 onOpenSimulation={onOpenSimulation}

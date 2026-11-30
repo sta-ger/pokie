@@ -3,7 +3,7 @@ import {IconInfoCircle} from "@tabler/icons-react";
 import {Link} from "react-router-dom";
 
 /**
- * A small inline glossary hook for the numbers a producer reads first. The full definition stays one
+ * A small inline glossary hook for the numbers an author reads first. The full definition stays one
  * click away; the tooltip gives the one-sentence version without making every label a paragraph.
  */
 export function MathTermHelp({term, children}: {term: string; children: string}) {

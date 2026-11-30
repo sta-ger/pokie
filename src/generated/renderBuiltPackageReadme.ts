@@ -34,7 +34,7 @@ to regenerate this package after changing the blueprint. \`pokie build\` only ev
 missing or empty directory — there is no in-place merge/rebuild, so choose a new \`--out\` directory
 for the next build. Keep the original Blueprint for design changes.
 
-## Developer workflow
+## Local workflow
 
 A local relative \`file:\` dependency requires the original POKIE installation to remain at its recorded
 relative location. For a package that will be copied or distributed on its own, rebuild with
@@ -43,8 +43,7 @@ version-range dependency instead. The bundled \`package-lock.json\` is a determi
 complete install receipt: use \`npm install\` (not \`npm ci\`) before the first install; \`npm ci\` only accepts a
 lockfile produced by a real install. When moving a local-link package, explicitly select an available runtime with
 \`npm install /absolute/path/to/fromstan-pokie.tgz\` (the same candidate archive), or
-\`npm install /absolute/path/to/installed/pokie\`, then run \`npm install\` for the remaining developer
-dependencies. A published compatible version may also be selected explicitly when available.
+\`npm install /absolute/path/to/installed/pokie\`, then run \`npm install\` for the remaining local dependencies. A published compatible version may also be selected explicitly when available.
 No registry publication of this candidate is assumed. On the original machine:
 
 \`\`\`

@@ -396,7 +396,7 @@ ${createSessionBody}    },
 }
 
 // "dist/index.js": plain CommonJS, immediately loadable with no separate compile step -- unlike
-// "pokie init" (which scaffolds a TS project for a developer to hand-edit and compile themselves),
+// "pokie init" (which scaffolds a TS project for you to hand-edit and compile themselves),
 // this is the file every other "pokie" command actually loads.
 export function renderBuiltGameModule(blueprint: GameBlueprint, pokieVersion: string): string {
     return renderBuiltGameModuleImpl(blueprint, pokieVersion, "cjs");

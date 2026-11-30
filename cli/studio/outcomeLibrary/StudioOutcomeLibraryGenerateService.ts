@@ -488,7 +488,7 @@ export class StudioOutcomeLibraryGenerateService {
         return undefined;
     }
 
-    // Drives generateExactWeightedOutcomeLibrary -- the exact same "core, reusable public producer" (see
+    // Drives generateExactWeightedOutcomeLibrary -- the exact same "core, reusable public generator" (see
     // its own doc comment) "pokie outcomelibrary generate" calls -- then immediately persists the result
     // into the project's own conventional outcome-library bundle via OutcomeLibraryFolderWriter, the same
     // writer "pokie outcomelibrary build" uses. Every other mode already in that bundle is preserved (see
@@ -883,7 +883,7 @@ export class StudioOutcomeLibraryGenerateService {
                 plan,
             };
         } catch (error) {
-            // A streaming producer is consumed inside the writer rather than
+            // A streaming generator is consumed inside the writer rather than
             // in read(). Preserve Studio's established action-local outcome
             // for generator failures at that later boundary.
             if (error instanceof WeightedOutcomeLibraryGenerationCancelledError) {

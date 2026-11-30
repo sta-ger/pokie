@@ -8,7 +8,7 @@ describe("job labels", () => {
         expect(describeJobOperation("some-new-operation")).toBe("Some new operation");
     });
 
-    it("replaces the audit path with a cause a math author can act on", () => {
+    it("replaces the audit path with a cause an author can act on", () => {
         const raw = "audit-execution-mismatch at deliveries[1].disposition.walletPayout: Wallet payout differs from executed domain settlement.";
         expect(describeJobDiagnostic(raw)).toContain("wallet payout differs from the recorded settlement");
         expect(describeJobDiagnostic(raw)).toContain("design may have changed");
@@ -24,7 +24,7 @@ describe("job labels", () => {
         expect(describeJobDiagnostic("Run the replay again with the captured parameters.")).toBe("Run the replay again with the captured parameters.");
     });
 
-    it("turns restart-only technical wording into an instruction a producer can act on", () => {
+    it("turns restart-only technical wording into an instruction you can act on", () => {
         const raw = "Project preparation is not resumable after restart. Reopen the same project to retry.";
         expect(describeJobDiagnostic(raw)).toBe("Studio restarted before this operation finished. Run it again to continue.");
         expect(describeJobDiagnostic(raw)).not.toMatch(/resumable/i);
@@ -39,7 +39,7 @@ describe("job labels", () => {
         expect(human).not.toMatch(/Outcome Library/);
     });
 
-    it("replaces executor and captured-destination jargon with a producer instruction", () => {
+    it("replaces executor and captured-destination jargon with an author instruction", () => {
         const raw = "Studio shutdown could not confirm executor cleanup. Inspect the captured destination and saved files, then restart Studio before retrying.";
         const human = describeJobDiagnostic(raw);
         expect(human).toContain("Studio closed before it could confirm this run had finished");

@@ -98,7 +98,7 @@ export function describePathActionError(subject: string, message: string): strin
 
 // "Open existing project" can still fail for a source the collision check could not vet (a drive
 // disconnected between the save check and the open, a package that no longer loads, ...). Never show
-// the raw `ENOTDIR`/`package.json` text to a math author: name the recoverable choice instead.
+// the raw `ENOTDIR`/`package.json` text to an author: name the recoverable choice instead.
 export function describeExistingProjectOpenError(error: unknown): string {
     const message = error instanceof Error ? error.message : String(error);
     const detail = typeof (error as {detail?: unknown} | null)?.detail === "string" ? (error as {detail: string}).detail : "";

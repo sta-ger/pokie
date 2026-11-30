@@ -28,6 +28,6 @@ export interface VideoSlotConfigSetting<T extends string | number | symbol = str
 
     setLinesPatterns(linesPatterns: LinesPatternsDescribing): void;
 
-    // Optional so existing implementers of this interface keep compiling unchanged.
+    // Optional so existing implementations of this interface keep compiling unchanged.
     setWildSubstitutions?(value: Partial<Record<T, T[]>>): void;
 }

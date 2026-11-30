@@ -746,7 +746,7 @@ describe("BlueprintProjectPreparer", () => {
         // Intercepting *that* `mkdir` call -- and only its first, real invocation, which can only be A's,
         // since B hasn't started yet -- lets this test force B to build and fully publish a ready runtime
         // into cacheDir while A is paused mid-flight, already past its own stale observation but not yet
-        // holding cleanup ownership: exactly the interleaving the reviewer flagged as unsafe.
+        // holding cleanup ownership: exactly the interleaving a prior review flagged as unsafe.
         const realMkdir = fs.promises.mkdir.bind(fs.promises) as (targetPath: fs.PathLike) => Promise<void>;
         let interceptedFirstLockAttempt = false;
         const mkdirSpy = jest.spyOn(fs.promises, "mkdir").mockImplementation((async (targetPath: fs.PathLike) => {
@@ -1013,7 +1013,7 @@ describe("BlueprintProjectPreparer", () => {
             // quarantine rename has for-real moved H's active record aside, but *before* this contender gets a
             // chance to hand it back, simulate a second, wholly separate contender ("C" -- this test process,
             // unambiguously alive throughout) claiming the now-vacant lockDir with its own fresh, distinct
-            // lock -- exactly the interleaving the reviewer flagged as unsafe: a blind discard on failed
+            // lock -- exactly the interleaving a prior review flagged as unsafe: a blind discard on failed
             // handback would destroy H's still-active lock, and H's own later release would then remove C's.
             const realRename = fs.promises.rename.bind(fs.promises) as (oldPath: fs.PathLike, newPath: fs.PathLike) => Promise<void>;
             let interceptedReclaim = false;

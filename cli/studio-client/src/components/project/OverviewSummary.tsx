@@ -15,7 +15,7 @@ import {LoadingState} from "../common/LoadingState";
 import {MathTermHelp} from "../common/MathTermHelp";
 import {VolatilityBandBadge} from "../common/VolatilityBandsControl";
 
-type ProducerSummaryState =
+type OverviewSummaryState =
     | {status: "loading"}
     | {status: "ready"; entry: StudioSimulationReportListEntry; report: SingleSimulationReportView; modeName?: string}
     | {status: "empty"; earlierRuns: number}
@@ -46,7 +46,7 @@ function isRoughRtpSample(interval: {low: number; high: number} | undefined): bo
         && (interval.high - interval.low) / 2 > 0.01;
 }
 
-// A producer should not see a noisy 1,000-spin check-out replace a 100,000-spin run just because it
+// You should not see a noisy 1,000-spin check-out replace a 100,000-spin run just because it
 // finished later. Prefer the largest current sample, then the most recent one as a tie-breaker.
 function mostRepresentativeFirst(entries: readonly StudioSimulationReportListEntry[]): StudioSimulationReportListEntry[] {
     return [...entries].sort((left, right) =>
@@ -84,15 +84,15 @@ function exactReferenceText(wholeRound: boolean, hasFreeGames: boolean, outcomes
 }
 
 /**
- * The producer-facing default summary: whole paid rounds, including features. Exact math in the next
+ * The user-facing default summary: whole paid rounds, including features. Exact math in the next
  * card is deliberately paid-spin only for hit frequency/volatility/max, so that card cannot answer the
- * question a producer actually asks ("what happens across the whole round?"). This card reads the most
+ * question an author actually asks ("what happens across the whole round?"). This card reads the most
  * recent completed simulation that belongs to the *current* design and shows its whole-round sample.
  *
  * A report from an earlier design is never presented as current: the empty state says how many earlier
  * runs exist and sends the reader to Simulation instead, where the exact-vs-sample context lives.
  */
-export function ProducerSummary({
+export function OverviewSummary({
     projectRoot,
     refreshKey,
     onOpenSimulation,
@@ -106,7 +106,7 @@ export function ProducerSummary({
     exact?: ExactMathSummary;
 }) {
     const fetchImpl = useStudioApi();
-    const [state, setState] = useState<ProducerSummaryState>({status: "loading"});
+    const [state, setState] = useState<OverviewSummaryState>({status: "loading"});
     const requestId = useRef(0);
 
     useEffect(() => {
@@ -213,30 +213,30 @@ export function ProducerSummary({
                         {state.report.seed === null ? "" : ` · seed ${state.report.seed}`}
                     </Text>
                     <SimpleGrid cols={{base: 1, sm: 3}} spacing="md" mt="sm">
-                        <ProducerMetric
+                        <OverviewMetric
                             label={<>{sampleHasFeatures ? "Hit frequency (whole round)" : "Hit frequency"}<MathTermHelp term="Hit frequency">The share of completed paid rounds that return any win, including wins settled in free games.</MathTermHelp></>}
                             value={`${(state.report.hitFrequency * 100).toFixed(2)}%`}
                         />
-                        <ProducerMetric
+                        <OverviewMetric
                             label={<>{sampleHasFeatures ? "Volatility (whole round)" : "Volatility"}<MathTermHelp term="Volatility">The standard deviation of payout per completed paid round, in bet units. Higher means a bumpier ride; it is not an industry low/medium/high class.</MathTermHelp></>}
                             value={state.report.volatility === undefined ? "—" : state.report.volatility.toFixed(2)}
                             accessory={state.report.volatility === undefined ? undefined : <VolatilityBandBadge value={state.report.volatility} size="xs" basis="whole-round volatility" />}
                         />
-                        <ProducerMetric
+                        <OverviewMetric
                             label={<>{sampleHasFeatures ? "Largest observed whole-round win" : "Largest observed win"}<MathTermHelp term="Max win">The largest payout seen in this sample, not the theoretical maximum the game can produce.</MathTermHelp></>}
                             value={`${state.report.maxWin.toFixed(2)}× bet`}
                         />
                     </SimpleGrid>
                     {(sampleAverageBonusWin !== undefined || (exact?.freeGames === undefined && sampleFreeGamesSupported && sampleTrigger !== undefined)) && (
-                        <Group gap="lg" mt="sm" wrap="wrap" data-pokie-producer-sample-bonus="true">
+                        <Group gap="lg" mt="sm" wrap="wrap" data-pokie-overview-sample-bonus="true">
                             {exact?.freeGames === undefined && sampleFreeGamesSupported && sampleTrigger !== undefined && (
-                                <ProducerMetric
+                                <OverviewMetric
                                     label="Bonus frequency (sample)"
                                     value={`${(sampleTrigger * 100).toFixed(4)}% · 1 in ${formatOneIn(sampleTrigger)}`}
                                 />
                             )}
                             {sampleAverageBonusWin !== undefined && (
-                                <ProducerMetric
+                                <OverviewMetric
                                     label="Average bonus win (sample)"
                                     value={`${sampleAverageBonusWin.toFixed(2)}× bet`}
                                 />
@@ -278,13 +278,13 @@ export function ProducerSummary({
             p="md"
             radius="md"
             mb="md"
-            data-pokie-producer-summary="whole-round"
-            data-pokie-producer-summary-state={state.status}
+            data-pokie-overview-summary="whole-round"
+            data-pokie-overview-summary-state={state.status}
         >
             <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
                 <div>
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
-                        Producer summary
+                        Round summary
                     </Text>
                     <Title order={3}>
                         {exact?.freeGames === undefined ? "RTP summary" : "Whole round (incl. free games)"}
@@ -315,18 +315,18 @@ export function ProducerSummary({
                         {exactReferenceText(exactWholeRound, exact.freeGames !== undefined, exact.outcomes)}
                     </Text>
                     {exact.freeGames !== undefined && (
-                        <Group gap="lg" mt="xs" wrap="wrap" data-pokie-producer-bonus-metrics="true">
-                            <ProducerMetric
+                        <Group gap="lg" mt="xs" wrap="wrap" data-pokie-overview-bonus-metrics="true">
+                            <OverviewMetric
                                 label="Free-games trigger"
                                 value={`${(exact.freeGames.triggerProbability * 100).toFixed(4)}% · 1 in ${formatOneIn(exact.freeGames.triggerProbability)}`}
                             />
                             {exact.freeRtp !== undefined && (
-                                <ProducerMetric
+                                <OverviewMetric
                                     label="Free-games RTP"
                                     value={`${(exact.freeRtp * 100).toFixed(4)}%`}
                                 />
                             )}
-                            <ProducerMetric
+                            <OverviewMetric
                                 label="Average free games"
                                 value={`${exact.freeGames.expectedAward.toFixed(2)} free games · ${exact.freeGames.expectedFreeSpins.toFixed(2)} expected incl. retriggers`}
                             />
@@ -335,7 +335,7 @@ export function ProducerSummary({
                 </div>
             )}
 
-            <div data-pokie-producer-sample="visible" style={{marginTop: "var(--mantine-spacing-sm)"}}>
+            <div data-pokie-overview-sample="visible" style={{marginTop: "var(--mantine-spacing-sm)"}}>
                 {state.status === "ready" && (
                     <Text size="sm" c="dimmed" fw={600}>
                         Latest whole-round sample — behavioural estimate, not the exact reference
@@ -353,7 +353,7 @@ export function ProducerSummary({
     );
 }
 
-function ProducerMetric({label, value, accessory}: {label: ReactNode; value: string; accessory?: ReactNode}) {
+function OverviewMetric({label, value, accessory}: {label: ReactNode; value: string; accessory?: ReactNode}) {
     return (
         <div>
             <Text size="xs" c="dimmed">

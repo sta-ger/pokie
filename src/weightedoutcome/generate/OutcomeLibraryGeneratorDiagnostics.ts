@@ -28,7 +28,7 @@ export type OutcomeLibraryGeneratorDiagnostics = {
      * The resolved exact-space cap that selected this run's strategy.  This
      * is deliberately recorded even for exact output: a compatible library
      * must be able to prove the complete policy decision without recovering
-     * defaults from the producer that wrote it.
+     * defaults from the generator that wrote it.
      */
     readonly maxExactOutcomeSpaceSize: number | string;
     /** Present when a named compatibility policy selected the request's strategy/defaults. */
@@ -36,7 +36,7 @@ export type OutcomeLibraryGeneratorDiagnostics = {
     /**
      * Authored mechanics known to settle outside this paid-spin outcome library (for example "freeGames").
      * Their later-round payouts are not rows or weights here, so this source alone cannot establish the
-     * whole-round game RTP. Absent means the producer did not record source feature scope.
+     * whole-round game RTP. Absent means the generator did not record source feature scope.
      */
     readonly sourceFeatures?: readonly string[];
     readonly generatedAt: string;

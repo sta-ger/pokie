@@ -472,7 +472,7 @@ export function renderFeatureCounters(el: HTMLElement, counters: FeatureCounter[
     });
 }
 
-// A compact symbol legend gives a non-programmer the missing bridge between a letter grid and the
+// A compact symbol legend gives a non-technical reader the missing bridge between a letter grid and the
 // paytable: every symbol currently on screen, with its real artwork when the project has any and the
 // paying match counts from the round's own paytable. It is presentation only -- no symbol is invented.
 export function renderSymbolLegend(

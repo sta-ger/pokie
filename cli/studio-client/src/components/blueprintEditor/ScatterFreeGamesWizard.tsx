@@ -104,7 +104,7 @@ export function ScatterFreeGamesWizard({
     const [maxFreeGames, setMaxFreeGames] = useState<number | string | undefined>(() =>
         existing === undefined ? 50 : existing.maxFreeGames,
     );
-    // Producer-facing starting points. The exact preview still decides whether a choice is safe for
+    // User-facing starting points. The exact preview still decides whether a choice is safe for
     // the current reels; these presets only save the author from inventing award/cap numbers first.
     const [awardPreset, setAwardPreset] = useState<"safe" | "conservative" | "generous" | "custom">(
         existing === undefined ? "safe" : "custom",
@@ -124,7 +124,7 @@ export function ScatterFreeGamesWizard({
         }
     };
     // A guided demo still needs an explicit acknowledgement. The copy above explains the values,
-    // but a producer must actively confirm they are not treating this as a balanced production game.
+    // but you must actively confirm they are not treating this as a balanced production game.
     const [demoAcknowledged, setDemoAcknowledged] = useState(false);
     const rows = typeof blueprint.rows === "number" && blueprint.rows > 0 ? blueprint.rows : 3;
     const parsedAwards = {
@@ -293,7 +293,7 @@ export function ScatterFreeGamesWizard({
                     scatter frequency. The cap keeps retriggers finite; you can clear it explicitly for an unbounded
                     experiment.
                     </Text>
-                    <Alert color="gray" variant="light" title="What this means for a producer">
+                    <Alert color="gray" variant="light" title="What this means for you">
                         <Text size="sm">
                         About {(preview.triggerProbability * 100).toFixed(2)} in every 100 paid spins trigger the feature
                         in this demo, awarding {preview.expectedAward.toFixed(2)} free games per trigger on average.

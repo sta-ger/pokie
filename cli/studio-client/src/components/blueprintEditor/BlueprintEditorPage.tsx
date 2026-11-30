@@ -1961,7 +1961,7 @@ export function BlueprintEditorPage({
                                         Use balanced demo (~96% RTP)
                                     </Button>
                                     <Text size="xs" c="dimmed">
-                                        Recommended for a producer demo: scales every paytable payout from exact RTP.
+                                        Recommended for a quick demo: scales every paytable payout from exact RTP.
                                         Hit frequency, volatility and max win can still be demo-level.
                                     </Text>
                                 </Group>

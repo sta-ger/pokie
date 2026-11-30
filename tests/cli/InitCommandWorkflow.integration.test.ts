@@ -136,7 +136,7 @@ describe("CLI workflow (integration): pokie init (in-place, non-interactive) pro
         const projectRoot = path.join(workDir, "sample-slot");
         fs.mkdirSync(projectRoot);
         const baseRunner = localPokieDependencyRunner();
-        // Simulates a developer hand-editing src/index.ts between merging and their first build,
+        // Simulates a hand-editing src/index.ts between merging and their first build,
         // introducing a real TypeScript error -- injected right before "npm run build" spawns, so
         // "npm install" (and the package-lock.json it writes) still completes normally first.
         const sabotagingRunner: PackageCommandRunning = (command, args, cwd) => {

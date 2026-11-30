@@ -2,7 +2,7 @@ import {SegmentedControl, Stack, Text} from "@mantine/core";
 import {MECHANIC_PRESET_DESCRIPTION, MECHANIC_PRESET_LABELS, type MechanicStartingPreset} from "../../domain/mechanicPresets";
 
 /**
- * One consistent producer choice before a mechanic is added. The selected preset only supplies
+ * One consistent author choice before a mechanic is added. The selected preset only supplies
  * starting numbers; the ordinary fields remain editable and exact math/simulation remain the proof.
  */
 export function MechanicPresetSelect({

@@ -12,7 +12,7 @@ export type OutcomeLibraryFolderWriteProgress = {
     readonly total?: bigint;
 };
 
-// These are observable boundaries after a streaming producer has started: they deliberately do
+// These are observable boundaries after a streaming generator has started: they deliberately do
 // not pretend that a raw-combination percentage is the whole job. Studio uses them to distinguish
 // completed enumeration from the remaining finalization, serialization, validation and atomic swap.
 export type OutcomeLibraryFolderWriteLifecycleStage = "finalization" | "writing" | "analyzing" | "building-index" | "serialization" | "validation" | "publication";
@@ -33,7 +33,7 @@ export type OutcomeLibraryFolderWriteOptions = {
     // caller. The atomic publisher still captures and verifies that
     // directory's identity, so this never authorizes replacing content.
     readonly allowExistingEmptyDestination?: boolean;
-    // The producer may run for long enough that a destination which was safe
+    // The caller may run for long enough that a destination which was safe
     // at preflight is claimed before this writer reaches its atomic swap.
     // Invoke the owner's immutable destination policy at that last boundary.
     // The writer turns a successful policy result into a filesystem

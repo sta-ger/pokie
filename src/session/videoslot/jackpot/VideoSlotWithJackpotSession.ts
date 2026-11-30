@@ -236,7 +236,7 @@ export class VideoSlotWithJackpotSession<T extends string | number | symbol = st
     // StakeAmountDetermining: the jackpot itself never changes what a round costs — always transparently
     // forwards the wrapped session's own answer when it has one (see this class's own doc comment on why
     // that's essential for correct stacking), falling back to the plain getBet() default every
-    // StakeAmountDetermining implementer without an opinion already falls back to.
+    // StakeAmountDetermining implementation without an opinion already falls back to.
     public getStakeAmount(): number {
         return this.supportsStakeAmount(this.baseSession) ? this.baseSession.getStakeAmount() : this.getBet();
     }

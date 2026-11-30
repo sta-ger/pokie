@@ -7,7 +7,7 @@ import {
 } from "./optimizationRequest";
 
 /**
- * Producer-selected precision for suggested candidate values. The authored paytable may use whole
+ * Selected precision for suggested candidate values. The authored paytable may use whole
  * credits, half-credit steps or decimals; the suggestion engine must follow that policy rather than
  * silently choosing one. "0.01" keeps the precise linear estimate; the coarser options are for
  * paytables that cannot accept fractional values.
@@ -48,8 +48,8 @@ function candidateLadder(suggested: number, rounding: CandidateRounding, current
     const values = [-2, -1, 0, 1, 2]
         .map((offset) => roundCandidateValue(suggested + offset * step, rounding))
         .filter((value) => value >= 0);
-    // Keep the rounded linear estimate in the ladder. A producer who has chosen whole-number
-    // precision should see 8, not an unreachable 8.19; a producer who chose 0.01 should see 8.19.
+    // Keep the rounded linear estimate in the ladder. An author who has chosen whole-number
+    // precision should see 8, not an unreachable 8.19; an author who chose 0.01 should see 8.19.
     values.push(roundCandidateValue(suggested, rounding));
     if (current !== undefined) values.push(current);
     return [...new Set(values)].sort((left, right) => left - right);
@@ -101,7 +101,7 @@ function currentRtpForScope(exactMath: StudioExactMathView, scope: OptimizationP
  * target is RTP, use that field's exact contribution to estimate the value that would cross the
  * target, then offer a small ladder around it. This is a hint, not a promise: the UI must still run
  * the exact search. When the estimate is unavailable (non-RTP target, feature award, or no exact
- * table), fall back to a deliberately broad range so the producer is not stuck guessing only ±2.
+ * table), fall back to a deliberately broad range so you are not stuck guessing only ±2.
  */
 export function suggestTunableCandidates({
     path,
@@ -116,7 +116,7 @@ export function suggestTunableCandidates({
     scope: OptimizationPolicy["scope"];
     model: GameModelProjection | undefined;
     exactMath: StudioExactMathView | undefined;
-    /** Producer-selected paytable precision. Defaults to the authored value's natural precision. */
+    /** Selected paytable precision. Defaults to the authored value's natural precision. */
     rounding?: CandidateRounding;
 }): TunableCandidateSuggestion | undefined {
     const current = tunableCurrentValue(path, model);

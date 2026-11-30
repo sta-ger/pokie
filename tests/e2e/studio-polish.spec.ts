@@ -196,8 +196,8 @@ test("the starter and the separate 20-line shape are visually distinct", async (
 test("an unsaved Design Game draft is offered at the top after a refresh", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
-    await page.getByLabel("Game name", {exact: true}).fill("Recovered Producer Draft");
-    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Producer Draft");
+    await page.getByLabel("Game name", {exact: true}).fill("Recovered Design Draft");
+    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Design Draft");
     await page.waitForTimeout(1000);
     await page.reload();
     const notice = page.locator('[data-pokie-draft-recovery="true"]');
@@ -205,7 +205,7 @@ test("an unsaved Design Game draft is offered at the top after a refresh", async
     await expect(notice).toBeInViewport();
     await expect(notice).toContainText("unsaved Design Game draft");
     await notice.getByRole("button", {name: "Restore"}).click();
-    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Producer Draft");
+    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Design Draft");
 });
 
 test("ordinary bets are distinguished from optional bet modes", async ({page}) => {
@@ -515,7 +515,7 @@ test("an external source edit is surfaced before the guided Save can silently do
     }
 });
 
-test("Bet modes explain their producer-facing fields", async ({page}) => {
+test("Bet modes explain their fields", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
     await page.getByRole("tab", {name: /Bets/}).click();

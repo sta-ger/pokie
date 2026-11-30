@@ -70,12 +70,12 @@ const PROJECT_OPEN_FAILURE_MESSAGE =
 
 // Project-context failures can originate while Studio starts directly in a workspace, restores a
 // project-scoped browser-history entry, or reloads the active project. Those are all the same
-// designer-facing recovery moment. Keep the server's response available for support, but never let
-// its implementation-specific wording become the alert a designer sees first.
+// user-facing recovery moment. Keep the server's response available for support, but never let
+// its implementation-specific wording become the alert an author sees first.
 export function describeProjectContextFailure(projectRoot: string, detail?: string): ProjectHeaderView {
     // Planner diagnostics are already safe, actionable user-facing text.  In particular they carry
     // the attempted path, exact conversion edge, and recovery; replacing them with opening copy loses
-    // the only information a designer can use to repair a non-runnable source.
+    // the only information an author can use to repair a non-runnable source.
     if (detail !== undefined && (detail.startsWith("Cannot prepare a runnable runtime") || isWasmProjectDiagnostic(detail))) {
         return {status: "error", projectRoot, message: detail};
     }

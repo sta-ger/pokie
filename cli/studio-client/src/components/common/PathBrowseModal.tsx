@@ -39,7 +39,7 @@ export function PathBrowseModal({opened, onClose, onSelect, kind, initialPath, t
     const [browsePath, setBrowsePath] = useState<string | undefined>(undefined);
     const [view, setView] = useState<{status: "loading"} | {status: "loaded"; data: StudioFsBrowseView}>({status: "loading"});
     // The typed path is a first-class way to choose a file/folder, not just a navigator: Studio can be
-    // running on a headless/remote machine where the browser cannot show an OS picker, and a producer
+    // running on a headless/remote machine where the browser cannot show an OS picker, and an author
     // should never have to walk the server's directory tree one "up" at a time just to point at a PNG.
     const [pathDraft, setPathDraft] = useState(initialPath);
     const initialPathRef = useRef(initialPath);

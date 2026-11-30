@@ -10,7 +10,7 @@ import type {ExactEnumerationCheckpoint} from "./WeightedOutcomeLibraryGeneratio
 import {WeightedOutcomeLibraryGenerationError} from "./WeightedOutcomeLibraryGenerationError.js";
 import type {OutcomeLibraryGenerationStrategy} from "./OutcomeLibraryGeneratorDiagnostics.js";
 
-// This is deliberately the one default used by the public generator, CLI and Studio.  A producer may
+// This is deliberately the one default used by the public generator, CLI and Studio.  A caller may
 // choose a smaller managed-record policy, but it must express that choice as an explicit request rather
 // than silently replacing this safety boundary.
 export const DEFAULT_MAX_EXACT_OUTCOME_SPACE_SIZE = BigInt(20_000_000);
@@ -111,7 +111,7 @@ export type ExactEnumerationRecoveryAuthority = {
         readonly stagingDirectory: string;
         readonly markerProof: string;
     };
-    /** Removes state only after the producer proves the exact issued marker. */
+    /** Removes state only after the author proves the exact issued marker. */
     readonly releaseStagingDirectory: (expectedMarker: string) => void;
 };
 
@@ -242,7 +242,7 @@ export type OutcomeLibraryGenerationDestination = {
 };
 
 /**
- * Filesystem-independent producers still need one vocabulary for publication
+ * Filesystem-independent authors still need one vocabulary for publication
  * safety.  Adapters translate their path syntax and declare the one supported
  * publication shape; preparation then canonicalises and verifies it once.
  *
@@ -252,7 +252,7 @@ export type OutcomeLibraryGenerationDestination = {
  */
 export type OutcomeLibraryGenerationDestinationSafety = {
     /**
-     * Optional root for a producer's relative destination syntax.  This is a
+     * Optional root for an author's relative destination syntax.  This is a
      * publication invariant, rather than a Studio-only path helper: when it
      * is supplied, preparation resolves `outputDestination` from this root
      * and can require the resolved path to remain below it.
@@ -542,7 +542,7 @@ export function prepareOutcomeLibraryGeneration(request: OutcomeLibraryGeneratio
 /**
  * Resolves the same immutable identity and publication binding when a caller
  * already owns the cheap estimate probe.  This deliberately does not test the
- * executable enumeration capability: CLI preflight and injected producers can
+ * executable enumeration capability: CLI preflight and injected generators can
  * report their supplied estimate before crossing the execution boundary.
  */
 export function prepareOutcomeLibraryGenerationFromEstimate(

@@ -1,8 +1,8 @@
-// The Free games editor keeps every authored scatter count so a designer can raise the award ladder
+// The Free games editor keeps every authored scatter count so an author can raise the award ladder
 // later. That is useful, but an authored count the current reels can never reach is not a real
 // setting: it silently behaves as zero (see ScatterFreeGamesWizard's own warning). This helper
 // computes a conservative upper bound on the number of scatters visible in one window, so the field
-// editor can label those rows instead of leaving a producer to discover the dead tier through math.
+// editor can label those rows instead of leaving an author to discover the dead tier through math.
 //
 // Only the authored reel sources this editor can inspect are considered. When the mode is the
 // engine's opaque default (or an entry shape is not understood), return undefined and let the

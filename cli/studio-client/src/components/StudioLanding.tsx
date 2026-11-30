@@ -36,7 +36,7 @@ export function StudioLanding() {
 
         getContext(fetchImpl).then(
             (context) => land(context.mode === "project" ? PROJECT_ROUTE : HOME_ROUTE),
-            // Keep the designer in control when the startup check fails: silently changing to Home hides
+            // Keep the author in control when the startup check fails: silently changing to Home hides
             // why the requested project did not open and makes a broken launch look like a fresh start.
             () => {
                 if (!cancelled) {

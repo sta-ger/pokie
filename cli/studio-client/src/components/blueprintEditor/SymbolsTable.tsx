@@ -60,7 +60,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
     const selectArtwork = async (symbolId: string): Promise<void> => {
         setDiagnostic(undefined);
         try {
-            // Start where a producer's images actually live (the remembered artwork folder, then
+            // Start where your images actually live (the remembered artwork folder, then
             // Documents/Home) instead of Studio's own dist directory. This is a plain OS picker when
             // Studio can show one; the fallback browser below gets the same start location and its own
             // typed-path field.

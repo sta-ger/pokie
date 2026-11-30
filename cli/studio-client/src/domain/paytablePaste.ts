@@ -19,7 +19,7 @@ function parsePositiveInteger(text: string): number | undefined {
 }
 
 /**
- * Parse a producer-friendly spreadsheet paste with three columns: symbol, match count, payout.
+ * Parse a straightforward spreadsheet paste with three columns: symbol, match count, payout.
  * A header row is accepted and skipped. The parser is strict about duplicate keys and unknown
  * symbols because silently dropping a row from a paytable is much worse than making the author
  * fix the paste before replacing the table.

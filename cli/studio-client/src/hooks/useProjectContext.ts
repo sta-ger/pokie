@@ -215,7 +215,7 @@ export function useProjectContext(requestedProjectRoot?: string, refreshGenerati
                         .catch((error: unknown) => {
                             if (error instanceof ProjectSwitchCancelledError) {
                                 // A direct URL/history transition has already changed the requested
-                                // route. The producer chose Stay, so the server still owns the old
+                                // route. The author chose Stay, so the server still owns the old
                                 // project; say that plainly instead of leaving the new route blank.
                                 if (!cancelled && !finished) {
                                     publishFailure(

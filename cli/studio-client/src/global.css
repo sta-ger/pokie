@@ -786,14 +786,14 @@ body,
     }
 }
 
-/* Exact math's headline RTP is the first number a math author looks for. Keep it tabular and
+/* Exact math's headline RTP is the first number an author looks for. Keep it tabular and
    visually heavier than the supporting hit-frequency/volatility metrics around it. */
 .studio-primary-metric {
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
 }
 
-/* Overview's compact key-numbers panel: the headline RTP is the first thing a producer reads. */
+/* Overview's compact key-numbers panel: the headline RTP is the first thing an author reads. */
 .studio-key-numbers {
     font-variant-numeric: tabular-nums;
 }

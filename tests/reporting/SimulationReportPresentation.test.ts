@@ -42,7 +42,7 @@ function report(): SimulationReport {
     };
 }
 
-describe("simulation report presentation for math authors", () => {
+describe("simulation report presentation for game reports", () => {
     it("puts the exact reference first and labels the sample maximum honestly in HTML", () => {
         const html = new HtmlSimulationReportRenderer().render(report());
         expect(html).toContain("Exact math reference");
