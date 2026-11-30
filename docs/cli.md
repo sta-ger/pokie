@@ -76,7 +76,7 @@ Runs one deterministic round from a POKIE WASM build using the portable host. It
 pokie run game.wasm --seed demo
 ```
 
-`--seed` defaults to `pokie-wasm-cli`. The command prints the played round's sequence, draw, and seed. Use [`pokie validate`](#pokie-validate-project) first when a component has not yet been checked, and use [`pokie inspect`](#pokie-inspect-packageroot) for its package info, supported actions, and available next actions.
+`--seed` defaults to `pokie-wasm-cli`. The command prints the played round's sequence, draw, and seed. Use [`pokie validate`](#pokie-validate-project) first when a component has not yet been checked, and use [`pokie inspect`](#pokie-inspect-source) for its package info, supported actions, and available next actions.
 
 Feature-aware builds also accept `--bet`, `--mode`, `--round-id` and
 `--delivery stepwise|composite`. For example, `pokie run game.wasm --seed demo
@@ -1060,7 +1060,7 @@ pokie dev./sample-slot
 lines, so you don't have to come back to this doc to remember the order.
 
 Each step is the same command documented elsewhere in this file, with the same options/failure modes —
-[`inspect`](#pokie-inspect-packageroot), [`validate`](#pokie-validate-project),
+[`inspect`](#pokie-inspect-source), [`validate`](#pokie-validate-project),
 [`sim`](#pokie-sim-packageroot)/[`report`](#pokie-report-projectorsimulationreportjson),
 [`replay`](#pokie-replay-packageroot), and [`serve`](#pokie-serve-packageroot)/
 [`dev`](#pokie-dev-packageroot) work identically whether the package came from `pokie build` or
@@ -3537,7 +3537,7 @@ mount. Overview is informational diagnostics only — it surfaces validation sta
 alongside the rest of the project's state, with no wizard-like next-step recommendation or call to action:
 
 - **Overview** shows the game's name/id/version, the absolute `projectRoot`, its `package.json` identity (name,
- version — the same data [`pokie inspect`](#pokie-inspect-packageroot) prints), and its validation report
+ version — the same data [`pokie inspect`](#pokie-inspect-source) prints), and its validation report
  (errors, warnings, suggestions), refreshed
  automatically and re-runnable on demand. An **Inspect** quick action re-runs the inspection (handy after
  rebuilding without restarting Studio).
@@ -3875,7 +3875,7 @@ client, even for a load/validation failure.
  `{"status": "loaded", "projectRoot": "...", "game": {"id": "...", "name": "...", "version": "..."}}` /
  `{"status": "error", "projectRoot": "...", "error": "..."}`.
 - `GET /api/project/inspect` — the active project's `GamePackageInspectionReport` (same shape as
- [`pokie inspect`](#pokie-inspect-packageroot)'s JSON), or `409 {"error": "No active project."}` in Home mode.
+ [`pokie inspect`](#pokie-inspect-source)'s JSON), or `409 {"error": "No active project."}` in Home mode.
 - `GET /api/project/validate` — the active project's Studio validation response (the package variant is a
  `PokieGamePackageValidationReport`; the CLI adds its own schemaVersion 1 wrapper documented at
  [`pokie validate`](#pokie-validate-project)), or `409 {"error": "No active project."}` in Home mode.
