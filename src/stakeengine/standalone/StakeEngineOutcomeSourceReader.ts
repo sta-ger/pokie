@@ -9,6 +9,8 @@ import type {StakeEngineEvent} from "../StakeEngineEvent.js";
 import type {StakeEngineOutcomeRecord} from "./StakeEngineOutcomeRecord.js";
 import type {StakeEngineOutcomeSourceReadResult} from "./StakeEngineOutcomeSourceReadResult.js";
 import type {StakeEngineOutcomeSourceReading} from "./StakeEngineOutcomeSourceReading.js";
+import type {StakeEngineOutcomeSourceStreamingReading, StakeEngineStandaloneStreamingAnalysisResult} from "./StakeEngineOutcomeSourceStreamingReading.js";
+import {StakeEngineStandaloneStreamingAnalyzer} from "./StakeEngineStandaloneStreamingAnalyzer.js";
 import type {
     StakeEngineStandaloneBookLineResult,
     StakeEngineStandaloneBundle,
@@ -25,19 +27,29 @@ import type {StakeEngineStandaloneValidating} from "./StakeEngineStandaloneValid
 // the one place a manifest-less directory ever records it, and events are normalized verbatim -- no attempt to
 // reconstruct a RoundRecord-shaped step model out of them (see StakeEngineOutcomeRecord's own doc comment for
 // why).
-export class StakeEngineOutcomeSourceReader implements StakeEngineOutcomeSourceReading {
+export class StakeEngineOutcomeSourceReader implements StakeEngineOutcomeSourceReading, StakeEngineOutcomeSourceStreamingReading {
     private readonly validator: StakeEngineStandaloneValidating;
     private readonly readFile: (filePath: string) => Buffer;
     private readonly decompress: (buffer: Buffer) => Buffer;
+    private readonly streamingAnalyzer: StakeEngineOutcomeSourceStreamingReading;
 
     constructor(
         validator: StakeEngineStandaloneValidating = new StakeEngineStandaloneValidator(),
         readFile: (filePath: string) => Buffer = (filePath) => fs.readFileSync(filePath),
         decompress: (buffer: Buffer) => Buffer = (buffer) => decompressZstdSync(buffer),
+        streamingAnalyzer: StakeEngineOutcomeSourceStreamingReading = new StakeEngineStandaloneStreamingAnalyzer(),
     ) {
         this.validator = validator;
         this.readFile = readFile;
         this.decompress = decompress;
+        this.streamingAnalyzer = streamingAnalyzer;
+    }
+
+    // Bounded-memory analysis path for report/analyze/diff. The legacy readFromDirectory() above still
+    // returns full normalized outcome arrays for callers that explicitly need them (and for source
+    // compatibility), but CLI reporting never has to use that materializing path for a large mode.
+    public analyzeFromDirectory(stakeDir: string): Promise<StakeEngineStandaloneStreamingAnalysisResult> {
+        return this.streamingAnalyzer.analyzeFromDirectory(stakeDir);
     }
 
     public readFromDirectory(stakeDir: string): Promise<StakeEngineOutcomeSourceReadResult> {

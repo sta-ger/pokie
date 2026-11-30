@@ -1,6 +1,8 @@
 import {StakeEngineOutcomeSourceReader} from "../stakeengine/standalone/StakeEngineOutcomeSourceReader.js";
 import type {StakeEngineOutcomeSourceReading} from "../stakeengine/standalone/StakeEngineOutcomeSourceReading.js";
+import {isStakeEngineOutcomeSourceStreamingReading} from "../stakeengine/standalone/StakeEngineOutcomeSourceStreamingReading.js";
 import {StakeEngineStandaloneAnalyzer} from "../stakeengine/standalone/StakeEngineStandaloneAnalyzer.js";
+import type {StakeEngineStandaloneAnalysis} from "../stakeengine/standalone/StakeEngineStandaloneAnalysis.js";
 import {describeStakeEngineOutcomeSource} from "../stakeengine/standalone/describeStakeEngineOutcomeSource.js";
 import {readRecognizedStakeEngineManifest} from "../stakeengine/internal/readRecognizedStakeEngineInfo.js";
 import {isOutcomeLibraryGeneratorDiagnostics} from "../stakeengine/StakeEngineExportValidator.js";
@@ -11,6 +13,7 @@ import type {OutcomeLibraryFolderValidating} from "../weightedoutcome/folder/Out
 import {describeOutcomeLibraryFolderSource} from "../weightedoutcome/folder/describeOutcomeLibraryFolderSource.js";
 import type {OutcomeSourceProjectAnalyzing} from "./OutcomeSourceProjectAnalyzing.js";
 import type {OutcomeSourceProjectReport} from "./OutcomeSourceProjectReport.js";
+import type {ValidationIssue} from "../validation/ValidationIssue.js";
 import type {PokieProject} from "./PokieProject.js";
 import {describeRtpSanityWarning} from "../reporting/describeRtpSanityWarning.js";
 
@@ -39,8 +42,9 @@ function outcomeSourceWarnings(modes: readonly {
 // OutcomeLibraryFolderIndexModeEntry.analysis), never recomputed and never requiring a full outcomes-file
 // read, which is what keeps this analyzer honoring OutcomeLibraryFolderReading's own documented streaming
 // behavior even against a very large bundle. A Stake Engine outcome directory carries no such precomputed
-// analysis, so StakeEngineStandaloneAnalyzer must read every mode's own CSV/books first -- matching that
-// source's own "streaming: false" descriptor. Either source's own malformed/invalid content surfaces as this
+// analysis, so StakeEngineOutcomeSourceReader analyzes each mode's CSV/books one line at a time when its
+// streaming capability is available; the descriptor still says "streaming: false" because that path cannot
+// random-access one outcome without scanning. Either source's own malformed/invalid content surfaces as this
 // report's own `issues` (see OutcomeLibraryFolderValidating/StakeEngineOutcomeSourceReading -- neither ever
 // throws for a structurally malformed input), never a raw package-runtime error.
 //
@@ -106,12 +110,27 @@ export class OutcomeSourceProjectAnalyzer implements OutcomeSourceProjectAnalyzi
 
     private async analyzeStakeEngine(stakeDir: string): Promise<OutcomeSourceProjectReport> {
         const descriptor = describeStakeEngineOutcomeSource();
-        const result = await this.stakeEngineReader.readFromDirectory(stakeDir);
-        if (result.issues.some((issue) => issue.severity === "error")) {
-            return {rootPath: stakeDir, descriptor, issues: result.issues, modes: []};
+        let issues: readonly ValidationIssue[];
+        let analysis: StakeEngineStandaloneAnalysis;
+        if (isStakeEngineOutcomeSourceStreamingReading(this.stakeEngineReader)) {
+            // Default reader path: validate + reduce one book line at a time. This is the only difference
+            // from the legacy readFromDirectory + analyzer pair below; the emitted analysis/report shape is
+            // identical, and injected readers that only implement readFromDirectory keep working unchanged.
+            const result = await this.stakeEngineReader.analyzeFromDirectory(stakeDir);
+            issues = result.issues;
+            if (result.analysis === undefined) {
+                return {rootPath: stakeDir, descriptor, issues, modes: []};
+            }
+            analysis = result.analysis;
+        } else {
+            const result = await this.stakeEngineReader.readFromDirectory(stakeDir);
+            issues = result.issues;
+            if (result.issues.some((issue) => issue.severity === "error")) {
+                return {rootPath: stakeDir, descriptor, issues, modes: []};
+            }
+            analysis = this.stakeEngineAnalyzer.analyze(result);
         }
 
-        const analysis = this.stakeEngineAnalyzer.analyze(result);
         // A POKIE-produced Stake directory keeps exact/sampled coverage, source feature scope and library
         // provenance in pokie-info.json. The standalone reader deliberately ignores that file for its
         // external-format contract; the project report can still use it as additive provenance.
@@ -129,7 +148,7 @@ export class OutcomeSourceProjectAnalyzer implements OutcomeSourceProjectAnalyzi
         return {
             rootPath: stakeDir,
             descriptor,
-            issues: result.issues,
+            issues,
             modes,
             ...(warnings.length === 0 ? {} : {warnings}),
         };

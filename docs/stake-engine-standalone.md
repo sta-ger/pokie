@@ -68,6 +68,28 @@ directory has no reason to follow it. Whatever `index.json` itself names (subjec
 Issue codes are prefixed `stakeengine-standalone-*`, distinct from both `stakeengine-import-*` (with an info file)
 and `stakeengine-*`/`stakeengine-export-*` (export-side).
 
+## Bounded-memory analysis
+
+`StakeEngineOutcomeSourceReader` also implements `StakeEngineOutcomeSourceStreamingReading`:
+
+```ts
+const result = await new StakeEngineOutcomeSourceReader().analyzeFromDirectory("./some-stake-dir");
+if (result.analysis !== undefined) console.log(result.analysis.modes[0].rtp);
+```
+
+This path validates `index.json` with the same shared parser as `StakeEngineStandaloneValidator`, retains only
+the lookup CSV's `id -> (weight, payoutMultiplier)` map, and decompresses/reduces each books file one JSONL line
+at a time through the same `StakeEngineStandaloneModeAccumulator` the in-memory analyzer uses. It never constructs
+the per-mode `outcomes` array, so real 200,000-book modes that exceeded a 4 GiB heap through the materializing
+reader now complete in a 512 MiB heap. `pokie report` and the standalone analyze/diff pipeline feature-detect
+this capability; injected readers that only implement `readFromDirectory()` keep using the historical
+read -> analyze path unchanged. Manifest-bearing import validation stays on its own materializing path because it
+also reconstructs `RoundRecord`s and source hashes, which is a different contract from standalone analysis.
+
+The two paths share all parsing diagnostics and produce the same `StakeEngineStandaloneAnalysis` shape. Numeric
+moments are computed from exact payout buckets rather than per-outcome terms, so a last-bit floating-point
+difference is possible while every bucket weight/probability and event-category accounting remains exact.
+
 ## `isStakeEngineOutcomeDirectory`
 
 A cheap upfront classifier for a caller deciding which pipeline to run — checks only that `index.json` exists,

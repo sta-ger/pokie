@@ -120,10 +120,14 @@ books.
    string length, so `pokie report` failed with `Cannot create a string longer than 0x1fffffe8
    characters`. Fixed by slicing the decompressed buffer per line
    (`src/stakeengine/standalone/StakeEngineOutcomeSourceReader.ts`); `pokie report` now reads the
-   full 1,000,000-book original base directory (0 issues, RTP 96.25756%, max 1383x) and a
-   100,000-book-per-mode subset of the extras artifact (0 issues). The standalone reader still
-   loads every mode's books into memory, so the full 1,100,000-book extras artifact is validated
-   by the streaming comparison rather than by `pokie report` at the default heap.
+   full 1,000,000-book original base directory (0 issues, RTP 96.25756%, max 1383x).
+   The reader also gained `analyzeFromDirectory()`, a bounded-memory path that validates and
+   reduces each books file one JSONL line at a time. `pokie report` and the standalone
+   analyze/diff pipeline use it automatically. The full original 1,000,000-book
+   `collector_boost` mode (615 MB compressed) now completes with
+   `NODE_OPTIONS=--max-old-space-size=512` in about 3.5 minutes, 0 issues, RTP 96.19863%, max
+   5150x. The legacy `readFromDirectory()` still materializes outcomes by design for callers
+   that explicitly need them.
 3. **Added**: POKIE's default `StakeEngineBookLine` remains the minimal
    `{id, events, payoutMultiplier}`, but both Stake exporters now expose
    `withBookLineExtrasProjector(...)`. This example uses it to emit the original
@@ -139,9 +143,12 @@ books.
 - File names differ (`lookUpTable_<mode>_0.csv` vs `lookup_<mode>.csv`); both are valid because
   `index.json` names them.
 - JSON key order differs because POKIE writes canonical JSON; object key order is not semantic.
-- POKIE has no exact enumeration strategy for Hold&Win, so this port's artifact is a seeded sample
-  (500,000 base books and 200,000 books per buy mode) rather than an exact outcome space. The exact
-  line/entry pieces are reported separately. The original artifact has 1,000,000 books per mode.
+- Exact enumeration is a game-level decision, not an engine-wide guarantee: POKIE exposes
+  `PokieGame.createExactEnumerationSession` for packages with a finite deterministic space, but this
+  game's Hold&Win feature draws respin/coin randomness on top of the entry stops, so the port's artifact
+  is a seeded sample (500,000 base books and 200,000 books per buy mode) rather than an exact outcome
+  space. The exact line/entry pieces are reported separately. The original artifact has 1,000,000 books
+  per mode.
 - POKIE's `OutcomeLibraryFolderWriter` requires canonical (code-point) ascending ids. The port uses
   a fixed 7-digit offset (`1000000`+) so numeric and lexical order agree without leading zeros.
 - Key order differs because POKIE's canonical JSON serializer sorts object keys; JSON object order

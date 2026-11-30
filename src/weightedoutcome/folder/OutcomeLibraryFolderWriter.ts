@@ -4,6 +4,7 @@ import path from "path";
 import {capturePublishDirectoryOwnership, preflightAtomicDirectoryPublication, publishDirectoryAtomically, removePublishedDirectoryIfOwned, withPublishedDirectoryOwnership} from "../../stakeengine/internal/publishDirectoryAtomically.js";
 import type {ValidationIssue} from "../../validation/ValidationIssue.js";
 import {WEIGHTED_OUTCOME_LIBRARY_SCHEMA_VERSION} from "../WeightedOutcomeLibrary.js";
+import {compareIds} from "../internal/compareIds.js";
 import {computeOnlineWeightedOutcomeLibraryAnalysis} from "./internal/computeOnlineWeightedOutcomeLibraryAnalysis.js";
 import {streamModeOutcomesToTempFile} from "./internal/streamModeOutcomesToTempFile.js";
 import {OUTCOME_LIBRARY_FOLDER_INDEX_SCHEMA_VERSION, type OutcomeLibraryFolderIndex, type OutcomeLibraryFolderIndexModeEntry} from "./OutcomeLibraryFolderIndex.js";
@@ -95,8 +96,26 @@ export class OutcomeLibraryFolderWriter<T extends string | number = string> impl
         options?: OutcomeLibraryFolderWriteOptions,
     ): Promise<OutcomeLibraryFolderWriteResult> {
         assertNotCancelled(options);
-        const upfrontIssues = this.validator.validate(modes);
-        const supplementalFiles = validateSupplementalFiles(options?.supplementalFiles, modes, upfrontIssues);
+        const orderIssues: ValidationIssue[] = [];
+        const normalizedModes = options?.sortOutcomesByCanonicalId === true
+            ? modes.map((mode) => {
+                if (!Array.isArray(mode.outcomes)) {
+                    orderIssues.push({
+                        code: "outcome-library-folder-write-sort-requires-array",
+                        severity: "error",
+                        message: `mode "${mode.modeName}": sortOutcomesByCanonicalId requires an in-memory outcomes array; a streaming iterable must already arrive in canonical id order.`,
+                        details: {modeName: mode.modeName},
+                    });
+                    return mode;
+                }
+                return {
+                    ...mode,
+                    outcomes: [...mode.outcomes].sort((left, right) => compareIds(String(left.id), String(right.id))),
+                };
+            })
+            : modes;
+        const upfrontIssues = [...orderIssues, ...this.validator.validate(normalizedModes)];
+        const supplementalFiles = validateSupplementalFiles(options?.supplementalFiles, normalizedModes, upfrontIssues);
         if (upfrontIssues.some((issue) => issue.severity === "error")) {
             return {outDir, files: [], index: undefined, issues: upfrontIssues};
         }
@@ -127,7 +146,7 @@ export class OutcomeLibraryFolderWriter<T extends string | number = string> impl
             const stagedModes: StagedMode[] = [];
             let announcedWriting = false;
 
-            for (const mode of modes) {
+            for (const mode of normalizedModes) {
                 assertNotCancelled(options);
                 const schemaVersion = mode.schemaVersion ?? WEIGHTED_OUTCOME_LIBRARY_SCHEMA_VERSION;
                 if (schemaVersion !== WEIGHTED_OUTCOME_LIBRARY_SCHEMA_VERSION) {

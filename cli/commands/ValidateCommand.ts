@@ -447,7 +447,7 @@ export class ValidateCommand implements CliCommandHandling {
     private async validateStakeEngineExport(stakeDir: string): Promise<ValidateReport> {
         try {
             if (recognizesNativeStakeTuningManifest(stakeDir)) {
-                const result = await new StakeEngineOutcomeSourceReader().readFromDirectory(stakeDir);
+                const result = await new StakeEngineOutcomeSourceReader().analyzeFromDirectory(stakeDir);
                 return this.reportFromIssues(stakeDir, "stake-engine", result.issues);
             }
             const result = await this.stakeEngineImporter.importFromDirectory(stakeDir);

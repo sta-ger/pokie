@@ -53,6 +53,13 @@ export type OutcomeLibraryFolderWriteOptions = {
     readonly indexModeOrder?: readonly string[];
     readonly supplementalFiles?: readonly OutcomeLibraryFolderSupplementalFile[];
     readonly generatedBy?: string;
+    /**
+     * Sorts each mode's in-memory `outcomes` array by the canonical (code-point) id order before
+     * validation/writing. Streaming iterables still have to arrive already sorted because buffering them
+     * would defeat the writer's bounded-memory contract; supplying a non-array together with this option
+     * produces a blocking diagnostic instead of silently ignoring the request.
+     */
+    readonly sortOutcomesByCanonicalId?: boolean;
 };
 
 export class OutcomeLibraryFolderWriteCancelledError extends Error {

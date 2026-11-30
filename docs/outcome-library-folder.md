@@ -357,10 +357,12 @@ import {
 } from "@fromstan/pokie";
 
 // "outcomes" can be a plain array or a genuine AsyncIterable (e.g. an async generator reading from a database
-// cursor or a JSONL file) — consumed exactly once, streamed straight to disk.
+// cursor or a JSONL file) — consumed exactly once, streamed straight to disk. Streaming sources must already
+// arrive in canonical id order; an in-memory array can opt into the writer sorting it for you.
 await new OutcomeLibraryFolderWriter(pokieVersion).writeToDirectory(
  [{modeName: "base", libraryId: "base-lib", outcomes}],
  "./library",
+ {sortOutcomesByCanonicalId: Array.isArray(outcomes)},
 );
 
 const reader = new OutcomeLibraryFolderReader();

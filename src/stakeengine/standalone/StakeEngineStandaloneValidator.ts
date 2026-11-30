@@ -1,22 +1,13 @@
 import type {ValidationIssue} from "../../validation/ValidationIssue.js";
-import {parseStakeEngineOutcomeId} from "../internal/parseStakeEngineOutcomeId.js";
-import {resolveSafeStakeEngineFilePath} from "../internal/resolveSafeStakeEngineFilePath.js";
 import type {StakeEngineStandaloneBookLineResult, StakeEngineStandaloneBundle, StakeEngineStandaloneModeFiles} from "./StakeEngineStandaloneBundle.js";
 import type {StakeEngineStandaloneValidating} from "./StakeEngineStandaloneValidating.js";
-
-type ParsedIndexMode = {readonly name: string; readonly cost: number; readonly events: string; readonly weights: string};
-type ParsedCsvRow = {readonly id: number; readonly weight: bigint; readonly payoutMultiplier: number};
-type ParsedBookLine = {readonly id: number; readonly payoutMultiplier: number};
-
-const MODE_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
-
-function isFinitePositiveNumber(value: unknown): value is number {
-    return typeof value === "number" && Number.isFinite(value) && value > 0;
-}
-
-function isSafeNonNegativeInteger(value: unknown): value is number {
-    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
+import {
+    parseStakeEngineStandaloneBookLine,
+    parseStakeEngineStandaloneCsvLine,
+    parseStakeEngineStandaloneIndex,
+    type StakeEngineStandaloneParsedBookLine,
+    type StakeEngineStandaloneParsedCsvRow,
+} from "./internal/StakeEngineStandaloneParsing.js";
 
 // Validates a whole candidate Stake Engine outcome directory -- assembled into a StakeEngineStandaloneBundle by
 // StakeEngineOutcomeSourceReader (the only place that touches the filesystem) -- with no pokie-info.json
@@ -56,7 +47,7 @@ export class StakeEngineStandaloneValidator implements StakeEngineStandaloneVali
             return issues;
         }
 
-        const index = this.parseIndex(bundle.stakeDir, bundle.index.value, issues);
+        const index = parseStakeEngineStandaloneIndex(bundle.stakeDir, bundle.index.value, issues);
         if (index === undefined) {
             return issues;
         }
@@ -164,322 +155,37 @@ export class StakeEngineStandaloneValidator implements StakeEngineStandaloneVali
         }
     }
 
-    private parseCsvRows(modeName: string, csvLines: readonly string[], issues: ValidationIssue[]): ParsedCsvRow[] | undefined {
-        const rows: ParsedCsvRow[] = [];
+    private parseCsvRows(modeName: string, csvLines: readonly string[], issues: ValidationIssue[]): StakeEngineStandaloneParsedCsvRow[] | undefined {
+        const rows: StakeEngineStandaloneParsedCsvRow[] = [];
         const seenIds = new Set<number>();
         let sawError = false;
 
         csvLines.forEach((line, position) => {
-            const fields = line.split(",");
-            if (fields.length !== 3) {
-                issues.push({
-                    code: "stakeengine-standalone-csv-malformed-row",
-                    severity: "error",
-                    message: `mode "${modeName}": lookup CSV row ${position} ("${line}") must contain exactly 3 comma-separated fields: id, weight, payoutMultiplier.`,
-                    details: {modeName, position},
-                });
+            const row = parseStakeEngineStandaloneCsvLine(modeName, line, position, seenIds, issues);
+            if (row === undefined) {
                 sawError = true;
                 return;
             }
-
-            const [idField, weightField, payoutMultiplierField] = fields;
-            const id = parseStakeEngineOutcomeId(idField);
-            if (id === undefined) {
-                issues.push({
-                    code: "stakeengine-standalone-outcome-id-not-integer",
-                    severity: "error",
-                    message: `mode "${modeName}": lookup CSV row ${position}'s id ("${idField}") is not a canonical non-negative safe integer string (0 through 9007199254740991).`,
-                    details: {modeName, position},
-                });
-                sawError = true;
-                return;
-            }
-            if (seenIds.has(id)) {
-                issues.push({
-                    code: "stakeengine-standalone-duplicate-csv-id",
-                    severity: "error",
-                    message: `mode "${modeName}": outcome id ${id} appears more than once in the lookup CSV.`,
-                    details: {modeName, id},
-                });
-                sawError = true;
-                return;
-            }
-            seenIds.add(id);
-
-            const weight = (/^\d+$/).test(weightField) ? BigInt(weightField) : BigInt(0);
-            if (weight <= BigInt(0) || weight > BigInt("18446744073709551615")) {
-                issues.push({
-                    code: "stakeengine-standalone-outcome-weight-not-positive-integer",
-                    severity: "error",
-                    message: `mode "${modeName}": outcome ${id}'s weight (${weightField}) is not a positive uint64 integer.`,
-                    details: {modeName, id},
-                });
-                sawError = true;
-                return;
-            }
-
-            const payoutMultiplier = Number(payoutMultiplierField);
-            if (!(/^\d+$/).test(payoutMultiplierField) || !isSafeNonNegativeInteger(payoutMultiplier)) {
-                issues.push({
-                    code: "stakeengine-standalone-outcome-payout-multiplier-not-safe-integer",
-                    severity: "error",
-                    message: `mode "${modeName}": outcome ${id}'s lookup CSV payoutMultiplier (${payoutMultiplierField}) is not a non-negative safe integer.`,
-                    details: {modeName, id},
-                });
-                sawError = true;
-                return;
-            }
-
-            rows.push({id, weight, payoutMultiplier});
+            rows.push(row);
         });
 
         return sawError ? undefined : rows;
     }
 
-    private parseBookLines(modeName: string, bookLines: readonly StakeEngineStandaloneBookLineResult[], issues: ValidationIssue[]): ParsedBookLine[] | undefined {
-        const lines: ParsedBookLine[] = [];
+    private parseBookLines(modeName: string, bookLines: readonly StakeEngineStandaloneBookLineResult[], issues: ValidationIssue[]): StakeEngineStandaloneParsedBookLine[] | undefined {
+        const lines: StakeEngineStandaloneParsedBookLine[] = [];
         const seenIds = new Set<number>();
         let sawError = false;
 
         bookLines.forEach((lineResult, position) => {
-            if (lineResult.status === "invalid") {
-                issues.push({
-                    code: "stakeengine-standalone-books-invalid-json-line",
-                    severity: "error",
-                    message: `mode "${modeName}": books line ${position} is not valid JSON: ${lineResult.error}`,
-                    details: {modeName, position},
-                });
+            const line = parseStakeEngineStandaloneBookLine(modeName, lineResult, position, seenIds, issues);
+            if (line === undefined) {
                 sawError = true;
                 return;
             }
-
-            const rawLine = lineResult.value;
-            if (
-                typeof rawLine !== "object" ||
-                rawLine === null ||
-                typeof (rawLine as {id?: unknown}).id !== "number" ||
-                !Array.isArray((rawLine as {events?: unknown}).events) ||
-                typeof (rawLine as {payoutMultiplier?: unknown}).payoutMultiplier !== "number"
-            ) {
-                issues.push({
-                    code: "stakeengine-standalone-books-malformed-line",
-                    severity: "error",
-                    message: `mode "${modeName}": books line ${position} is not {"id": number, "events": array, "payoutMultiplier": number}.`,
-                    details: {modeName, position},
-                });
-                sawError = true;
-                return;
-            }
-
-            const {id, payoutMultiplier, events} = rawLine as {id: number; payoutMultiplier: number; events: readonly unknown[]};
-            if (!this.validateEvents(modeName, position, events, issues)) {
-                sawError = true;
-                return;
-            }
-            if (!isSafeNonNegativeInteger(id)) {
-                issues.push({
-                    code: "stakeengine-standalone-outcome-id-not-integer",
-                    severity: "error",
-                    message: `mode "${modeName}": books line ${position}'s id (${id}) is not a non-negative safe integer.`,
-                    details: {modeName, position},
-                });
-                sawError = true;
-                return;
-            }
-            if (seenIds.has(id)) {
-                issues.push({
-                    code: "stakeengine-standalone-duplicate-book-id",
-                    severity: "error",
-                    message: `mode "${modeName}": outcome id ${id} appears more than once in books.`,
-                    details: {modeName, id},
-                });
-                sawError = true;
-                return;
-            }
-            seenIds.add(id);
-
-            if (!isSafeNonNegativeInteger(payoutMultiplier)) {
-                issues.push({
-                    code: "stakeengine-standalone-outcome-payout-multiplier-not-safe-integer",
-                    severity: "error",
-                    message: `mode "${modeName}": outcome ${id}'s books payoutMultiplier (${payoutMultiplier}) is not a non-negative safe integer.`,
-                    details: {modeName, id},
-                });
-                sawError = true;
-                return;
-            }
-
-            lines.push({id, payoutMultiplier});
+            lines.push(line);
         });
 
         return sawError ? undefined : lines;
-    }
-
-    // Every element of a books line's "events" array must be a StakeEngineEvent-shaped object -- a non-null,
-    // non-array object carrying a string "type" and a numeric "index" -- since StakeEngineStandaloneAnalyzer feeds
-    // each one straight into a StakeEngineEventClassifying (the default classifier reads event.type unconditionally
-    // and would throw on null/primitive/array). Rejecting these here, with the offending events[position] pinned in
-    // the diagnostic, is what lets the reader trust its own {status:"ok"} events cast and keeps classification safe.
-    private validateEvents(modeName: string, position: number, events: readonly unknown[], issues: ValidationIssue[]): boolean {
-        let sawError = false;
-        events.forEach((event, eventIndex) => {
-            if (
-                typeof event !== "object" ||
-                event === null ||
-                Array.isArray(event) ||
-                typeof (event as {type?: unknown}).type !== "string" ||
-                typeof (event as {index?: unknown}).index !== "number"
-            ) {
-                issues.push({
-                    code: "stakeengine-standalone-books-malformed-event",
-                    severity: "error",
-                    message: `mode "${modeName}": books line ${position}'s events[${eventIndex}] (${JSON.stringify(event)}) is not a valid event object {"index": number, "type": string}.`,
-                    details: {modeName, position, eventIndex},
-                });
-                sawError = true;
-            }
-        });
-        return !sawError;
-    }
-
-    private validateModeName(modeName: unknown, position: number, seenNames: Map<string, string>, issues: ValidationIssue[]): boolean {
-        if (typeof modeName !== "string" || modeName.trim().length === 0 || !MODE_NAME_PATTERN.test(modeName)) {
-            issues.push({
-                code: "stakeengine-standalone-mode-name-invalid",
-                severity: "error",
-                message: `index.json modes[${position}] has an invalid name (${JSON.stringify(modeName)}); must be a non-empty string matching [A-Za-z0-9_-]+.`,
-                details: {position, modeName},
-            });
-            return false;
-        }
-
-        const lowerName = modeName.toLowerCase();
-        const existing = seenNames.get(lowerName);
-        if (existing === undefined) {
-            seenNames.set(lowerName, modeName);
-            return true;
-        }
-
-        if (existing === modeName) {
-            issues.push({
-                code: "stakeengine-standalone-duplicate-mode-name",
-                severity: "error",
-                message: `index.json has more than one mode named "${modeName}".`,
-                details: {modeName},
-            });
-        } else {
-            issues.push({
-                code: "stakeengine-standalone-mode-name-case-collision",
-                severity: "error",
-                message: `index.json has modeNames "${modeName}" and "${existing}", which differ only in case and would collide on a case-insensitive filesystem.`,
-                details: {modeName, collidesWith: existing},
-            });
-        }
-        return false;
-    }
-
-    // Path-safety only -- unlike StakeEngineImportValidator's own validateModeFilename, this never requires a
-    // mode's own "events"/"weights" filename to match a "books_<name>.jsonl.zst"/"lookup_<name>.csv" naming
-    // convention: that's "pokie stakeengine export"'s own convention, not part of Stake's actual schema, and a
-    // genuinely foreign directory has no reason to follow it. Two modes resolving to the exact same file is still
-    // flagged (by resolved absolute path, not by raw filename string) -- a real, security-relevant collision
-    // regardless of naming convention.
-    private validateModeFilename(
-        stakeDir: string,
-        modeName: string,
-        field: "events" | "weights",
-        fileName: unknown,
-        seenPaths: Map<string, {modeName: string; field: "events" | "weights"}>,
-        issues: ValidationIssue[],
-    ): boolean {
-        if (typeof fileName !== "string" || fileName.trim().length === 0) {
-            issues.push({
-                code: "stakeengine-standalone-mode-filename-unsafe",
-                severity: "error",
-                message: `mode "${modeName}"'s "${field}" filename (${JSON.stringify(fileName)}) must be a non-empty string.`,
-                details: {modeName, field},
-            });
-            return false;
-        }
-
-        const resolvedPath = resolveSafeStakeEngineFilePath(stakeDir, fileName);
-        if (resolvedPath === undefined) {
-            issues.push({
-                code: "stakeengine-standalone-mode-filename-unsafe",
-                severity: "error",
-                message: `mode "${modeName}"'s "${field}" filename (${JSON.stringify(fileName)}) is not a safe filename -- absolute paths, ".."/nested paths, and anything resolving outside the directory are refused.`,
-                details: {modeName, field},
-            });
-            return false;
-        }
-
-        const key = resolvedPath.toLowerCase();
-        const existing = seenPaths.get(key);
-        if (existing !== undefined) {
-            issues.push({
-                code: "stakeengine-standalone-filename-reused",
-                severity: "error",
-                message: `"${fileName}" is used by more than one mode/field: mode "${existing.modeName}"'s "${existing.field}", and mode "${modeName}"'s "${field}".`,
-                details: {fileName, modeName, field, reusedFrom: existing.modeName},
-            });
-            return false;
-        }
-        seenPaths.set(key, {modeName, field});
-        return true;
-    }
-
-    private parseIndex(stakeDir: string, rawIndex: unknown, issues: ValidationIssue[]): ParsedIndexMode[] | undefined {
-        if (typeof rawIndex !== "object" || rawIndex === null || !Array.isArray((rawIndex as {modes?: unknown}).modes)) {
-            issues.push({code: "stakeengine-standalone-index-malformed", severity: "error", message: 'index.json must be {"modes": [...]}.'});
-            return undefined;
-        }
-
-        const rawModes = (rawIndex as {modes: unknown[]}).modes;
-        if (rawModes.length === 0) {
-            issues.push({code: "stakeengine-standalone-index-malformed", severity: "error", message: "index.json's modes array must not be empty."});
-            return undefined;
-        }
-
-        const seenNames = new Map<string, string>();
-        const seenPaths = new Map<string, {modeName: string; field: "events" | "weights"}>();
-        const modes: ParsedIndexMode[] = [];
-        let sawError = false;
-
-        rawModes.forEach((rawMode, position) => {
-            if (typeof rawMode !== "object" || rawMode === null) {
-                issues.push({code: "stakeengine-standalone-index-malformed", severity: "error", message: `index.json modes[${position}] must be an object.`, details: {position}});
-                sawError = true;
-                return;
-            }
-
-            const mode = rawMode as {name?: unknown; cost?: unknown; events?: unknown; weights?: unknown};
-            if (!this.validateModeName(mode.name, position, seenNames, issues)) {
-                sawError = true;
-                return;
-            }
-            const modeName = mode.name as string;
-
-            if (!isFinitePositiveNumber(mode.cost)) {
-                issues.push({
-                    code: "stakeengine-standalone-mode-cost-invalid",
-                    severity: "error",
-                    message: `mode "${modeName}": index.json's cost (${JSON.stringify(mode.cost)}) must be a finite number > 0.`,
-                    details: {modeName},
-                });
-                sawError = true;
-                return;
-            }
-
-            const eventsOk = this.validateModeFilename(stakeDir, modeName, "events", mode.events, seenPaths, issues);
-            const weightsOk = this.validateModeFilename(stakeDir, modeName, "weights", mode.weights, seenPaths, issues);
-            if (!eventsOk || !weightsOk) {
-                sawError = true;
-                return;
-            }
-
-            modes.push({name: modeName, cost: mode.cost as number, events: mode.events as string, weights: mode.weights as string});
-        });
-
-        return sawError ? undefined : modes;
     }
 }

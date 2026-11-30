@@ -809,6 +809,7 @@ export * from "./stakeengine/standalone/StakeEngineOutcomeRecord.js";
 export * from "./stakeengine/standalone/StakeEngineOutcomeSourceReadResult.js";
 export * from "./stakeengine/standalone/StakeEngineOutcomeSourceReader.js";
 export * from "./stakeengine/standalone/StakeEngineOutcomeSourceReading.js";
+export * from "./stakeengine/standalone/StakeEngineOutcomeSourceStreamingReading.js";
 export * from "./stakeengine/standalone/StakeEngineStandaloneAnalysis.js";
 export * from "./stakeengine/standalone/StakeEngineStandaloneAnalysisDiff.js";
 export * from "./stakeengine/standalone/StakeEngineStandaloneAnalysisDiffer.js";
@@ -816,6 +817,7 @@ export * from "./stakeengine/standalone/StakeEngineStandaloneAnalysisDiffing.js"
 export * from "./stakeengine/standalone/StakeEngineStandaloneAnalyzer.js";
 export * from "./stakeengine/standalone/StakeEngineStandaloneBundle.js";
 export * from "./stakeengine/standalone/StakeEngineStandaloneMode.js";
+export * from "./stakeengine/standalone/StakeEngineStandaloneStreamingAnalyzer.js";
 export * from "./stakeengine/standalone/StakeEngineStandaloneValidating.js";
 export * from "./stakeengine/standalone/StakeEngineStandaloneValidator.js";
 export * from "./stakeengine/standalone/StakeEngineStandardEventClassifier.js";

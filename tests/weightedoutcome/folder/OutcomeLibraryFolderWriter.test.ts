@@ -116,6 +116,33 @@ describe("OutcomeLibraryFolderWriter", () => {
         }
     });
 
+    it("optionally sorts in-memory outcome arrays into canonical id order before writing", async () => {
+        const base = buildOutcomeLibraryFolderModeInput("base", "base-lib");
+        const reversed = [...(base.outcomes as WeightedOutcomeInput[])].reverse();
+
+        const result = await new OutcomeLibraryFolderWriter("1.3.0").writeToDirectory(
+            [{...base, outcomes: reversed}],
+            outDir,
+            {sortOutcomesByCanonicalId: true},
+        );
+
+        expect(result.issues).toEqual([]);
+        const index = JSON.parse(fs.readFileSync(path.join(outDir, "index_base.json"), "utf-8")) as OutcomeLibraryFolderModeIndex;
+        expect(index.entries.map((entry) => entry.id)).toEqual(["0", "1", "2", "3", "4"]);
+    });
+
+    it("refuses to pretend it can sort a streaming outcome iterable", async () => {
+        const base = buildOutcomeLibraryFolderModeInput("base", "base-lib");
+        const result = await new OutcomeLibraryFolderWriter("1.3.0").writeToDirectory(
+            [{...base, outcomes: asyncOutcomes(base.outcomes as WeightedOutcomeInput[])}],
+            outDir,
+            {sortOutcomesByCanonicalId: true},
+        );
+
+        expect(result.files).toEqual([]);
+        expect(result.issues).toContainEqual(expect.objectContaining({code: "outcome-library-folder-write-sort-requires-array", severity: "error"}));
+    });
+
     it("reports one forward-only writer lifecycle for every mode with stage-local progress", async () => {
         const stages: string[] = [];
         const progress: {message: string; completed: bigint; total?: bigint; unit?: string}[] = [];

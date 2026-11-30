@@ -83,9 +83,14 @@ Mean feature win (original / POKIE artifact / POKIE model):
 2. `StakeEngineOutcomeSourceReader` converted a whole decompressed books file to one JS string,
    hitting Node's ~512 MiB string limit on real 1,000,000-book modes. Fixed by decoding per line;
    `pokie report` now reads the full original base directory (1,000,000 books, 0 issues, RTP
-   96.25756%, max 1383x) and a 100,000-book-per-mode subset of the extras artifact (0 issues).
-   The standalone reader still loads all modes/books into memory; the full 1.1M extras artifact is
-   validated by the streaming comparison rather than by `pokie report` at the default heap.
+   96.25756%, max 1383x).
+   A follow-up bounded-memory path (`StakeEngineOutcomeSourceReader.analyzeFromDirectory()`)
+   validates and reduces each books file one JSONL line at a time. The full original
+   1,000,000-book `collector_boost` mode (615 MB compressed) completes with a 512 MiB heap — the
+   path that previously aborted with OOM at 4 GiB — in about 3.5 minutes, 0 issues, RTP 96.19863%,
+   max 5150x. `pokie report` and the standalone analyze/diff pipeline use this path automatically;
+   `readFromDirectory()` remains the explicit materializing API for callers that need every outcome
+   object, and manifest-bearing import validation keeps its own materializing contract.
 3. **Added** an optional `withBookLineExtrasProjector(...)` hook to both Stake exporters. POKIE's
    default book line stays minimal, while this example uses the hook to emit the original
    `criteria`/`baseGameWins`/`freeGameWins`/`state` top-level fields.
@@ -101,8 +106,10 @@ Mean feature win (original / POKIE artifact / POKIE model):
   collectors, a side Grand bank or per-mode respin distributions; `BlueprintStakeOutcomeLibraryWorkflow`
   rejects `mechanics.holdAndWin` for Stake projection. The port uses POKIE's public line kernel,
   RoundRecord/library and exporter APIs instead.
-- POKIE has no exact enumeration strategy for Hold&Win, so the artifact is a seeded sample. The
-  exact line/entry/trigger pieces are enumerated exactly and reported above.
+- Exact enumeration is game-level: POKIE exposes `PokieGame.createExactEnumerationSession` for packages
+  with a finite deterministic space, but this Hold&Win feature adds respin/coin randomness on top of the
+  entry stops. The artifact is therefore a seeded sample; the exact line/entry/trigger pieces are
+  enumerated exactly and reported above.
 - The source's base RTP target (96.2%, cap 96.7%) is lower than the exact line + 1M-feature model
   estimate (97.04%); the original 1M-book sample (96.26%) is within ~1σ of the model. The current
   `game_calculations.py` SHA differs from the revision named in the spec, so the artifact may predate

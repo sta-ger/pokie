@@ -21,7 +21,7 @@ import {
     StakeEngineImportWriting,
     StakeEngineOutcomeSourceReader,
     StakeEngineOutcomeSourceReading,
-    StakeEngineOutcomeSourceReadResult,
+    isStakeEngineOutcomeSourceStreamingReading,
     StakeEngineStandaloneAnalysis,
     StakeEngineStandaloneAnalysisDiff,
     StakeEngineStandaloneAnalysisDiffer,
@@ -652,10 +652,9 @@ export class StakeEngineCommand implements CliCommandHandling {
     // contains, printing/writing the same machine-readable JSON shape ValidateCommand/SimCommand already use
     // ("--format json"/"--out <file>").
     private async runAnalyze(options: AnalyzeOptions): Promise<number> {
-        const readResult = await this.outcomeSourceReader.readFromDirectory(options.stakeDir);
-        const errors = readResult.issues.filter((issue) => issue.severity === "error");
-        const analysis = errors.length === 0 ? this.standaloneAnalyzer.analyze(readResult) : undefined;
-        const report: AnalyzeReport = {stakeDir: options.stakeDir, issues: [...readResult.issues], analysis};
+        const result = await this.analyzeStandaloneSource(options.stakeDir);
+        const errors = result.issues.filter((issue) => issue.severity === "error");
+        const report: AnalyzeReport = {stakeDir: options.stakeDir, issues: [...result.issues], analysis: result.analysis};
 
         if (options.out) {
             this.writeAnalyzeFile(options.out, JSON.stringify(report, null, 4));
@@ -673,6 +672,22 @@ export class StakeEngineCommand implements CliCommandHandling {
         return errors.length === 0 ? 0 : 1;
     }
 
+    // One source of truth for the analyze/diff read path: the default reader's streaming capability is used
+    // whenever present, otherwise the historical full-read + analyzer pair remains the fallback (including for
+    // injected test doubles). Sequential calls in runDiff deliberately bound memory to one side at a time.
+    private async analyzeStandaloneSource(stakeDir: string): Promise<{issues: readonly ValidationIssue[]; analysis: StakeEngineStandaloneAnalysis | undefined}> {
+        if (isStakeEngineOutcomeSourceStreamingReading(this.outcomeSourceReader)) {
+            const result = await this.outcomeSourceReader.analyzeFromDirectory(stakeDir);
+            return {issues: result.issues, analysis: result.analysis};
+        }
+        const readResult = await this.outcomeSourceReader.readFromDirectory(stakeDir);
+        const errors = readResult.issues.filter((issue) => issue.severity === "error");
+        return {
+            issues: readResult.issues,
+            analysis: errors.length === 0 ? this.standaloneAnalyzer.analyze(readResult) : undefined,
+        };
+    }
+
     // Standalone counterpart to DiffCommand's "pokie diff", for a pair of Stake Engine outcome directories rather
     // than a pair of pokie sim reports: reads+analyzes each side (the same read -> analyze pipeline runAnalyze
     // uses) and hands both StakeEngineStandaloneAnalysis results to StakeEngineStandaloneAnalysisDiffer. Never
@@ -683,15 +698,13 @@ export class StakeEngineCommand implements CliCommandHandling {
     // computes, where "same modeName"/"same category" *is* a stable, meaningful identity.
     private async runDiff(options: DiffOptions): Promise<number> {
         this.preflightDiffOutput(options);
-        const [leftRead, rightRead]: [StakeEngineOutcomeSourceReadResult, StakeEngineOutcomeSourceReadResult] = await Promise.all([
-            this.outcomeSourceReader.readFromDirectory(options.leftStakeDir),
-            this.outcomeSourceReader.readFromDirectory(options.rightStakeDir),
-        ]);
+        const leftRead = await this.analyzeStandaloneSource(options.leftStakeDir);
+        const rightRead = await this.analyzeStandaloneSource(options.rightStakeDir);
         const leftErrors = leftRead.issues.filter((issue) => issue.severity === "error");
         const rightErrors = rightRead.issues.filter((issue) => issue.severity === "error");
         const diff =
-            leftErrors.length === 0 && rightErrors.length === 0
-                ? this.standaloneAnalysisDiffer.diff(this.standaloneAnalyzer.analyze(leftRead), this.standaloneAnalyzer.analyze(rightRead))
+            leftErrors.length === 0 && rightErrors.length === 0 && leftRead.analysis !== undefined && rightRead.analysis !== undefined
+                ? this.standaloneAnalysisDiffer.diff(leftRead.analysis, rightRead.analysis)
                 : undefined;
 
         const report: DiffReport = {
