@@ -3,21 +3,27 @@
 # CLI
 
 `pokie` ships a CLI alongside the library for creating and operating on [game packages](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md).
-`npx --package @fromstan/pokie-cli pokie` starts the local Studio server and opens **global Studio Home** in your browser, even when launched
+Install it in the project where you use it:
+
+```bash
+npm install @fromstan/pokie-cli
+```
+
+`npx pokie` starts the local Studio server and opens **global Studio Home** in your browser, even when launched
 inside a game project. Choose a project explicitly to open its dashboard instead. For command-line help without
-starting a server, use `npx --package @fromstan/pokie-cli pokie --help`.
+starting a server, use `npx pokie --help`.
 
 ```
-npx --package @fromstan/pokie-cli pokie # Studio Home
-npx --package @fromstan/pokie-cli pokie . # Studio for the current project
-npx --package @fromstan/pokie-cli pokie ./my-game # Studio for a specified project
-npx --package @fromstan/pokie-cli pokie --help # CLI help; no server
-npx --package @fromstan/pokie-cli pokie --version # Installed version; no server
+npx pokie # Studio Home
+npx pokie . # Studio for the current project
+npx pokie ./my-game # Studio for a specified project
+npx pokie --help # CLI help; no server
+npx pokie --version # Installed version; no server
 ```
 
-Use `npx --package @fromstan/pokie-cli pokie init <directory>` when you want a prepared game package immediately. Use `npx --package @fromstan/pokie-cli pokie create <name>`
+Use `npx pokie init <directory>` when you want a prepared game package immediately. Use `npx pokie create <name>`
 from an interactive terminal to design an editable Blueprint Project, or add `--blank` / `--random` for a
-non-interactive blueprint. Run `npx --package @fromstan/pokie-cli pokie <command> --help` before a workflow for its required arguments and
+non-interactive blueprint. Run `npx pokie <command> --help` before a workflow for its required arguments and
 options.
 
 **Terminology.** A **Game design** (also called a **Blueprint**, or Game Blueprint in older output) is the
@@ -30,12 +36,12 @@ the same three objects described in the [seven-object model](https://github.com/
 WASM is a normal POKIE output format. Build a portable, self-describing component from a Blueprint (or a PAR workbook through its model-preserving import):
 
 ```sh
-npx --package @fromstan/pokie-cli pokie build slot.blueprint.json --target wasm --out game.wasm
-npx --package @fromstan/pokie-cli pokie game.wasm # open its Studio Project (browser Worker execution)
-npx --package @fromstan/pokie-cli pokie validate game.wasm
-npx --package @fromstan/pokie-cli pokie run game.wasm --seed demo
-npx --package @fromstan/pokie-cli pokie sim game.wasm --rounds 6 --workers 1 --seed demo --format json
-npx --package @fromstan/pokie-cli pokie replay game.wasm --round 6 --seed demo
+npx pokie build slot.blueprint.json --target wasm --out game.wasm
+npx pokie game.wasm # open its Studio Project (browser Worker execution)
+npx pokie validate game.wasm
+npx pokie run game.wasm --seed demo
+npx pokie sim game.wasm --rounds 6 --workers 1 --seed demo --format json
+npx pokie replay game.wasm --round 6 --seed demo
 ```
 
 WASM builds also support deterministic `pokie sim game.wasm --rounds <number> --seed <seed>` and `pokie replay game.wasm --round <number> --seed <seed>` through the portable runtime; neither command creates a game package. `pokie serve game.wasm` is intentionally unavailable because the portable component interface does not declare the local HTTP/server connector required by the dev server. It validates the build link and returns the normal supported action diagnostic before loading a package or allocating a server.
@@ -48,7 +54,7 @@ WASM simulation requires `--workers 1` and does not accept `--mode` or adaptive 
 does not accept `--mode`. Omit replay `--out` when parsing stdout as JSON, or read the written JSON file:
 with `--out`, stdout also contains a destination notice.
 
-`npx --package @fromstan/pokie-cli pokie game.wasm [--no-open] [--host 127.0.0.1] [--port 3200]` opens that build’s Studio Project. Bare `pokie` still opens Home. Explicit `pokie inspect game.wasm` remains the terminal inspection route. Home Open, registered projects and recent projects resolve the same build without creating a TypeScript package. A missing, stale, swapped, malformed, or incompatible sidecar is rejected before executable actions are granted.
+`npx pokie game.wasm [--no-open] [--host 127.0.0.1] [--port 3200]` opens that build’s Studio Project. Bare `pokie` still opens Home. Explicit `pokie inspect game.wasm` remains the terminal inspection route. Home Open, registered projects and recent projects resolve the same build without creating a TypeScript package. A missing, stale, swapped, malformed, or incompatible sidecar is rejected before executable actions are granted.
 
 Studio verifies the Project-scoped bytes and sidecar on the server, in the browser, and in the production Web Worker. Play, fixed-limit single-Worker Simulation and Replay use the existing portable runtime and report/replay engines. Operations follow their individual declarations; serialize/restore and build detail are offered only when declared. Legacy components with only package info stay inspection-only. Validation reports module/descriptor/configuration integrity, ABI, runtime and host compatibility; it does not certify game mathematics. Browser jobs retain seeds, modes and file identities in the existing job/report/download routes. Cancellation terminates the owned Worker, and reload discovers the saved terminal/retry state without automatically resubmitting a run.
 

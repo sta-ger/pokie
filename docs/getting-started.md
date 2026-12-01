@@ -17,7 +17,7 @@ cannot type-check an ESM dependency from a CommonJS file.
 
 ## Design and test in Studio
 
-Run `npx --package @fromstan/pokie-cli pokie` to open Home. Choose a starter, change its design, then **Create game design** to save it and open
+Install the CLI in the project (`npm install @fromstan/pokie-cli`), then run `npx pokie` to open Home. Choose a starter, change its design, then **Create game design** to save it and open
 its workspace. The Layout section chooses **lines**, **ways** or **clusters**. The Ways and Clusters
 starter variants are structural demos: they keep the line paytable until you retune it, so check exact
 RTP before treating one as balanced. **Mechanics** holds free games,
