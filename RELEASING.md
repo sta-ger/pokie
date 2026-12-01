@@ -42,8 +42,7 @@ publishing them.
 
 1. `@fromstan/pokie-core`
 2. `@fromstan/pokie-cli` and `@fromstan/pokie-studio` (either order; both depend on core)
-3. The unscoped `pokie` compatibility shim from `compat/pokie`
-4. `@fromstan/pokie`
+3. `@fromstan/pokie`
 
 ```bash
 npm publish --access public
@@ -53,7 +52,7 @@ The `prepack` script builds each package, so `dist/` does not need to be committ
 
 ## Clean-install smoke test
 
-Pack the packages and install the meta tarball into an empty directory:
+Pack all four packages and install the meta tarball into an empty directory:
 
 ```bash
 npm pack --pack-destination /tmp/pokie-release   # in each repository
