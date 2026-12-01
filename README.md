@@ -21,6 +21,9 @@ npm install @fromstan/pokie
 npx pokie
 ```
 
+The meta package's `pokie` bin is a thin delegate to `@fromstan/pokie-cli`, so a global install also
+puts the command on `PATH`.
+
 ## Packages
 
 POKIE 2.0 is split into four packages, each in its own repository:
