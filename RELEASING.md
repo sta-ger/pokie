@@ -29,6 +29,7 @@ npm install
 npm test
 npm run typecheck
 npm run build
+npm run test:e2e   # requires the Playwright Chromium install
 ```
 
 The CLI and Studio repositories currently do not commit a lockfile; core does.
