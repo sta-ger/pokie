@@ -187,7 +187,7 @@ while one that can fire multiple times per outcome has the latter `>=` the forme
 ## Programmatic usage
 
 ```ts
-import {StakeEngineOutcomeSourceReader, StakeEngineStandaloneAnalyzer} from "@fromstan/pokie";
+import {StakeEngineOutcomeSourceReader, StakeEngineStandaloneAnalyzer} from "@fromstan/pokie-core";
 
 const readResult = await new StakeEngineOutcomeSourceReader().readFromDirectory("./some-stake-dir");
 
@@ -227,7 +227,7 @@ swings past a constructor-configurable threshold (`DEFAULT_RTP_DELTA_WARNING_THR
 "flag it, don't fail on it" interface `pokie diff` itself uses.
 
 ```ts
-import {StakeEngineStandaloneAnalysisDiffer} from "@fromstan/pokie";
+import {StakeEngineStandaloneAnalysisDiffer} from "@fromstan/pokie-core";
 
 const diff = new StakeEngineStandaloneAnalysisDiffer().diff(beforeAnalysis, afterAnalysis);
 console.log(diff.perMode.base.warnings);

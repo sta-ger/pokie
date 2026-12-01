@@ -52,7 +52,7 @@ import {
  VideoSlotSession,
  VideoSlotWinCalculator,
  VideoSlotWithResizableGridSession,
-} from "@fromstan/pokie";
+} from "@fromstan/pokie-core";
 
 const config = new VideoSlotConfig();
 config.setReelsNumber(5);

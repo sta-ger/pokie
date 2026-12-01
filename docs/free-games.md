@@ -25,7 +25,7 @@ point, then shows the exact total RTP for the current reels before you add the f
 not a change to the engine default above; clear the cap or edit the awards in Mechanics when you have a reason to.
 
 ```ts
-import {VideoSlotWithFreeGamesConfig} from "@fromstan/pokie";
+import {VideoSlotWithFreeGamesConfig} from "@fromstan/pokie-core";
 
 const config = new VideoSlotWithFreeGamesConfig();
 config.getFreeGamesForScatters("S", 3); // 10 (built-in default)
@@ -86,7 +86,7 @@ mechanic:
  credits.
 
 ```ts
-import {VideoSlotWithFreeGamesSession} from "@fromstan/pokie";
+import {VideoSlotWithFreeGamesSession} from "@fromstan/pokie-core";
 
 const session = new VideoSlotWithFreeGamesSession();
 session.setBet(10);
@@ -110,7 +110,7 @@ A different bonus mechanic — a progressive per-spin multiplier, paying out imm
 argument, not a fork of the whole session:
 
 ```ts
-import {FreeGamesRoundHandling, VideoSlotWithFreeGamesConfig, VideoSlotWithFreeGamesSession} from "@fromstan/pokie";
+import {FreeGamesRoundHandling, VideoSlotWithFreeGamesConfig, VideoSlotWithFreeGamesSession} from "@fromstan/pokie-core";
 
 class ImmediatePayoutFreeGamesHandler implements FreeGamesRoundHandling {
  public beforeRoundPlayed(session) {

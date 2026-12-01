@@ -3,21 +3,21 @@
 # CLI
 
 `pokie` ships a CLI alongside the library for creating and operating on [game packages](game-packages.md).
-`npx --package @fromstan/pokie pokie` starts the local Studio server and opens **global Studio Home** in your browser, even when launched
+`npx --package @fromstan/pokie-cli pokie` starts the local Studio server and opens **global Studio Home** in your browser, even when launched
 inside a game project. Choose a project explicitly to open its dashboard instead. For command-line help without
-starting a server, use `npx --package @fromstan/pokie pokie --help`.
+starting a server, use `npx --package @fromstan/pokie-cli pokie --help`.
 
 ```
-npx --package @fromstan/pokie pokie # Studio Home
-npx --package @fromstan/pokie pokie . # Studio for the current project
-npx --package @fromstan/pokie pokie ./my-game # Studio for a specified project
-npx --package @fromstan/pokie pokie --help # CLI help; no server
-npx --package @fromstan/pokie pokie --version # Installed version; no server
+npx --package @fromstan/pokie-cli pokie # Studio Home
+npx --package @fromstan/pokie-cli pokie . # Studio for the current project
+npx --package @fromstan/pokie-cli pokie ./my-game # Studio for a specified project
+npx --package @fromstan/pokie-cli pokie --help # CLI help; no server
+npx --package @fromstan/pokie-cli pokie --version # Installed version; no server
 ```
 
-Use `npx --package @fromstan/pokie pokie init <directory>` when you want a prepared game package immediately. Use `npx --package @fromstan/pokie pokie create <name>`
+Use `npx --package @fromstan/pokie-cli pokie init <directory>` when you want a prepared game package immediately. Use `npx --package @fromstan/pokie-cli pokie create <name>`
 from an interactive terminal to design an editable Blueprint Project, or add `--blank` / `--random` for a
-non-interactive blueprint. Run `npx --package @fromstan/pokie pokie <command> --help` before a workflow for its required arguments and
+non-interactive blueprint. Run `npx --package @fromstan/pokie-cli pokie <command> --help` before a workflow for its required arguments and
 options.
 
 **Terminology.** A **Game design** (also called a **Blueprint**, or Game Blueprint in older output) is the
@@ -30,12 +30,12 @@ the same three objects described in the [seven-object model](../README.md#the-se
 WASM is a normal POKIE output format. Build a portable, self-describing component from a Blueprint (or a PAR workbook through its model-preserving import):
 
 ```sh
-npx --package @fromstan/pokie pokie build slot.blueprint.json --target wasm --out game.wasm
-npx --package @fromstan/pokie pokie game.wasm # open its Studio Project (browser Worker execution)
-npx --package @fromstan/pokie pokie validate game.wasm
-npx --package @fromstan/pokie pokie run game.wasm --seed demo
-npx --package @fromstan/pokie pokie sim game.wasm --rounds 6 --workers 1 --seed demo --format json
-npx --package @fromstan/pokie pokie replay game.wasm --round 6 --seed demo
+npx --package @fromstan/pokie-cli pokie build slot.blueprint.json --target wasm --out game.wasm
+npx --package @fromstan/pokie-cli pokie game.wasm # open its Studio Project (browser Worker execution)
+npx --package @fromstan/pokie-cli pokie validate game.wasm
+npx --package @fromstan/pokie-cli pokie run game.wasm --seed demo
+npx --package @fromstan/pokie-cli pokie sim game.wasm --rounds 6 --workers 1 --seed demo --format json
+npx --package @fromstan/pokie-cli pokie replay game.wasm --round 6 --seed demo
 ```
 
 WASM builds also support deterministic `pokie sim game.wasm --rounds <number> --seed <seed>` and `pokie replay game.wasm --round <number> --seed <seed>` through the portable runtime; neither command creates a game package. `pokie serve game.wasm` is intentionally unavailable because the portable component interface does not declare the local HTTP/server connector required by the dev server. It validates the build link and returns the normal supported action diagnostic before loading a package or allocating a server.
@@ -48,7 +48,7 @@ WASM simulation requires `--workers 1` and does not accept `--mode` or adaptive 
 does not accept `--mode`. Omit replay `--out` when parsing stdout as JSON, or read the written JSON file:
 with `--out`, stdout also contains a destination notice.
 
-`npx --package @fromstan/pokie pokie game.wasm [--no-open] [--host 127.0.0.1] [--port 3200]` opens that build’s Studio Project. Bare `pokie` still opens Home. Explicit `pokie inspect game.wasm` remains the terminal inspection route. Home Open, registered projects and recent projects resolve the same build without creating a TypeScript package. A missing, stale, swapped, malformed, or incompatible sidecar is rejected before executable actions are granted.
+`npx --package @fromstan/pokie-cli pokie game.wasm [--no-open] [--host 127.0.0.1] [--port 3200]` opens that build’s Studio Project. Bare `pokie` still opens Home. Explicit `pokie inspect game.wasm` remains the terminal inspection route. Home Open, registered projects and recent projects resolve the same build without creating a TypeScript package. A missing, stale, swapped, malformed, or incompatible sidecar is rejected before executable actions are granted.
 
 Studio verifies the Project-scoped bytes and sidecar on the server, in the browser, and in the production Web Worker. Play, fixed-limit single-Worker Simulation and Replay use the existing portable runtime and report/replay engines. Operations follow their individual declarations; serialize/restore and build detail are offered only when declared. Legacy components with only package info stay inspection-only. Validation reports module/descriptor/configuration integrity, ABI, runtime and host compatibility; it does not certify game mathematics. Browser jobs retain seeds, modes and file identities in the existing job/report/download routes. Cancellation terminates the owned Worker, and reload discovers the saved terminal/retry state without automatically resubmitting a run.
 
@@ -125,7 +125,7 @@ ready-to-run package directly instead — the recommended way to start a new gam
 [`pokie init`](#pokie-init-directory) below.
 
 ```
-npm i -g @fromstan/pokie
+npm i -g @fromstan/pokie-cli
 pokie create sample-slot
 ```
 
@@ -373,11 +373,11 @@ actually built the mechanics (`"default-line-pay"` or `"random-variant"`) — to
 
 #### `SlotGameNameGenerator` / `RandomGameBlueprintGenerator`
 
-Both are ordinary, standalone exports from `"@fromstan/pokie"` — useful outside the CLI too (tooling, tests, generating
+Both are ordinary, standalone exports from `"@fromstan/pokie-core"` — useful outside the CLI too (tooling, tests, generating
 several candidate games to pick from):
 
 ```ts
-import {RandomGameBlueprintGenerator, RandomGameBlueprintVariantStrategy, SlotGameNameGenerator} from "@fromstan/pokie";
+import {RandomGameBlueprintGenerator, RandomGameBlueprintVariantStrategy, SlotGameNameGenerator} from "@fromstan/pokie-core";
 
 const {title, slug, packageName} = new SlotGameNameGenerator().generate(); // fresh every call
 const reproduced = new SlotGameNameGenerator().generate({seed: 42}); // deterministic for seed 42
@@ -561,7 +561,7 @@ Options:
  summary. Without it, the summary shows the model status, source, Blueprint hash, diagnostics, a count of fields by
  status and the number of comparison limits. The full list is audit evidence, not something a routine build needs
  on screen; it remains available in the conversion-evidence sidecar either way.
-- `--portable` — for `--target tsPackage`, write a normal `@fromstan/pokie` version range (`^2.0.0`) instead of the default relative local `file:` link. Use this for a package that will be copied or published; the default keeps the generated package immediately loadable next to the checkout that built it without leaking an absolute host path into `package.json` or `package-lock.json`.
+- `--portable` — for `--target tsPackage`, write a normal `@fromstan/pokie-core` version range (`^2.0.0`) instead of the default relative local `file:` link. Use this for a package that will be copied or published; the default keeps the generated package immediately loadable next to the checkout that built it without leaking an absolute host path into `package.json` or `package-lock.json`.
 
 The executable source × target matrix is exported as `BUILD_PRODUCT_MATRIX`: its conditional supported edges are
 `blueprint` → `tsPackage`/`outcomeLibrary`/`stakeAdapter`/`parWorkbook`/`wasm`, `tsPackage` → `outcomeLibrary`/`stakeAdapter`, plus `blueprint`/`tsPackage`/`parWorkbook`/`wasm` when public model extraction is complete,
@@ -661,7 +661,7 @@ handling](#conflict-handling-an-existing---out-destination) below) — and write
  hash and origin metadata is embedded, so re-running `pokie build` on an unchanged blueprint always regenerates
  byte-identical files. `dist/index.js` is written directly, not compiled from `src/index.ts`, so the package is
  locally loadable through the CLI/Studio runtime link without a compile step; `src/index.ts` is typed (`GameBlueprint`
- imported from `@fromstan/pokie`) so a real `npm run build`, if you ever run one, reproduces an equivalent `dist/index.js`.
+ imported from `@fromstan/pokie-core`) so a real `npm run build`, if you ever run one, reproduces an equivalent `dist/index.js`.
 
 The built package carries no metadata of its own about where it came from — no embedded blueprint copy, no
 build-info file, no `src/generated` nesting — so a later source edit or rebuild never has to reconcile against,
@@ -1770,11 +1770,11 @@ The scaffold starts from a small balanced five-line demo (mid-90s RTP), not a pr
 before treating its math as final. Its starter reels are literal and deterministic, and `src/index.ts` exposes a
 version-1 `getModelDescriptor()`/`getConfigHash()` for that effective model, so Studio can show its layout,
 symbols and reels (read-only) and package → Blueprint extraction has a complete source instead of treating it as
-an opaque legacy package. While `@fromstan/pokie 2.0.0` is unpublished, a bare `npm ci` in a fresh
+an opaque legacy package. While `@fromstan/pokie-core 2.0.0` is unpublished, a bare `npm ci` in a fresh
 copy needs a published version or another `pokie init`; `package.json` itself keeps a portable version range.
 
 ```
-npm i -g @fromstan/pokie
+npm i -g @fromstan/pokie-cli
 mkdir sample-slot && cd sample-slot
 pokie init
 ```
@@ -1786,7 +1786,7 @@ pokie init
  created src/index.ts
 
 Game package "sample-slot" (id: "sample-slot") prepared and verified in "/path/to/sample-slot".
-Load it anywhere with: loadPokieGame("/path/to/sample-slot") from "@fromstan/pokie".
+Load it anywhere with: loadPokieGame("/path/to/sample-slot") from "@fromstan/pokie-core".
 
 Next:
  npx --no-install pokie validate /path/to/sample-slot
@@ -1822,7 +1822,7 @@ coming from the target directory itself:
 `node_modules`, `pokie init --no-install` now refuses before writing the scaffold and points at either
 `--no-prepare` (scaffold only) or a normal `pokie init` run (install, build and verify).
 
-While `@fromstan/pokie` has no published matching version, `pokie init` links the installation that ran it for
+While `@fromstan/pokie-core` has no published matching version, `pokie init` links the installation that ran it for
 that one install; `package.json` still keeps a portable version range afterward. A fresh manual `npm install`
 against the registry therefore fails until publication, and `--no-install`/`--no-prepare` cannot create a missing
 dependency tree. The command prints the exact local-install command to use instead, and re-running it without
@@ -1858,7 +1858,7 @@ any other non-empty directory.
 The result is loadable like any other [game package](game-packages.md):
 
 ```ts
-import {loadPokieGame} from "@fromstan/pokie";
+import {loadPokieGame} from "@fromstan/pokie-core";
 
 const game = await loadPokieGame("/path/to/sample-slot");
 game.createSession().play();
@@ -2191,7 +2191,7 @@ array is empty — a report can always be rendered, whether it has these fields 
 The reusable rendering API behind the command lives in `src/reporting`:
 
 ```ts
-import {HtmlSimulationReportRenderer, MarkdownSimulationReportRenderer, SimulationReportRendering} from "@fromstan/pokie";
+import {HtmlSimulationReportRenderer, MarkdownSimulationReportRenderer, SimulationReportRendering} from "@fromstan/pokie-core";
 
 const renderer: SimulationReportRendering = new MarkdownSimulationReportRenderer();
 const markdown = renderer.render(report); // report: SimulationReport, e.g. from JSON.parse(fs.readFileSync(...))
@@ -2350,7 +2350,7 @@ game adding a free-games feature (or the session categorization interface) and t
 The reusable diffing API behind the command lives in `src/diff`:
 
 ```ts
-import {SimulationReportDiffer, SimulationReportDiffing} from "@fromstan/pokie";
+import {SimulationReportDiffer, SimulationReportDiffing} from "@fromstan/pokie-core";
 
 const differ: SimulationReportDiffing = new SimulationReportDiffer();
 const diff = differ.diff(leftReport, rightReport); // leftReport/rightReport: SimulationReport
@@ -2395,7 +2395,7 @@ followed by the added/removed mode lists when non-empty. Diffing a plain `Simula
 The reusable API:
 
 ```ts
-import {SimulationReportSetDiffer} from "@fromstan/pokie";
+import {SimulationReportSetDiffer} from "@fromstan/pokie-core";
 
 const setDiffer = new SimulationReportSetDiffer(); // wraps a SimulationReportDiffer by default
 const setDiff = setDiffer.diff(leftSet, rightSet); // leftSet/rightSet: SimulationReportSet
@@ -2533,7 +2533,7 @@ entirely dependent on the game package:
 The reusable recording API behind the command lives in `src/replay`:
 
 ```ts
-import {ReplayRecorder, ReplayRecording} from "@fromstan/pokie";
+import {ReplayRecorder, ReplayRecording} from "@fromstan/pokie-core";
 
 const recorder: ReplayRecording = new ReplayRecorder();
 const descriptor = recorder.record({game, seed: "demo", round: 42}); // game: PokieGame, e.g. from loadPokieGame
@@ -2977,7 +2977,7 @@ custom `WalletPort` implementation can verify its own `getBalance`/`setBalance` 
 using the exported `walletPortContractTests` Jest suite:
 
 ```ts
-import {walletPortContractTests} from "@fromstan/pokie";
+import {walletPortContractTests} from "@fromstan/pokie-core";
 
 walletPortContractTests("MyWalletPort", () => new MyWalletPort());
 ```
@@ -3002,7 +3002,7 @@ Both are constructor options on `PokieDevServer`, additive to the existing `{hos
 `idempotencyRepository`, see below):
 
 ```ts
-import {FileSessionRepository, InMemoryWallet, loadPokieGame, PokieDevServer} from "@fromstan/pokie";
+import {FileSessionRepository, InMemoryWallet, loadPokieGame, PokieDevServer} from "@fromstan/pokie-core";
 
 const game = await loadPokieGame("./sample-slot");
 const server = new PokieDevServer(game, {
@@ -3151,7 +3151,7 @@ feature-detection `PokieDevServer` uses to skip wrapping a wallet that's already
 `TransactionalWalletPort` (or a plain `WalletPort` you want to check through the connector) can be verified with:
 
 ```ts
-import {transactionalWalletPortContractTests, TransactionalWalletAdapter} from "@fromstan/pokie";
+import {transactionalWalletPortContractTests, TransactionalWalletAdapter} from "@fromstan/pokie-core";
 
 transactionalWalletPortContractTests("MyWalletPort (adapted)", () => new TransactionalWalletAdapter(new MyWalletPort()));
 ```
@@ -3282,7 +3282,7 @@ The reusable server sits behind `src/server` (`PokieDevServer`, implementing `Po
 "thin CLI wrapper over a reusable class" shape as [`pokie replay`](#pokie-replay-packageroot):
 
 ```ts
-import {loadPokieGame, PokieDevServer, PokieDevServerHandling} from "@fromstan/pokie";
+import {loadPokieGame, PokieDevServer, PokieDevServerHandling} from "@fromstan/pokie-core";
 
 const game = await loadPokieGame("./sample-slot");
 const server: PokieDevServerHandling = new PokieDevServer(game, {host: "127.0.0.1", port: 4000});
@@ -3341,7 +3341,7 @@ The reusable server sits behind `src/server` (`PokieClientServer`, implementing 
 the same shape as `PokieDevServer`:
 
 ```ts
-import {PokieClientServer, PokieClientServerHandling} from "@fromstan/pokie";
+import {PokieClientServer, PokieClientServerHandling} from "@fromstan/pokie-core";
 
 const server: PokieClientServerHandling = new PokieClientServer("./dist/cli/client", {
  host: "127.0.0.1",
@@ -3400,7 +3400,7 @@ session entirely in-process (never a server, never a host/port a browser could b
 stand up an HTTP server for external clients to hit, use [`pokie serve`](#pokie-serve-packageroot)
 or [`pokie dev`](#pokie-dev-packageroot) directly.
 
-The frontend itself is a React + Mantine single-page app built with Vite (`cli/studio-client/`); its API/
+The frontend itself is a React + Mantine single-page app built with Vite (`pokie-studio/client/`); its API/
 behavior is exactly what's documented below, unchanged from the sections that follow.
 
 Several invocations launch it, resolved by `resolveCliInvocation` (`cli/resolveCliInvocation.ts`):
@@ -3505,8 +3505,8 @@ Home offers one editable design path, including loading an existing Blueprint. P
  saved workspace’s Build/Export.
 
 None of these ever shell out to `pokie create`/`init`/`build` as a subprocess, or duplicate their logic — see
-`StudioBlueprintService` (`cli/studio/blueprint/StudioBlueprintService.ts`) for the Blueprint Editor and
-`StudioHomeService` (`cli/studio/home/StudioHomeService.ts`) for Open/recent-projects bookkeeping — both drive
+`StudioBlueprintService` (`pokie-studio/server/blueprint/StudioBlueprintService.ts`) for the Blueprint Editor and
+`StudioHomeService` (`pokie-studio/server/home/StudioHomeService.ts`) for Open/recent-projects bookkeeping — both drive
 the same underlying services directly.
 
 A **Documentation** section links into this repository's docs.
@@ -3761,7 +3761,7 @@ grouped by kind (`ExportDeployTargets.ts`):
  `.wasm`) so POKIE can reopen them later; a folder named like a file, a malformed path, or an occupied
  destination is reported inline and disables Build before anything is written.
 - **Remote deployment** — a GUI over the `pokie` package's own [External Adapter SDK](external-connector-sdk.md):
- `StudioDeploymentService` (`cli/studio/deployment/StudioDeploymentService.ts`) never projects a `RoundRecord`,
+ `StudioDeploymentService` (`pokie-studio/server/deployment/StudioDeploymentService.ts`) never projects a `RoundRecord`,
  generates an output, or validates compatibility/output itself; every one of those steps is delegated straight
  to `ExternalExportService.deploy()`, the SDK's own single orchestrator. Studio ships no private RGS
  integration of its own — Publish is only ever offered once a project has registered a real
@@ -4034,7 +4034,7 @@ All 22 public top-level commands this file documents (`build`/`certification`/`c
 `edit`/`fairness`/`generate`/`import`/`init`/`inspect`/`optimize`/`par`/`reel`/`replay`/`report`/`run`/`sample`/
 `serve`/`sim`/`validate`) are shipped today. Package-oriented workflows use the shared
 [game package](game-packages.md) primitives (`loadPokieGame`, `isPokieGame`, `PokieGameContractValidationRule`);
-the positional Studio Project, portable `run` command and WASM inspect/validate/sim/replay paths use the integrity-checked `@fromstan/pokie/wasm`
+the positional Studio Project, portable `run` command and WASM inspect/validate/sim/replay paths use the integrity-checked `@fromstan/pokie-core/wasm`
 runtime instead, while roundrecord/source workflows use the resolver and `BuildOutputBuilderRegistry` interfaces appropriate
 to their project types. [POKIE Studio](#pokie) already
 covers most of these workflows with a real GUI, not just the CLI: designing/building a game (Home's Design Game
@@ -4075,7 +4075,7 @@ Session API failures carry `code` alongside `error`: invalid-command (400), inco
 SQLite flag. Public library composition can select transactional rounds:
 
 ```ts
-import {SqliteTransactionalRoundStore, PokieDevServer} from "@fromstan/pokie";
+import {SqliteTransactionalRoundStore, PokieDevServer} from "@fromstan/pokie-core";
 const store = await SqliteTransactionalRoundStore.open("./rounds.sqlite");
 const server = new PokieDevServer(game, {port: 3000, transactionalRoundStore: store});
 await server.start();

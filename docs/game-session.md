@@ -126,7 +126,7 @@ automatically on every `setAvailableSymbols`/`setScatterSymbols` call (e.g. weig
 argument instead of replacing the generated sequences after the fact:
 
 ```ts
-import {ReelsSymbolsSequencesGenerating, SymbolsSequenceDescribing, VideoSlotConfig} from "@fromstan/pokie";
+import {ReelsSymbolsSequencesGenerating, SymbolsSequenceDescribing, VideoSlotConfig} from "@fromstan/pokie-core";
 
 class WeightedReelsGenerator implements ReelsSymbolsSequencesGenerating {
  public generate(reelsNumber: number, availableSymbols: string[], wildSymbols: string[], scatterSymbols: string[]): SymbolsSequenceDescribing[] {
@@ -145,7 +145,7 @@ reproduce a run unless the config also has deterministic strips. When a game rel
 generator and still needs `PokieGameContext.seed` to be reproducible, use `VideoSlotConfig.withSeed(...)`:
 
 ```ts
-import {VideoSlotConfig} from "@fromstan/pokie";
+import {VideoSlotConfig} from "@fromstan/pokie-core";
 
 const config = VideoSlotConfig.withSeed("release-2026-11");
 ```
@@ -160,7 +160,7 @@ per-reel configured strips and are unaffected.
 import {
  VideoSlotConfig, VideoSlotSession, SymbolsSequence,
  LinesDefinitionsFor5x3, LeftToRightLinesPatterns, Paytable,
-} from "@fromstan/pokie";
+} from "@fromstan/pokie-core";
 
 const config = new VideoSlotConfig();
 config.setAvailableSymbols(["A", "K", "Q", "J", "10", "W", "S"]);
@@ -189,7 +189,7 @@ defaulting to `T = string`. The default keeps every existing call site — `new 
 Pass an explicit type argument to use something other than plain strings, e.g. numeric symbol codes:
 
 ```ts
-import {VideoSlotConfig, VideoSlotSession, SymbolsSequence} from "@fromstan/pokie";
+import {VideoSlotConfig, VideoSlotSession, SymbolsSequence} from "@fromstan/pokie-core";
 
 const config = new VideoSlotConfig<number>();
 config.setAvailableSymbols([1, 2, 3, 4, 100, 200]); // 100 = wild, 200 = scatter
@@ -264,7 +264,7 @@ original settled result even when the caller repeats its original revision.
 import {
  SpinCommandHandler, captureInitialPokieSessionState,
  InMemorySessionRepository, InMemoryWallet,
-} from "@fromstan/pokie";
+} from "@fromstan/pokie-core";
 
 // game implements PokieGame, and may have been loaded with loadPokieGameRuntime().
 const context = {seed: "demo"};
@@ -321,7 +321,7 @@ fails with an upgrade/configuration error and never falls back to memory.
 import {
  SqliteTransactionalRoundStore, SpinCommandHandler,
  captureInitialPokieSessionState,
-} from "@fromstan/pokie";
+} from "@fromstan/pokie-core";
 
 const store = await SqliteTransactionalRoundStore.open("./rounds.sqlite", {lockWaitMs: 5000});
 const context = {seed: "reference-seed"};

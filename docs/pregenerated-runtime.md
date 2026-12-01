@@ -186,7 +186,7 @@ class PreGeneratedRoundResultProjector<T = string> {
 `projectPublic()` is exactly what a client needs to render a round (`roundId`, `sessionId`, `requestId?`,
 `credits`, `win`, `payoutMultiplier`, `screen`, `wins`) — never the library/outcome/weight provenance that
 produced it. `projectInternal()` is the full audit trail (`selection`, `runtime`, the raw `artifact`). This
-mirrors `PokieDevServer`'s own public/internal response split (see [CLI](cli.md), "pokie serve") field-for-field
+mirrors `PokieDevServer`'s own public/internal response split (see [CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md), "pokie serve") field-for-field
 where the concepts overlap.
 
 ## Replay

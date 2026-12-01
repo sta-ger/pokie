@@ -1,8 +1,10 @@
 # POKIE documentation
 
 POKIE is an ISC-licensed toolkit for video-slot game math, a headless JavaScript/TypeScript runtime, a
-CLI and a local Studio. This folder is the reference: what each public class and interface does, how to
-configure it, and how to replace it.
+CLI and a local Studio. This folder is the library reference: what each public class and interface does,
+how to configure it, and how to replace it. The CLI and Studio guides live in their own repositories
+([CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md),
+[Studio](https://github.com/sta-ger/pokie-studio)).
 
 For installation and a quick API example, see the [main README](../README.md). For complete example
 games, see [pokie-examples](https://github.com/sta-ger/pokie-examples). For the words POKIE uses, see the
@@ -101,7 +103,7 @@ dev` are local/reference tools, not production infrastructure.
 | Round records and replay | `RoundRecord`, `buildRoundRecordFromSession` |
 | Exact RTP over every outcome | `WeightedOutcomeLibrary`, `WeightedOutcomeLibraryAnalyzer` |
 | Stake Engine exchange | `StakeEngineExporter`, `StakeEngineImporter` |
-| Portable WASM execution | `@fromstan/pokie/wasm`, `src/wasm` |
+| Portable WASM execution | `@fromstan/pokie-core/wasm`, `src/wasm` |
 | Local Studio | `pokie`, `pokie.` |
 
 The public API also uses role interfaces: `*Describing`/`*Determining` for reads, `*Setting` for writes,

@@ -190,7 +190,7 @@ interface WinningClusterDescribing<T = string> extends WinAmountDetermining {
 Not injected by default — pass it as `VideoSlotWinCalculator`'s 4th constructor argument to enable cluster pays:
 
 ```ts
-import {ClusterWinCalculator, VideoSlotConfig, VideoSlotWinCalculator} from "@fromstan/pokie";
+import {ClusterWinCalculator, VideoSlotConfig, VideoSlotWinCalculator} from "@fromstan/pokie-core";
 
 const config = new VideoSlotConfig();
 const winCalculator = new VideoSlotWinCalculator(
@@ -232,7 +232,7 @@ interface WinningValueDescribing<T = string> extends WinAmountDetermining {
 ```
 
 ```ts
-import {ValueWinCalculator, VideoSlotConfig, VideoSlotWinCalculator} from "@fromstan/pokie";
+import {ValueWinCalculator, VideoSlotConfig, VideoSlotWinCalculator} from "@fromstan/pokie-core";
 
 const config = new VideoSlotConfig();
 const winCalculator = new VideoSlotWinCalculator(
@@ -275,7 +275,7 @@ interface WinningWayDescribing<T = string> extends WinAmountDetermining {
 ```
 
 ```ts
-import {VideoSlotConfig, VideoSlotWinCalculator, WaysWinCalculator} from "@fromstan/pokie";
+import {VideoSlotConfig, VideoSlotWinCalculator, WaysWinCalculator} from "@fromstan/pokie-core";
 
 const config = new VideoSlotConfig();
 const winCalculator = new VideoSlotWinCalculator(
@@ -372,7 +372,7 @@ The resolver enforces supported component types at runtime:
 Validation follows the same rule.
 
 ```ts
-import {MultiplierResolving} from "@fromstan/pokie";
+import {MultiplierResolving} from "@fromstan/pokie-core";
 
 const mystery: MultiplierResolving = {
   getSupportedComponentTypes: () => ["line", "scatter"],
@@ -437,7 +437,7 @@ import {
  VideoSlotConfig,
  VideoSlotWinCalculator,
  WinningLine,
-} from "@fromstan/pokie";
+} from "@fromstan/pokie-core";
 
 class CustomLineCalculator implements LineWinCalculating {
  public calculateWinningLines(bet, symbolsCombination) {

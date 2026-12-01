@@ -187,6 +187,6 @@ Library users can construct `FeatureChainSession(config, seededGenerator,
 rules, statelessCalculator)` directly. Generated packages provide matching
 configuration hashes, descriptors, serializers and state schemas. Browser users
 can import the bounded interfaces/session and cascade serializer from
-`@fromstan/pokie/browser`. Package extraction reads represented rules without
+`@fromstan/pokie-core/browser`. Package extraction reads represented rules without
 executing a session. New-only mechanics choose the PAR configuration-JSON sheet;
 unknown/duplicate rules and opaque extraction retain explicit diagnostics.

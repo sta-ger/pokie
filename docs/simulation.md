@@ -41,7 +41,7 @@ supported actions remain unavailable rather than observed zero. See the
 
 Ordinary simulation reports support JSON, Markdown and HTML. Certification certification packs separately
 support JSON, console text, Markdown, HTML and local selectable-text PDF through
-[`pokie report`](cli.md#pokie-report-projectorsimulationreportjson); this does not add PDF output to ordinary simulation
+[`pokie report`](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie-report-projectorsimulationreportjson); this does not add PDF output to ordinary simulation
 or outcome-analysis reports. See [certification pack preparation](certification-pack.md). Certification pack preparation
 does not establish regulatory certification. PAR workbook exchange is a separate model format.
 YAML authoring and certification pack YAML output remain unimplemented.
@@ -146,7 +146,7 @@ getTotalNumberOfRounds(): number // the configured target, not necessarily round
 ```
 
 ```ts
-import {Simulation, SimulationConfig, VideoSlotSession} from "@fromstan/pokie";
+import {Simulation, SimulationConfig, VideoSlotSession} from "@fromstan/pokie-core";
 
 const session = new VideoSlotSession();
 
@@ -199,7 +199,7 @@ iteration.
  optionally requiring the free-games bank to be empty/non-empty at the end via `setShouldHaveFreeBankAtEnd(bool)`.
 
 ```ts
-import {Simulation, SimulationConfig, PlayUntilSymbolWinStrategy} from "@fromstan/pokie";
+import {Simulation, SimulationConfig, PlayUntilSymbolWinStrategy} from "@fromstan/pokie-core";
 
 const simulationConfig = new SimulationConfig();
 simulationConfig.setNumberOfRounds(Infinity);
@@ -232,7 +232,7 @@ await simulation.runAsync(500, 0); // smaller chunks, yields more often
 ## Aggregate-only example
 
 ```ts
-import {AggregateSimulationRunner, VideoSlotSession} from "@fromstan/pokie";
+import {AggregateSimulationRunner, VideoSlotSession} from "@fromstan/pokie-core";
 
 const runner = new AggregateSimulationRunner(new VideoSlotSession(), 1_000_000);
 const accumulator = runner.run();
@@ -246,7 +246,7 @@ stats.rtpConfidenceInterval95;
 
 ## Parallel simulation (workers)
 
-`ParallelSimulationRunner` is a public part of the `@fromstan/pokie` package itself — importable directly from `"@fromstan/pokie"` like
+`ParallelSimulationRunner` is a public part of the `@fromstan/pokie-core` package itself — importable directly from `"@fromstan/pokie-core"` like
 any other class, with no CLI or Studio involved — that splits a large run across real `worker_threads`, using the
 exact same `AggregateSimulationRunner`/`SimulationAccumulator`/`SimulationStatistics` calculation path as the
 single-threaded run. Parallelism only changes *how* the rounds are distributed and merged, never the underlying
@@ -256,7 +256,7 @@ class — neither has (or needs) its own worker-thread implementation.
 ### Programmatic usage
 
 ```ts
-import {ParallelSimulationRunner} from "@fromstan/pokie";
+import {ParallelSimulationRunner} from "@fromstan/pokie-core";
 
 const runner = new ParallelSimulationRunner("./sample-slot", 1_000_000, {
  seed: "demo",
@@ -397,7 +397,7 @@ is always played in full unless `ParallelSimulationRunOptions.convergence` is ex
 `Simulation`/`SimulationConfig` class (see above) has no concept of this feature at all and never will.
 
 ```ts
-import {ParallelSimulationRunner} from "@fromstan/pokie";
+import {ParallelSimulationRunner} from "@fromstan/pokie-core";
 
 const runner = new ParallelSimulationRunner("./sample-slot", 5_000_000, {
  seed: "demo",
@@ -439,7 +439,7 @@ run is exactly as deterministic as a non-converging one always was. The practica
 for the whole run will rarely be reached by any individual worker's smaller share.
 
 `ParallelSimulationResult.stopReason`/`.convergence` (and, from there, `SimulationReport.stopReason`/`.convergence`
-— see [`pokie sim`'s JSON report](cli.md#pokie-sim-packageroot)) summarize across every worker when `workers > 1`:
+— see [`pokie sim`'s JSON report](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie-sim-packageroot)) summarize across every worker when `workers > 1`:
 `"sessionStopped"` always wins, regardless of what any other worker did (a session ending early is the most
 notable outcome). Otherwise, `"converged"` requires **every** worker to have independently converged — if even one
 worker instead exhausted its own share and hit `"maxRounds"`, the whole run reports `"maxRounds"`, not
@@ -449,13 +449,13 @@ weakest-converged worker), `achievedRtpHalfWidth` takes the maximum (the least-p
 conservative summary, never a made-up statistic recomputed from the merged accumulator.
 
 See [`pokie sim`'s `--min-rounds`/`--rtp-tolerance`/`--check-interval`/`--stable-checks`
-flags](cli.md#adaptive-early-stop-convergence) for the CLI surface of this same feature.
+flags](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#adaptive-early-stop-convergence) for the CLI surface of this same feature.
 
 ## Feature-level breakdown (`SimulationRoundCategoryDetermining`)
 
 `AggregateSimulationRunner` can additionally attribute each round to a **category** (`"base"`, `"freeGames"`,
 `"bonus"`, or anything else a game wants) — this is what powers the `breakdown` field on `pokie sim`'s
-[JSON report](cli.md#pokie-sim-packageroot). Categorization is entirely pluggable:
+[JSON report](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie-sim-packageroot). Categorization is entirely pluggable:
 
 ```ts
 interface SimulationRoundCategoryDetermining {
@@ -503,7 +503,7 @@ interface SimulationCategoryDetermining {
 ```
 
 ```ts
-import type {GameSessionHandling, SimulationCategoryDetermining} from "@fromstan/pokie";
+import type {GameSessionHandling, SimulationCategoryDetermining} from "@fromstan/pokie-core";
 
 class MySession implements GameSessionHandling, SimulationCategoryDetermining {
  private inBonusRound = false;
@@ -569,7 +569,7 @@ own list wrapped in `FallbackSimulationRoundCategoryDeterminer`) as `AggregateSi
 same as a custom `NextSessionRoundPlayableDetermining` play strategy is its 3rd:
 
 ```ts
-import {AggregateSimulationRunner, FallbackSimulationRoundCategoryDeterminer, StakeBasedSimulationRoundCategoryDeterminer} from "@fromstan/pokie";
+import {AggregateSimulationRunner, FallbackSimulationRoundCategoryDeterminer, StakeBasedSimulationRoundCategoryDeterminer} from "@fromstan/pokie-core";
 
 class MyJackpotAwareDeterminer implements SimulationRoundCategoryDetermining {
  supportsRoundCategorization(session: GameSessionHandling): boolean {
@@ -599,7 +599,7 @@ runner.getBreakdownStatistics();
 ```
 
 `pokie sim` takes this, adds a `contribution` field per category (share of the report's overall RTP — see
-[`pokie sim`](cli.md#pokie-sim-packageroot)), and puts the result on `SimulationReport.breakdown`. A category's
+[`pokie sim`](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie-sim-packageroot)), and puts the result on `SimulationReport.breakdown`. A category's
 `rtp` is its **own-stake** return (`totalWin / totalBet` inside that category). Free/feature categories that charge
 no stake keep the numeric zero-denominator convention in JSON, but the CLI, Markdown and HTML presentations show
 `n/a`/`—` and explain that `contribution` is the share of the report's total charged stake.

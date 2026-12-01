@@ -6,7 +6,7 @@ POKIE itself only defines game *logic* (sessions, win calculation, simulation). 
 convention for shipping a concrete game — symbols, paytable, config, session wiring — as a standalone npm package
 that a CLI, simulator, validator, or server connector can load without knowing anything about that game in advance.
 
-A game package is a regular npm package that depends on `@fromstan/pokie` and exports one object implementing the
+A game package is a regular npm package that depends on `@fromstan/pokie-core` and exports one object implementing the
 `PokieGame` interface from a `pokie.entry` file declared in its `package.json`.
 
 ## The interface
@@ -42,8 +42,8 @@ interface PokieGame {
  serializer](serialization.md) that knows how to turn this game's own session type into a rich, game-specific
  JSON payload (e.g. `new VideoSlotSessionSerializer()`, or a custom `CascadeSessionSerializer`/
  `MultiStageRoundSessionSerializer` subclass for a multi-stage mechanic). `pokie serve` uses it, when present,
- instead of its own narrow default response shape — see [`pokie serve`'s session responses](cli.md#post-sessions)
- and [Session storage & wallet](cli.md#session-storage--wallet). A game that doesn't implement this keeps getting
+ instead of its own narrow default response shape — see [`pokie serve`'s session responses](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#post-sessions)
+ and [Session storage & wallet](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#session-storage--wallet). A game that doesn't implement this keeps getting
  exactly the response shape it always has; this is not required for `loadPokieGame`/`pokie validate`/`pokie sim`/
  any other command to work.
 
@@ -57,7 +57,7 @@ field:
  "name": "sample-slot",
  "version": "1.0.0",
  "dependencies": {
- "@fromstan/pokie": "^2.0.0"
+ "@fromstan/pokie-core": "^2.0.0"
  },
  "pokie": {
  "entry": "./dist/index.js"
@@ -91,7 +91,7 @@ behalf.
 
 `pokie create` writes an editable Blueprint; `pokie init` prepares a code-first TypeScript package.
 `pokie build SOURCE --target tsPackage` writes both `src/index.ts` and immediately executable
-`dist/index.js`. Both use the bare scoped dependency `@fromstan/pokie`. After installing dependencies,
+`dist/index.js`. Both use the bare scoped dependency `@fromstan/pokie-core`. After installing dependencies,
 the package's own `npm run build` recompiles that source without source aliases, `tsconfig` path
 overrides or rewritten runtime imports. Root ESM imports and CommonJS `require()` calls resolve the
 same shipped declaration. The `/browser`, `/wasm` and `/client/player` exports remain ESM-only; package
@@ -105,14 +105,14 @@ manifests, alongside the immediate runtime link. Thus their documented `npm inst
 without assuming a registry release exists, and `package.json`/`package-lock.json` never contain an absolute
 host path. Keep that installation at its recorded relative location. When moving the package on its own,
 rebuild with `--portable` to get a normal version-range dependency, or explicitly select the same candidate
-archive with `npm install /absolute/path/to/fromstan-pokie.tgz` or an available installed runtime directory,
+archive with `npm install /absolute/path/to/fromstan-pokie-core.tgz` or an available installed runtime directory,
 then install the remaining local dependencies. The relative local dependency is not portable by itself.
 `pokie validate` warns when that `file:` target no longer resolves; the host POKIE installation may still
 run the package, but a plain `node`/`npm` copy will not, so treat the warning as a packaging bug before
 handing the build to someone else.
 Direct `GamePackageGenerator` callers can opt into this behavior with
 `{runtimePackageRoot}` in the generate options; omitting it retains the registry version range and
-requires the caller to install an available runtime. Generated imports remain `@fromstan/pokie`.
+requires the caller to install an available runtime. Generated imports remain `@fromstan/pokie-core`.
 
 ### Retrying a failed preparation
 
@@ -131,7 +131,7 @@ The entry module's **default export** must be a `PokieGame`:
 
 ```ts
 // src/index.ts, compiled to./dist/index.js (see "pokie.entry" above)
-import {PokieGame, VideoSlotConfig, VideoSlotSession} from "@fromstan/pokie";
+import {PokieGame, VideoSlotConfig, VideoSlotSession} from "@fromstan/pokie-core";
 
 const game: PokieGame = {
  getInfo() {
@@ -156,7 +156,7 @@ entry file was built for.
 `PokieGame`:
 
 ```ts
-import {isVideoSlotSession, loadPokieGame} from "@fromstan/pokie";
+import {isVideoSlotSession, loadPokieGame} from "@fromstan/pokie-core";
 
 const game = await loadPokieGame("/path/to/sample-slot");
 const session = game.createSession({seed: "regression-run-42"});
@@ -170,7 +170,7 @@ session.getSymbolsCombination().toMatrix();
 ```
 
 Each load uses an isolated runtime snapshot so rebuilding the same package path cannot reuse stale
-relative dependencies. For the host `@fromstan/pokie` runtime, that snapshot copies only executable
+relative dependencies. For the host `@fromstan/pokie-core` runtime, that snapshot copies only executable
 files reachable through its public `exports`, not source, declarations, source maps, docs or CLI-only
 build assets; other package dependencies keep their published-file shape. If a long-lived host keeps the returned game/session, call `await game.release?.()`
 after its final session is destroyed (or use `loadPokieGameRuntime()` for an explicit `{game, release}` lease).
@@ -186,7 +186,7 @@ game info with a missing/empty `id`, `name`, or `version`. The rejection error l
 machinery. It's a shallower check than what `loadPokieGame` runs internally (shape only, not index content):
 
 ```ts
-import {isPokieGame} from "@fromstan/pokie";
+import {isPokieGame} from "@fromstan/pokie-core";
 
 if (!isPokieGame(candidate)) {
  throw new Error("not a POKIE game");
@@ -198,7 +198,7 @@ For a fuller check — including that `getInfo()` doesn't throw and returns well
 `ValidationResult` pattern used by the win evaluation pipeline's [validation rules](paytable-and-wins.md#aggregation-policy):
 
 ```ts
-import {PokieGameContractValidationRule, ValidationResult} from "@fromstan/pokie";
+import {PokieGameContractValidationRule, ValidationResult} from "@fromstan/pokie-core";
 
 const issues = new PokieGameContractValidationRule().validate(candidate);
 const result = new ValidationResult(issues);
@@ -210,7 +210,7 @@ if (result.hasErrors()) {
 
 `loadPokieGame`, `isPokieGame`, and `PokieGameContractValidationRule` are the building blocks the `pokie init`/
 `pokie sim`/`pokie validate`/`pokie report`/`pokie diff`/`pokie replay`/`pokie serve`/`pokie client`/
-`pokie dev` [CLI](cli.md) commands are built on — `pokie validate` in particular wraps this same interface check in
+`pokie dev` [CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md) commands are built on — `pokie validate` in particular wraps this same interface check in
 `PokieGamePackageValidator`, returning a structured report instead of throwing.
 
 ## Headless runtime interface

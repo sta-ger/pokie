@@ -51,7 +51,7 @@ interface LinesDefinitionsDescribing {
  result without enumerating every line as a discrete combination.
 
 ```ts
-import {CustomLinesDefinitions} from "@fromstan/pokie";
+import {CustomLinesDefinitions} from "@fromstan/pokie-core";
 
 const lines = new CustomLinesDefinitions().setLineDefinition("0", [1, 1, 1, 1, 1]) // straight middle line.setLineDefinition("1", [0, 1, 2, 1, 0]); // V shape
 ```
@@ -75,7 +75,7 @@ counts your `Paytable` actually has payouts for (see [Paytable & Win Calculation
 one without the other can silently shift what counts as a win.
 
 ```ts
-import {LeftToRightLinesPatterns} from "@fromstan/pokie";
+import {LeftToRightLinesPatterns} from "@fromstan/pokie-core";
 
 new LeftToRightLinesPatterns(5).toArray();
 // [[1,1,1,1,1],[1,1,1,1,0],[1,1,1,0,0],[1,1,0,0,0]]

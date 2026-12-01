@@ -3,7 +3,7 @@
 # WASM Compatibility Boundary
 
 POKIE WASM is a first-class, portable output format. `pokie build <Blueprint> --target wasm` emits a valid
-`game.wasm` and an integrity-bound `game.wasm.pokie-wasm.json` manifest. The portable `@fromstan/pokie/wasm` runtime
+`game.wasm` and an integrity-bound `game.wasm.pokie-wasm.json` manifest. The portable `@fromstan/pokie-core/wasm` runtime
 instantiates only standard WebAssembly and receives randomness from its host; Node file loading, Studio state,
 and process concerns stay outside that runtime. POKIE intentionally does **not** promise that an arbitrary
 handwritten Node package can be compiled to WASM: Blueprint is the source, and PAR reaches WASM via
@@ -125,7 +125,7 @@ draw for `ExternalExportTarget`.
 
 ## Resolution — `WasmProjectTargetAdapter`
 
-`ProjectTargetResolver` (see [CLI](cli.md) and the `ProjectResolving` interface) recognizes a `.wasm` file as a
+`ProjectTargetResolver` (see [CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md) and the `ProjectResolving` interface) recognizes a `.wasm` file as a
 `"wasm"` `PokieProject` only when it's paired with a sidecar manifest named by appending `.pokie-wasm.json` to
 the `.wasm` file's own full name — e.g. `game.wasm` needs `game.wasm.pokie-wasm.json` next to it. Four possible
 outcomes:
@@ -215,7 +215,7 @@ also accepts an empty v2 seed origin and initializes it once. Later unbound
 compact states and incompatible schemas are rejected.
 
 `BoundedPokieWasmTraceCollector(capacity)` is exported from the root,
-`@fromstan/pokie/browser`, and `@fromstan/pokie/wasm`. Pass `{trace}` to create/restore/replay or
+`@fromstan/pokie-core/browser`, and `@fromstan/pokie-core/wasm`. Pass `{trace}` to create/restore/replay or
 call `session.setTraceCollector(trace)` later. It captures ordered RNG evidence:
 `initialization` (unpaid), `round` (settled paid play), or `replay`, plus sequence
 and per-event draws. It retains the first `capacity` events, drops subsequent

@@ -51,7 +51,7 @@ import {
  AbstractVideoSlotSessionDecorator,
  LegacyWinComponent,
  WinEvaluationResult,
-} from "@fromstan/pokie";
+} from "@fromstan/pokie-core";
 
 class LuckyStreakSession extends AbstractVideoSlotSessionDecorator<string> {
  private streakBonus = 0;
@@ -94,7 +94,7 @@ every other method on a fairly wide interface. `AbstractVideoSlotSessionDecorato
 written once:
 
 ```ts
-import {AbstractVideoSlotSessionDecorator, VideoSlotSessionHandling} from "@fromstan/pokie";
+import {AbstractVideoSlotSessionDecorator, VideoSlotSessionHandling} from "@fromstan/pokie-core";
 
 class LoggingSession<T extends string | number | symbol = string> extends AbstractVideoSlotSessionDecorator<T> {
  public override play(): void {

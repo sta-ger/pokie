@@ -5,7 +5,7 @@
 A round record is a stable, hashable description of one completed round: the screen, wins, steps and the
 metadata needed to replay or audit it. It is separate from the network payload used by a game client
 (see [Network Serialization](serialization.md)) and from a replay descriptor (see `pokie replay` in
-[CLI](cli.md)).
+[CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md)).
 
 The modules live in `roundrecord/`. A record is built from already-computed runtime state; POKIE never
 recalculates the round. `toCanonicalJson` gives it a stable JSON view and a content hash.
@@ -109,7 +109,7 @@ afterward throws a `TypeError`, and mutating whatever the caller originally pass
 record:
 
 ```ts
-import {RoundRecordBuildError} from "@fromstan/pokie";
+import {RoundRecordBuildError} from "@fromstan/pokie-core";
 
 try {
  buildRoundRecord({roundId: "", origin, stake: 1, steps: []});
@@ -124,7 +124,7 @@ For the common single-step case, `buildRoundRecordFromSession` builds straight f
 `VideoSlotSessionHandling`:
 
 ```ts
-import {buildRoundRecordFromSession} from "@fromstan/pokie";
+import {buildRoundRecordFromSession} from "@fromstan/pokie-core";
 
 session.play();
 const record = buildRoundRecordFromSession(session, {
@@ -143,7 +143,7 @@ For a multi-step round, build one `RoundRecordStepSource` per stage yourself (e.
 `getWinEvaluationResult()` in exactly this shape) and pass them all to `buildRoundRecord`:
 
 ```ts
-import {buildRoundRecord} from "@fromstan/pokie";
+import {buildRoundRecord} from "@fromstan/pokie-core";
 
 const record = buildRoundRecord({
  roundId: "round-42",
@@ -205,7 +205,7 @@ A `RoundRecord` built via `buildRoundRecord`/`buildRoundRecordFromSession` is al
 guarantee.
 
 ```ts
-import {PokieJsonRoundRecordProjector} from "@fromstan/pokie";
+import {PokieJsonRoundRecordProjector} from "@fromstan/pokie-core";
 
 const projector = new PokieJsonRoundRecordProjector();
 const json = projector.project(record);

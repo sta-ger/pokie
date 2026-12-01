@@ -16,12 +16,22 @@ the POKIE toolkit:
 For a generated game or a production dependency, use `@fromstan/pokie-core` directly. The meta
 package is for getting the whole local toolkit at once.
 
-## Migration status
+```bash
+npm install @fromstan/pokie
+npx pokie
+```
 
-POKIE is being split into four packages. The library now lives in
-[`sta-ger/pokie-core`](https://github.com/sta-ger/pokie-core). The CLI and Studio packages are being
-extracted next. Until all three packages are published, the meta package is not installable from
-npm.
+## Packages
+
+POKIE 2.0 is split into four packages, each in its own repository:
+
+- [`sta-ger/pokie-core`](https://github.com/sta-ger/pokie-core) — the library and authoring tooling.
+- [`sta-ger/pokie-cli`](https://github.com/sta-ger/pokie-cli) — the `pokie` command line.
+- [`sta-ger/pokie-studio`](https://github.com/sta-ger/pokie-studio) — the Studio server and web UI.
+- [`sta-ger/pokie`](https://github.com/sta-ger/pokie) — this all-in-one meta package.
+
+`@fromstan/pokie` installs all three packages and provides the `pokie` command. Until the 2.0
+packages are published, install the checkouts or their local tarballs.
 
 ## Documentation
 

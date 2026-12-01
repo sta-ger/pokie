@@ -259,7 +259,7 @@ at that point.
 ## Programmatic usage
 
 ```ts
-import {StakeEngineExporter, StakeEngineImporter} from "@fromstan/pokie";
+import {StakeEngineExporter, StakeEngineImporter} from "@fromstan/pokie-core";
 
 const importResult = await new StakeEngineImporter().importFromDirectory("./stakeengine");
 

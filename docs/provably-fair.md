@@ -168,7 +168,7 @@ is caught.
 ## Building a proof
 
 ```ts
-import {computeFairnessCommitment, computeFairnessServerSeedCommitment, FairnessRoundProofBuilder} from "@fromstan/pokie";
+import {computeFairnessCommitment, computeFairnessServerSeedCommitment, FairnessRoundProofBuilder} from "@fromstan/pokie-core";
 
 const serverSeed = crypto.randomBytes(32).toString("hex"); // kept secret server-side until reveal
 const serverSeedCommitment = computeFairnessServerSeedCommitment({serverSeed});
@@ -333,13 +333,13 @@ enforces), and always prints the JSON to stdout regardless of whether `--out` wa
 back to a value embedded in the proof itself (a `FairnessRoundProof` carries no folder location or original
 commitment of its own, by design).
 
-See [CLI](cli.md#pokie-fairness-seed-commit-serverseedtxt---out-file---overwrite) for full option details on
+See [CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie-fairness-seed-commit-serverseedtxt---out-file---overwrite) for full option details on
 every subcommand.
 
 ## Programmatic usage
 
 ```ts
-import {computeFairnessCommitment, computeFairnessServerSeedCommitment, FairnessRoundProofBuilder, FairnessRoundProofVerifier} from "@fromstan/pokie";
+import {computeFairnessCommitment, computeFairnessServerSeedCommitment, FairnessRoundProofBuilder, FairnessRoundProofVerifier} from "@fromstan/pokie-core";
 
 const proof = await new FairnessRoundProofBuilder().build(commitment, serverSeed, "./library");
 const issues = await new FairnessRoundProofVerifier().verify(proof, {commitment, sourceLibraryDir: "./library"});

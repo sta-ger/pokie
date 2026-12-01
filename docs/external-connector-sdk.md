@@ -16,7 +16,7 @@ SDK end to end. It does **not** ship — and will not accept — a concrete inte
 RGS/aggregator; wiring a real target's own wire format/transport is left to whoever owns that integration, by
 implementing the interfaces below directly.
 
-**Studio UI:** [`pokie.`](cli.md#pokie)'s Project Dashboard has a Build/Export tab whose "Remote
+**Studio UI:** [`pokie.`](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie)'s Project Dashboard has a Build/Export tab whose "Remote
 deployment" card is built directly on top of this SDK — list registered targets, pick modes/libraries, preview
 (compatibility check + generation + validation, no writes) or deploy, and inspect every stage's own diagnostics
 and a generated file's raw content before publishing. It calls `ExternalExportService.deploy()` exactly
@@ -83,7 +83,7 @@ invariants below actually hold, rather than leaving it to every caller to reimpl
  that failure was a normally-reported issue or a caught exception.
 
 ```ts
-import {ExternalExportService} from "@fromstan/pokie";
+import {ExternalExportService} from "@fromstan/pokie-core";
 
 const result = await new ExternalExportService().deploy(target, modes);
 
@@ -296,7 +296,7 @@ lowercase hex characters, so it can never itself be `".."` or contain a path sep
 ```
 
 ```ts
-import {ExternalExportService, ExternalExportTargetRegistry, createLocalJsonExternalExportTarget} from "@fromstan/pokie";
+import {ExternalExportService, ExternalExportTargetRegistry, createLocalJsonExternalExportTarget} from "@fromstan/pokie-core";
 
 const target = createLocalJsonExternalExportTarget({outDir: "./out/local-example"});
 
