@@ -97,12 +97,12 @@ session.getWinningLines(); // winning-line details
 
 POKIE is published as four packages under the `@fromstan` scope:
 
-| Goal | Package |
-|---|---|
-| Try the whole local toolkit, including Studio and the `pokie` command | `@fromstan/pokie` |
-| Build a game package or add slot logic to a server | `@fromstan/pokie-core` |
-| Use only the command line | `@fromstan/pokie-cli` |
-| Build an integration around the Studio server and web UI | `@fromstan/pokie-studio` |
+| Goal | Package | Repository |
+|---|---|---|
+| Try the whole local toolkit, including Studio and the `pokie` command | `@fromstan/pokie` | [sta-ger/pokie](https://github.com/sta-ger/pokie) |
+| Build a game package or add slot logic to a server | `@fromstan/pokie-core` | [sta-ger/pokie-core](https://github.com/sta-ger/pokie-core) |
+| Use only the command line | `@fromstan/pokie-cli` | [sta-ger/pokie-cli](https://github.com/sta-ger/pokie-cli) |
+| Build an integration around the Studio server and web UI | `@fromstan/pokie-studio` | [sta-ger/pokie-studio](https://github.com/sta-ger/pokie-studio) |
 
 ```bash
 npm install @fromstan/pokie        # all-in-one
