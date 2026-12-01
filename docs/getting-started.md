@@ -4,9 +4,7 @@
 
 ## Install
 
-The package is intended to be installed as `@fromstan/pokie-core`. Until it is published, install a
-locally produced archive (`npm install /absolute/path/to/fromstan-pokie-core.tgz`) or an already built
-checkout, then use the installed `pokie` executable.
+The package is installed as `@fromstan/pokie-core`:
 
 ```
 npm install @fromstan/pokie-core
@@ -19,7 +17,7 @@ cannot type-check an ESM dependency from a CommonJS file.
 
 ## Design and test in Studio
 
-Run `npx --package @fromstan/pokie-core pokie` to open Home. Choose a starter, change its design, then **Create game design** to save it and open
+Run `npx --package @fromstan/pokie-cli pokie` to open Home. Choose a starter, change its design, then **Create game design** to save it and open
 its workspace. The Layout section chooses **lines**, **ways** or **clusters**. The Ways and Clusters
 starter variants are structural demos: they keep the line paytable until you retune it, so check exact
 RTP before treating one as balanced. **Mechanics** holds free games,

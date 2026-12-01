@@ -33,8 +33,8 @@ POKIE 2.0 is split into four packages, each in its own repository:
 - [`sta-ger/pokie-studio`](https://github.com/sta-ger/pokie-studio) — the Studio server and web UI.
 - [`sta-ger/pokie`](https://github.com/sta-ger/pokie) — this all-in-one meta package.
 
-`@fromstan/pokie` installs all three packages and provides the `pokie` command. Until the 2.0
-packages are published, install the checkouts or their local tarballs.
+`@fromstan/pokie` installs all three packages and provides the `pokie` command. The 2.0 packages are
+published under the `@fromstan` scope on npm.
 
 ## Documentation
 
