@@ -20,16 +20,18 @@ npm ci
 npm run check:full
 
 # sta-ger/pokie-cli
-npm ci
+npm install
 npm test
 npm run build
 
 # sta-ger/pokie-studio
-npm ci
+npm install
 npm test
 npm run typecheck
 npm run build
 ```
+
+The CLI and Studio repositories currently do not commit a lockfile; core does.
 
 The sibling checkouts are linked locally during development; make sure each repository builds against
 the version that is about to be published.
