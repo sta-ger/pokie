@@ -341,7 +341,7 @@ Built-in policies:
  game.
 - `HighestWinOnlyAggregationPolicy` — keeps only the evaluator group with the highest total win amount, discarding
  the rest. Used to pick a winner among mutually exclusive evaluation styles run over the same grid (see the
- [mixed win evaluators example](https://github.com/sta-ger/pokie-examples/tree/main/src/games/mixed-evaluators)).
+ [mixed win evaluators example](https://github.com/fromstan/pokie-examples/tree/main/src/games/mixed-evaluators)).
 - `SelectedEvaluatorGroupWinAggregationPolicy(group)` — keeps only the named evaluator group's components
  (`"line"`, `"scatter"`, `"cluster"`, `"value"`, or `"ways"`), discarding the others; used above to pin the
  calculator to a single win style while a game only has one calculator enabled.

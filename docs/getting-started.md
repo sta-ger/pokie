@@ -77,7 +77,7 @@ round for audit). The reproduction job reports paid rounds, not individual scree
 
 POKIE serves game teams and authors; Studio provides a local authoring and testing path. It
 does not provide mathematical certification or a casino backend. Delivering a game to an operator
-requires integration. See the [CLI reference](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie) for launch and build
+requires integration. See the [CLI reference](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md#pokie) for launch and build
 commands.
 
 ## The seven objects

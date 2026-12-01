@@ -344,7 +344,7 @@ object to read it from, and `schemaVersion` is optional). Exactly one of `librar
 per mode. The folder validator prints every issue and returns a non-zero exit code if any is `error`-severity;
 its deep mode runs the expensive full-content check.
 
-See [CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie-build-project) for full option details.
+See [CLI](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md#pokie-build-project) for full option details.
 
 ## Programmatic usage
 

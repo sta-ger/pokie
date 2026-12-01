@@ -333,7 +333,7 @@ enforces), and always prints the JSON to stdout regardless of whether `--out` wa
 back to a value embedded in the proof itself (a `FairnessRoundProof` carries no folder location or original
 commitment of its own, by design).
 
-See [CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie-fairness-seed-commit-serverseedtxt---out-file---overwrite) for full option details on
+See [CLI](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md#pokie-fairness-seed-commit-serverseedtxt---out-file---overwrite) for full option details on
 every subcommand.
 
 ## Programmatic usage

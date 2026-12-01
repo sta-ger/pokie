@@ -99,10 +99,10 @@ POKIE is published as four packages under the `@fromstan` scope:
 
 | Goal | Package | Repository |
 |---|---|---|
-| Try the whole local toolkit, including Studio and the `pokie` command | `@fromstan/pokie` | [sta-ger/pokie](https://github.com/sta-ger/pokie) |
-| Build a game package or add slot logic to a server | `@fromstan/pokie-core` | [sta-ger/pokie-core](https://github.com/sta-ger/pokie-core) |
-| Use only the command line | `@fromstan/pokie-cli` | [sta-ger/pokie-cli](https://github.com/sta-ger/pokie-cli) |
-| Build an integration around the Studio server and web UI | `@fromstan/pokie-studio` | [sta-ger/pokie-studio](https://github.com/sta-ger/pokie-studio) |
+| Try the whole local toolkit, including Studio and the `pokie` command | `@fromstan/pokie` | [fromstan/pokie](https://github.com/fromstan/pokie) |
+| Build a game package or add slot logic to a server | `@fromstan/pokie-core` | [fromstan/pokie-core](https://github.com/fromstan/pokie-core) |
+| Use only the command line | `@fromstan/pokie-cli` | [fromstan/pokie-cli](https://github.com/fromstan/pokie-cli) |
+| Build an integration around the Studio server and web UI | `@fromstan/pokie-studio` | [fromstan/pokie-studio](https://github.com/fromstan/pokie-studio) |
 
 ```bash
 npm install @fromstan/pokie        # all-in-one
@@ -148,26 +148,26 @@ RGS.
 
 ## Examples
 
-See [pokie-examples](https://github.com/sta-ger/pokie-examples) for complete, runnable games:
+See [pokie-examples](https://github.com/fromstan/pokie-examples) for complete, runnable games:
 
 - **Simple video slot** — 5×4, 8 lines, right-to-left pays, wilds and two scatter types.
-  [[Demo](https://sta-ger.github.io/pokie-examples/simple-slot.html)]
-  [[Code](https://github.com/sta-ger/pokie-examples/tree/master/src/games/simple-slot)]
+  [[Demo](https://fromstan.github.io/pokie-examples/simple-slot.html)]
+  [[Code](https://github.com/fromstan/pokie-examples/tree/master/src/games/simple-slot)]
 - **Free spins** — a 5×3 free-games game with scattered line matching and a bonus multiplier.
-  [[Demo](https://sta-ger.github.io/pokie-examples/slot-with-free-games.html)]
-  [[Code](https://github.com/sta-ger/pokie-examples/tree/master/src/games/slot-with-free-games)]
+  [[Demo](https://fromstan.github.io/pokie-examples/slot-with-free-games.html)]
+  [[Code](https://github.com/fromstan/pokie-examples/tree/master/src/games/slot-with-free-games)]
 - **Cascading cluster pays** — deterministic win/remove/collapse/refill with an escalating multiplier.
-  [[Demo](https://sta-ger.github.io/pokie-examples/cascading-cluster.html)]
-  [[Code](https://github.com/sta-ger/pokie-examples/tree/master/src/games/cascading-cluster)]
+  [[Demo](https://fromstan.github.io/pokie-examples/cascading-cluster.html)]
+  [[Code](https://github.com/fromstan/pokie-examples/tree/master/src/games/cascading-cluster)]
 - **Megaways-style ways** — each reel draws its own height every round.
-  [[Demo](https://sta-ger.github.io/pokie-examples/megaways-style.html)]
-  [[Code](https://github.com/sta-ger/pokie-examples/tree/master/src/games/megaways-style)]
+  [[Demo](https://fromstan.github.io/pokie-examples/megaways-style.html)]
+  [[Code](https://github.com/fromstan/pokie-examples/tree/master/src/games/megaways-style)]
 - **Growing grid** — the grid grows by a row on every win and resets on a loss.
-  [[Demo](https://sta-ger.github.io/pokie-examples/growing-grid.html)]
-  [[Code](https://github.com/sta-ger/pokie-examples/tree/master/src/games/growing-grid)]
+  [[Demo](https://fromstan.github.io/pokie-examples/growing-grid.html)]
+  [[Code](https://github.com/fromstan/pokie-examples/tree/master/src/games/growing-grid)]
 - **Verifiable spin** — a seeded session that replays from scratch and verifies the same outcome.
-  [[Demo](https://sta-ger.github.io/pokie-examples/verifiable-spin.html)]
-  [[Code](https://github.com/sta-ger/pokie-examples/tree/master/src/games/verifiable-spin)]
+  [[Demo](https://fromstan.github.io/pokie-examples/verifiable-spin.html)]
+  [[Code](https://github.com/fromstan/pokie-examples/tree/master/src/games/verifiable-spin)]
 
 ## Documentation
 
@@ -178,7 +178,7 @@ See [pokie-examples](https://github.com/sta-ger/pokie-examples) for complete, ru
 - [Exact outcome libraries](docs/weighted-outcome-library.md)
 - [Game packages](docs/game-packages.md)
 - [CLI reference](docs/cli.md)
-- [Studio repository](https://github.com/sta-ger/pokie-studio)
+- [Studio repository](https://github.com/fromstan/pokie-studio)
 - [Provably fair](docs/provably-fair.md)
 - [Certification packs](docs/certification-pack.md)
 

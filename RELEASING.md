@@ -15,16 +15,16 @@ process. No CI is required.
 Run the full checks in each repository:
 
 ```bash
-# sta-ger/pokie-core
+# fromstan/pokie-core
 npm ci
 npm run check:full
 
-# sta-ger/pokie-cli
+# fromstan/pokie-cli
 npm install
 npm test
 npm run build
 
-# sta-ger/pokie-studio
+# fromstan/pokie-studio
 npm install
 npm test
 npm run typecheck

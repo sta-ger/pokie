@@ -5,7 +5,7 @@
 A round record is a stable, hashable description of one completed round: the screen, wins, steps and the
 metadata needed to replay or audit it. It is separate from the network payload used by a game client
 (see [Network Serialization](serialization.md)) and from a replay descriptor (see `pokie replay` in
-[CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md)).
+[CLI](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md)).
 
 The modules live in `roundrecord/`. A record is built from already-computed runtime state; POKIE never
 recalculates the round. `toCanonicalJson` gives it a stable JSON view and a content hash.

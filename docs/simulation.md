@@ -41,7 +41,7 @@ supported actions remain unavailable rather than observed zero. See the
 
 Ordinary simulation reports support JSON, Markdown and HTML. Certification certification packs separately
 support JSON, console text, Markdown, HTML and local selectable-text PDF through
-[`pokie report`](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie-report-projectorsimulationreportjson); this does not add PDF output to ordinary simulation
+[`pokie report`](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md#pokie-report-projectorsimulationreportjson); this does not add PDF output to ordinary simulation
 or outcome-analysis reports. See [certification pack preparation](certification-pack.md). Certification pack preparation
 does not establish regulatory certification. PAR workbook exchange is a separate model format.
 YAML authoring and certification pack YAML output remain unimplemented.
@@ -439,7 +439,7 @@ run is exactly as deterministic as a non-converging one always was. The practica
 for the whole run will rarely be reached by any individual worker's smaller share.
 
 `ParallelSimulationResult.stopReason`/`.convergence` (and, from there, `SimulationReport.stopReason`/`.convergence`
-— see [`pokie sim`'s JSON report](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie-sim-packageroot)) summarize across every worker when `workers > 1`:
+— see [`pokie sim`'s JSON report](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md#pokie-sim-packageroot)) summarize across every worker when `workers > 1`:
 `"sessionStopped"` always wins, regardless of what any other worker did (a session ending early is the most
 notable outcome). Otherwise, `"converged"` requires **every** worker to have independently converged — if even one
 worker instead exhausted its own share and hit `"maxRounds"`, the whole run reports `"maxRounds"`, not
@@ -449,13 +449,13 @@ weakest-converged worker), `achievedRtpHalfWidth` takes the maximum (the least-p
 conservative summary, never a made-up statistic recomputed from the merged accumulator.
 
 See [`pokie sim`'s `--min-rounds`/`--rtp-tolerance`/`--check-interval`/`--stable-checks`
-flags](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#adaptive-early-stop-convergence) for the CLI surface of this same feature.
+flags](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md#adaptive-early-stop-convergence) for the CLI surface of this same feature.
 
 ## Feature-level breakdown (`SimulationRoundCategoryDetermining`)
 
 `AggregateSimulationRunner` can additionally attribute each round to a **category** (`"base"`, `"freeGames"`,
 `"bonus"`, or anything else a game wants) — this is what powers the `breakdown` field on `pokie sim`'s
-[JSON report](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie-sim-packageroot). Categorization is entirely pluggable:
+[JSON report](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md#pokie-sim-packageroot). Categorization is entirely pluggable:
 
 ```ts
 interface SimulationRoundCategoryDetermining {
@@ -599,7 +599,7 @@ runner.getBreakdownStatistics();
 ```
 
 `pokie sim` takes this, adds a `contribution` field per category (share of the report's overall RTP — see
-[`pokie sim`](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie-sim-packageroot)), and puts the result on `SimulationReport.breakdown`. A category's
+[`pokie sim`](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md#pokie-sim-packageroot)), and puts the result on `SimulationReport.breakdown`. A category's
 `rtp` is its **own-stake** return (`totalWin / totalBet` inside that category). Free/feature categories that charge
 no stake keep the numeric zero-denominator convention in JSON, but the CLI, Markdown and HTML presentations show
 `n/a`/`—` and explain that `contribution` is the share of the report's total charged stake.

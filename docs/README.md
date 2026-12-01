@@ -3,11 +3,11 @@
 POKIE is an ISC-licensed toolkit for video-slot game math, a headless JavaScript/TypeScript runtime, a
 CLI and a local Studio. This folder is the library reference: what each public class and interface does,
 how to configure it, and how to replace it. The CLI and Studio guides live in their own repositories
-([CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md),
-[Studio](https://github.com/sta-ger/pokie-studio)).
+([CLI](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md),
+[Studio](https://github.com/fromstan/pokie-studio)).
 
 For installation and a quick API example, see the [main README](../README.md). For complete example
-games, see [pokie-examples](https://github.com/sta-ger/pokie-examples). For the words POKIE uses, see the
+games, see [pokie-examples](https://github.com/fromstan/pokie-examples). For the words POKIE uses, see the
 [glossary](glossary.md).
 
 **Scope:** POKIE is a game-logic library, not a casino backend. It does not ship an RGS, a production

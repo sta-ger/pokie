@@ -2,7 +2,7 @@
 
 # CLI
 
-`pokie` ships a CLI alongside the library for creating and operating on [game packages](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md).
+`pokie` ships a CLI alongside the library for creating and operating on [game packages](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md).
 Install it in the project where you use it:
 
 ```bash
@@ -29,7 +29,7 @@ options.
 **Terminology.** A **Game design** (also called a **Blueprint**, or Game Blueprint in older output) is the
 JSON source. A **Project** is the folder CLI commands accept. A **Game package** is the built, runnable
 output. The commands keep those older names where they appear in existing scripts, but they all refer to
-the same three objects described in the [seven-object model](https://github.com/sta-ger/pokie-core/blob/develop/README.md#the-seven-objects).
+the same three objects described in the [seven-object model](https://github.com/fromstan/pokie-core/blob/develop/README.md#the-seven-objects).
 
 ## WASM quick start
 
@@ -72,7 +72,7 @@ mechanics, weighted whole-sequence reels, geometry and bet modes through the sha
 Support remains composition-specific: opaque custom code/services and conflicting feature combinations
 fail validation; execution support alone does not make a package a trusted optimizer tuning source. Blueprint is the source of truth;
 PAR and complete declared package models use model-preserving
-extraction, without compiling arbitrary TypeScript behavior. See [execution, identity and resource limits](https://github.com/sta-ger/pokie-core/blob/develop/docs/wasm-compatibility-boundary.md).
+extraction, without compiling arbitrary TypeScript behavior. See [execution, identity and resource limits](https://github.com/fromstan/pokie-core/blob/develop/docs/wasm-compatibility-boundary.md).
 
 ## `pokie run <game.wasm>`
 
@@ -623,12 +623,12 @@ Blueprint explicitly to edit it through the existing save/apply flow.
 Package -> package/PAR/WASM uses the same extraction stage through Blueprint and keeps its conversion details.
 Destination-specific restrictions still apply; supported weighted variants retain their identities in WASM.
 The normal runtime Outcome/Stake routes keep their existing behavior. See the
-[descriptor and evidence interface](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md#public-package-model-extraction) for support
+[descriptor and evidence interface](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md#public-package-model-extraction) for support
 boundaries and the difference between declaration fidelity and arbitrary-code losslessness.
 
 ### `blueprint` -> `tsPackage`: generating a game package from a `GameBlueprint`
 
-Generates a working [game package](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md) from a `GameBlueprint` — reels/rows, symbols, paylines,
+Generates a working [game package](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md) from a `GameBlueprint` — reels/rows, symbols, paylines,
 paytable, and reel strips/weights for a standard line-pay video slot. It writes the exact same package
 file set `pokie init` does (`package.json`, `package-lock.json`, `tsconfig.json`, `README.md`, `src/index.ts`,
 `dist/index.js`) — `dist/index.js` is written directly rather than requiring a real `npm install`/`npm run build`
@@ -779,7 +779,7 @@ The workflow below uses the same shape, so it is guaranteed to work, not just pa
 
 A **per-reel** alternative to hand-authoring `reelStrips`: an array with exactly one entry per reel, each entry
 independently either a literal strip or its own build-time generation config run through the same
-[`ReelStripGenerator`](https://github.com/sta-ger/pokie-core/blob/develop/docs/reel-strip-generation.md) you'd use programmatically. Literal and generated reels freely mix
+[`ReelStripGenerator`](https://github.com/fromstan/pokie-core/blob/develop/docs/reel-strip-generation.md) you'd use programmatically. Literal and generated reels freely mix
 within one blueprint — there is no blueprint-wide shared config, every "generated" reel is entirely independent
 (own `length`, own `symbolCounts`/`symbolWeights`, own `seed`, own `constraints`). `pokie build` bakes the resulting
 exact strips into the generated package as plain `reelStrips` — the runtime game module never depends on the
@@ -811,7 +811,7 @@ unchanged blueprint always reproduces the same exact strip for every generated r
 built package — exactly like a literal-`reelStrips` blueprint would.
 
 `constraints` entries are plain JSON, not class instances — a `type` field picks which
-[constraint](https://github.com/sta-ger/pokie-core/blob/develop/docs/reel-strip-generation.md#constraints-reelstripconstraint) to build, and every other field maps onto
+[constraint](https://github.com/fromstan/pokie-core/blob/develop/docs/reel-strip-generation.md#constraints-reelstripconstraint) to build, and every other field maps onto
 that constraint's own constructor parameters:
 
 ```ts
@@ -1046,7 +1046,7 @@ dependency keeps a later `npm install` bound to that installation, including loc
 Keep the installation at its recorded relative location. For a package that will be copied or published on its own,
 rebuild with `--portable` to get a normal version-range dependency; otherwise explicitly select an available POKIE
 archive or installation on the destination before installing local dependencies.
-See [the package dependency interface](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md#native-imports-and-moving-a-generated-package) and the generated README.
+See [the package dependency interface](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md#native-imports-and-moving-a-generated-package) and the generated README.
 Direct `GamePackageGenerator` library callers must supply/install runtime dependencies themselves or
 pass `runtimePackageRoot` in the generation options. No TypeScript compile step is required for the generated entry:
 
@@ -1075,7 +1075,7 @@ Each step is the same command documented elsewhere in this file, with the same o
 [`replay`](#pokie-replay-packageroot), and [`serve`](#pokie-serve-packageroot)/
 [`dev`](#pokie-dev-packageroot) work identically whether the package came from `pokie build` or
 `pokie init` — none of them care how a package was produced, only that it satisfies the
-[game package](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md) interface. `pokie sim --out` twice (before/after a tweak) also lets you
+[game package](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md) interface. `pokie sim --out` twice (before/after a tweak) also lets you
 [`pokie diff`](#pokie-diff-leftprojectorreportjson-rightprojectorreportjson) the two reports, same as the [`init`
 workflow](#workflow) below.
 
@@ -1290,7 +1290,7 @@ not erase that history.
 ## `pokie reel generate <blueprint.json>`
 
 Runs one or every `"generated"` entry of a Blueprint Project's [`reelStripGeneration`](#reelstripgeneration-build-time-reel-strip-generation)
-through the same [`ReelStripGenerator`](https://github.com/sta-ger/pokie-core/blob/develop/docs/reel-strip-generation.md) `pokie build` already runs silently at build time
+through the same [`ReelStripGenerator`](https://github.com/fromstan/pokie-core/blob/develop/docs/reel-strip-generation.md) `pokie build` already runs silently at build time
 — as its own inspectable command. No separate constraint/preset vocabulary: whatever
 `counts`/`weights`/locked positions/`maximumConsecutiveOccurrences`/adjacency/sequence/circular-distance
 constraints/`seed` a reel's own `reelStripGeneration[i]` entry already declares (by hand, via POKIE Studio's
@@ -1371,9 +1371,9 @@ These differ from historical build-command defaults (`outcomelibrary`, `stakeeng
 
 ## `pokie build <config.json> --target stakeAdapter [--out <dir>] [--dry-run]`
 
-Exports one or more [`WeightedOutcomeLibrary`](https://github.com/sta-ger/pokie-core/blob/develop/docs/weighted-outcome-library.md) JSON files (one per bet
+Exports one or more [`WeightedOutcomeLibrary`](https://github.com/fromstan/pokie-core/blob/develop/docs/weighted-outcome-library.md) JSON files (one per bet
 mode) to the real [Stake Engine math-sdk static file format](https://stakeengine.github.io/math-sdk/rgs_docs/data_format/)
-— see [Stake Engine Export](https://github.com/sta-ger/pokie-core/blob/develop/docs/stake-engine-export.md) for the full output layout, validation rules, and the
+— see [Stake Engine Export](https://github.com/fromstan/pokie-core/blob/develop/docs/stake-engine-export.md) for the full output layout, validation rules, and the
 `RoundRecord` → Stake "events" mapping.
 
 ```
@@ -1393,7 +1393,7 @@ pokie build stake-config.json --target stakeAdapter --out stakeengine [--dry-run
 
 `libraryPath` entries resolve relative to `<config.json>`'s own directory.
 
-A mode entry can load from a [Outcome Library Folder](https://github.com/sta-ger/pokie-core/blob/develop/docs/outcome-library-folder.md) instead — replace
+A mode entry can load from a [Outcome Library Folder](https://github.com/fromstan/pokie-core/blob/develop/docs/outcome-library-folder.md) instead — replace
 `libraryPath` with `libraryDir` (and optionally `libraryModeName`, which defaults to `modeName`):
 
 ```json
@@ -1411,14 +1411,14 @@ Options:
 - `--dry-run` — validate the connector source and destination without writing anything.
 
 Checks the entire export before writing anything — on any error-level `ValidationIssue` (see
-[Stake Engine Export](https://github.com/sta-ger/pokie-core/blob/develop/docs/stake-engine-export.md#validation)), nothing is written and the exit code is non-zero.
+[Stake Engine Export](https://github.com/fromstan/pokie-core/blob/develop/docs/stake-engine-export.md#validation)), nothing is written and the exit code is non-zero.
 Every `payoutMultiplier`/amount is converted into Stake's own integer unit convention (`ratio * cost * 100`,
-never rounded — see [Stake unit conversion](https://github.com/sta-ger/pokie-core/blob/develop/docs/stake-engine-export.md#stake-unit-conversion--explicit-never-rounded))
+never rounded — see [Stake unit conversion](https://github.com/fromstan/pokie-core/blob/develop/docs/stake-engine-export.md#stake-unit-conversion--explicit-never-rounded))
 before it's written.
 
 The connector build rejects an occupied destination, including a prior connector export, without
 touching it. Choose a different unused `--out` path (or remove the destination yourself after checking it) and
-retry. A failed export never leaves a partial output — see [Rebuild safety](https://github.com/sta-ger/pokie-core/blob/develop/docs/stake-engine-export.md#rebuild-safety--the-programmatic-writer-replaces-the-whole-directory)
+retry. A failed export never leaves a partial output — see [Rebuild safety](https://github.com/fromstan/pokie-core/blob/develop/docs/stake-engine-export.md#rebuild-safety--the-programmatic-writer-replaces-the-whole-directory)
 for the writer's publish discipline.
 
 ## `pokie import <source>`
@@ -1429,7 +1429,7 @@ without writing. A Stake Engine export directory continues to import as an Outco
 
 Imports a Stake Engine export directory (`index.json`, per-mode lookup CSV/books, and its own sibling
 `pokie-info.json`) back into one `WeightedOutcomeLibrary` per mode — see
-[Stake Engine Import](https://github.com/sta-ger/pokie-core/blob/develop/docs/stake-engine-import.md) for the full lossy/lossless boundary, the events reconstruction,
+[Stake Engine Import](https://github.com/fromstan/pokie-core/blob/develop/docs/stake-engine-import.md) for the full lossy/lossless boundary, the events reconstruction,
 and the validation-code table. Only ever round-trips a directory `pokie build <config.json> --target stakeAdapter` itself produced —
 `pokie-info.json` is required, not optional.
 
@@ -1449,7 +1449,7 @@ Writes exactly the shape `pokie build <config.json> --target stakeAdapter` reads
 ```
 
 Also writes `source-provenance.json` (SHA-256 hashes of the raw `index.json`/`pokie-info.json`/CSV/books bytes this import
-read — see [Source origin](https://github.com/sta-ger/pokie-core/blob/develop/docs/stake-engine-import.md#source-provenance)) whenever the import produced one.
+read — see [Source origin](https://github.com/fromstan/pokie-core/blob/develop/docs/stake-engine-import.md#source-provenance)) whenever the import produced one.
 
 Options:
 
@@ -1459,19 +1459,19 @@ Options:
 failure never leaves partial files behind and never alters an existing `--out` in place, and a mode dropped from
 the source no longer leaves a stale `libraries/<name>.json` file.
 
-On any error-level `ValidationIssue` (see [Stake Engine Import](https://github.com/sta-ger/pokie-core/blob/develop/docs/stake-engine-import.md#validation)), nothing is
+On any error-level `ValidationIssue` (see [Stake Engine Import](https://github.com/fromstan/pokie-core/blob/develop/docs/stake-engine-import.md#validation)), nothing is
 written and the exit code is non-zero. The result's `modes` can be fed straight back into
 `pokie build <outDir>/config.json --target stakeAdapter` — importing and re-exporting the same directory reproduces
 byte-identical `index.json`/CSVs/books (see
-[The real round-trip property](https://github.com/sta-ger/pokie-core/blob/develop/docs/stake-engine-import.md#the-real-round-trip-property)), even though the
+[The real round-trip property](https://github.com/fromstan/pokie-core/blob/develop/docs/stake-engine-import.md#the-real-round-trip-property)), even though the
 reconstructed `roundId`/win breakdown/`origin.pokieVersion` don't match the original pre-export library (see
-[Lossy vs. lossless](https://github.com/sta-ger/pokie-core/blob/develop/docs/stake-engine-import.md#lossy-vs-lossless--read-this-before-anything-else)).
+[Lossy vs. lossless](https://github.com/fromstan/pokie-core/blob/develop/docs/stake-engine-import.md#lossy-vs-lossless--read-this-before-anything-else)).
 
 ## `pokie report <stakeDir>`
 
 Resolves, validates, and computes exact weighted statistics over **any** Stake Engine outcome directory
 (`index.json`, per-mode lookup CSV, per-mode zstd-compressed JSONL books) through its reader — no
-`pokie-info.json` required. See [Stake Engine Standalone](https://github.com/sta-ger/pokie-core/blob/develop/docs/stake-engine-standalone.md) for the full data
+`pokie-info.json` required. See [Stake Engine Standalone](https://github.com/fromstan/pokie-core/blob/develop/docs/stake-engine-standalone.md) for the full data
 shapes, validation-code table, and pluggable event classification.
 
 ```
@@ -1487,7 +1487,7 @@ per-mode summary (RTP, hit frequency, and standard deviation). `--format json` i
 Reads and analyzes two Stake Engine outcome directories with the same reader pipeline `pokie report` uses,
 then diffs the two resulting analyses mode-by-mode: added/removed modes, every scalar metric (`rtp`,
 `hitFrequency`, `variance`,...), event classification categories, and the payout distribution. See
-[Diffing two analyses](https://github.com/sta-ger/pokie-core/blob/develop/docs/stake-engine-standalone.md#diffing-two-analyses) for the full shape and why it never
+[Diffing two analyses](https://github.com/fromstan/pokie-core/blob/develop/docs/stake-engine-standalone.md#diffing-two-analyses) for the full shape and why it never
 attempts an event-level (per-outcome) diff.
 
 ```
@@ -1512,7 +1512,7 @@ convention rather than the usual plain 0/1:
 
 ## `pokie build <config.json> --target outcomeLibrary [--out <dir>] [--dry-run]`
 
-Builds a [Outcome Library Folder](https://github.com/sta-ger/pokie-core/blob/develop/docs/outcome-library-folder.md) — a directory with a small index, a
+Builds a [Outcome Library Folder](https://github.com/fromstan/pokie-core/blob/develop/docs/outcome-library-folder.md) — a directory with a small index, a
 small per-mode index, and one streaming JSONL outcomes file per mode — streaming each mode's outcomes straight to
 disk one at a time, never creating a full `WeightedOutcomeLibrary` in memory to do it. This is the one
 folder format both the pre-generated runtime and `pokie build <config.json> --target stakeAdapter` (via a mode's
@@ -1590,8 +1590,8 @@ larger outcome space, so `pokie report` labels that coverage separately instead 
 
 ## `pokie certification build <folder> <config.json>`
 
-Builds a [certification pack](https://github.com/sta-ger/pokie-core/blob/develop/docs/certification-pack.md) from an already-built
-[outcome library folder](https://github.com/sta-ger/pokie-core/blob/develop/docs/outcome-library-folder.md): an index with game and library hashes, per-mode exact
+Builds a [certification pack](https://github.com/fromstan/pokie-core/blob/develop/docs/certification-pack.md) from an already-built
+[outcome library folder](https://github.com/fromstan/pokie-core/blob/develop/docs/outcome-library-folder.md): an index with game and library hashes, per-mode exact
 metrics and the source folder's deep-validation diagnostics, plus one JSONL file per mode of sampled,
 independently verifiable `RoundRecord` entries. POKIE does not recalculate anything: every hash and metric is
 read from the source folder's `index.json`, and every sample is drawn with the same weighted-draw algorithm
@@ -1630,7 +1630,7 @@ Verifies a certification pack: first its own internal consistency (does every mo
 what its index recorded, does every embedded `RoundRecord` still hash to its own `roundRecordHash`), then
 cross-checks it against the live source outcome library folder it was built from, detecting drift in four
 places: the pack's own package fields, the source folder's on-disk files, its recorded metrics, and each
-individually sampled outcome. See [certification pack](https://github.com/sta-ger/pokie-core/blob/develop/docs/certification-pack.md) for the full code table.
+individually sampled outcome. See [certification pack](https://github.com/fromstan/pokie-core/blob/develop/docs/certification-pack.md) for the full code table.
 
 ```
 pokie certification verify certification --source ../library
@@ -1650,7 +1650,7 @@ Exit code is non-zero if any issue is `error`-severity; warnings and info are pr
 
 ## `pokie fairness seed-commit <serverSeed.txt> [--out <file>] [--overwrite]`
 
-The first step of the [Provably Fair](https://github.com/sta-ger/pokie-core/blob/develop/docs/provably-fair.md) commit-reveal flow: reads a secret `serverSeed` from a
+The first step of the [Provably Fair](https://github.com/fromstan/pokie-core/blob/develop/docs/provably-fair.md) commit-reveal flow: reads a secret `serverSeed` from a
 plain text file and calls `computeFairnessServerSeedCommitment` to build the `FairnessServerSeedCommitment` that
 gets published to the player immediately, before `clientSeed`/`nonce` are even solicited. The written/printed
 a round record is structurally incapable of carrying the raw `serverSeed` — `FairnessServerSeedCommitment` only ever
@@ -1732,11 +1732,11 @@ Options:
 Exit code is non-zero (and nothing is written) if `<commitment.json>` doesn't parse or doesn't itself validate,
 the revealed `serverSeed` doesn't hash to the commitment's own `serverSeedHash`, or the live mode index no longer
 matches the commitment's own pinned `libraryId`/`libraryHash` (see `FairnessRoundProofBuildError` in
-[Provably Fair](https://github.com/sta-ger/pokie-core/blob/develop/docs/provably-fair.md#building-a-proof)).
+[Provably Fair](https://github.com/fromstan/pokie-core/blob/develop/docs/provably-fair.md#building-a-proof)).
 
 ## `pokie fairness verify <proof.json> --commitment <commitment.json> --source <folder>`
 
-Verifies a [Provably Fair](https://github.com/sta-ger/pokie-core/blob/develop/docs/provably-fair.md) round proof: first its own self-consistency (does the shape match,
+Verifies a [Provably Fair](https://github.com/fromstan/pokie-core/blob/develop/docs/provably-fair.md) round proof: first its own self-consistency (does the shape match,
 is `algorithmVersion` supported, does the revealed `serverSeed` actually hash to its own recorded
 `serverSeedHash`), then cross-checks it against the given `FairnessCommitment` (is this proof genuinely bound to
 that exact commitment — `commitmentHash` plus an exact field-by-field match of
@@ -1745,7 +1745,7 @@ proof's own, unverifiable copies of those fields), and finally against the *live
 it claims to have been drawn from — the pinned `libraryHash`/index hash (folder drift), the drawn outcome's own
 recorded `weight`/`recordHash` (a substituted outcome), and a full reproduction of the deterministic HMAC-SHA256
 draw itself, against one fixed snapshot of the live folder (a forged proof). No game/win calculation is ever
-involved. See [Provably Fair](https://github.com/sta-ger/pokie-core/blob/develop/docs/provably-fair.md#verification) for the full code table.
+involved. See [Provably Fair](https://github.com/fromstan/pokie-core/blob/develop/docs/provably-fair.md#verification) for the full code table.
 
 ```
 pokie fairness verify proof.json --commitment commitment.json --source ../library
@@ -1766,7 +1766,7 @@ Exit code is non-zero if any issue is `error`-severity; warnings/info are printe
 
 ## `pokie init [directory]`
 
-Turns the current or given `[directory]` into a **prepared, immediately valid** [game package](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md) —
+Turns the current or given `[directory]` into a **prepared, immediately valid** [game package](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md) —
 in place, with **no game-id subdirectory** — the "package-first" package workflow: a real, editable
 `src/index.ts` you own, installed and built and verified on the spot. For an editable `GameBlueprint` JSON
 file instead, see [`pokie create`](#pokie-create-name) above.
@@ -1861,7 +1861,7 @@ above is safe to repeat. Merely depending on `pokie` as a library isn't enough o
 that uses `pokie` but was never merged by this command (no matching `pokie.entry`) still needs `--yes`, the same as
 any other non-empty directory.
 
-The result is loadable like any other [game package](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md):
+The result is loadable like any other [game package](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md):
 
 ```ts
 import {loadPokieGame} from "@fromstan/pokie-core";
@@ -1871,12 +1871,12 @@ game.createSession().play();
 ```
 
 From here, replace the generated `src/index.ts` with your own symbols, paytable, and session wiring — see
-[Getting Started](https://github.com/sta-ger/pokie-core/blob/develop/docs/getting-started.md) and [Game Session & Configuration](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-session.md). `npm start` (from
+[Getting Started](https://github.com/fromstan/pokie-core/blob/develop/docs/getting-started.md) and [Game Session & Configuration](https://github.com/fromstan/pokie-core/blob/develop/docs/game-session.md). `npm start` (from
 inside the package directory) runs [`pokie dev.`](#pokie-dev-packageroot) — the fastest way to see a change.
 
 ## `pokie sim <packageRoot>`
 
-Loads a [game package](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md) with `loadPokieGame` and runs an [aggregate simulation](https://github.com/sta-ger/pokie-core/blob/develop/docs/simulation.md)
+Loads a [game package](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md) with `loadPokieGame` and runs an [aggregate simulation](https://github.com/fromstan/pokie-core/blob/develop/docs/simulation.md)
 (`AggregateSimulationRunner`) against it, then reports RTP/hit-frequency/max-win statistics.
 
 The positional also accepts a Blueprint, a native Outcome Library (with `--mode`), or a WASM
@@ -1900,7 +1900,7 @@ Options:
  `config.setSymbolsSequences(...)`, for `--seed` to make a whole run reproducible, not just individual reel stops.
 - `--workers <number>` — split `--rounds` across this many worker threads (default `1`; must be an integer between
  1 and `MAX_SIMULATION_WORKERS`, currently 32). See
- [Parallel simulation](https://github.com/sta-ger/pokie-core/blob/develop/docs/simulation.md#parallel-simulation-workers) for the full mechanism, reproducibility
+ [Parallel simulation](https://github.com/fromstan/pokie-core/blob/develop/docs/simulation.md#parallel-simulation-workers) for the full mechanism, reproducibility
  guarantees, and memory/CPU tradeoffs — the short version: `--workers 1` is the original, unchanged sequential
  path; `--workers N > 1` runs N real OS threads, each independently loading `<packageRoot>` and playing its own
  share of the rounds, merged back into one report. **`--workers > 1` requires `<packageRoot>` to be a real,
@@ -1988,11 +1988,11 @@ simulation. Each round is categorized by a 3-step fallback chain, in this order:
 
 1. **Explicit** — the session implements the optional `SimulationCategoryDetermining` interface
  (`getSimulationCategory(): string`) and returns a valid category (`"bonus"`, `"respins"`, `"lockAndSpin"`,
- `"jackpot"`, anything — see [category name rules](https://github.com/sta-ger/pokie-core/blob/develop/docs/simulation.md#category-name-rules-simulationcategorynamenormalizer))
+ `"jackpot"`, anything — see [category name rules](https://github.com/fromstan/pokie-core/blob/develop/docs/simulation.md#category-name-rules-simulationcategorynamenormalizer))
  for this particular round.
 2. **Stake-based** — otherwise, the session implements `StakeAmountDetermining` — the same interface
  `SpinCommandHandler` already uses server-side to tell a charged base-game round from an unfinished free-games
- round that charges nothing (see [Free Games](https://github.com/sta-ger/pokie-core/blob/develop/docs/free-games.md) and
+ round that charges nothing (see [Free Games](https://github.com/fromstan/pokie-core/blob/develop/docs/free-games.md) and
  [Spin orchestration & idempotency](#spin-orchestration--idempotency)). The round is `"freeGames"` when, right
  before it's played, `session.getStakeAmount() === 0`; `"base"` otherwise.
 3. **No breakdown** — otherwise, the round simply isn't attributed to any category (it still plays and counts
@@ -2001,7 +2001,7 @@ simulation. Each round is categorized by a 3-step fallback chain, in this order:
  balance, and it doesn't nag about the absence either: most games don't have a free-games (or other special)
  feature, and that's not a problem worth flagging on every single report forever.
 
-See [Simulation → Feature-level breakdown](https://github.com/sta-ger/pokie-core/blob/develop/docs/simulation.md#feature-level-breakdown-simulationroundcategorydetermining)
+See [Simulation → Feature-level breakdown](https://github.com/fromstan/pokie-core/blob/develop/docs/simulation.md#feature-level-breakdown-simulationroundcategorydetermining)
 for the full mechanism, including how to plug in an entirely custom `SimulationRoundCategoryDetermining` as
 `AggregateSimulationRunner`'s 4th constructor argument. An invalid/empty category — from either the built-in
 explicit determiner or a custom one — is always safely treated as step 3 above, never used as-is; it can't crash a
@@ -2044,9 +2044,9 @@ surfaced straight from the same `SimulationStatistics` the run already computed,
 
 ### Bet modes: `--mode <betModeId>` / `--mode all`
 
-- `--mode <betModeId>` — locks the run to one [bet mode](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md) (e.g. `"ante"`, `"buy-bonus"`) via the
+- `--mode <betModeId>` — locks the run to one [bet mode](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md) (e.g. `"ante"`, `"buy-bonus"`) via the
  session's optional `BetModeSelecting` interface (`setBetMode`/`getBetModeId`) — see
- [`VideoSlotWithBetModesSession`](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md). The bet mode actually drives the runtime the whole time
+ [`VideoSlotWithBetModesSession`](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md). The bet mode actually drives the runtime the whole time
  (real stake multiplier, real forced-feature-entry cost), never just a label: `report.betMode` is set, and
  `report.totalBet`/`totalWin`/`rtp`/`hitFrequency`/`maxWin` reflect the mode's real cost — a persistent `"ante"`
  mode's `totalBet` is genuinely `rounds * bet * stakeMultiplier`, not the plain nominal bet. A game whose session
@@ -2054,7 +2054,7 @@ surfaced straight from the same `SimulationStatistics` the run already computed,
  simulating the plain base game and still labeling the report with the requested mode. An unknown mode id
  surfaces the runtime's own `UnknownBetModeError`, listing the modes that ARE configured.
 - `--mode all` — runs a **full, independent `--rounds` simulation for every mode the game declares** (via
- `PokieGame.getBetModes()` — see [Game Packages](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md)), one at a time, through the exact same
+ `PokieGame.getBetModes()` — see [Game Packages](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md)), one at a time, through the exact same
  pipeline as `--mode <id>` (no math is duplicated between the two paths). Requires the game package to actually
  declare its bet modes; a game with no `getBetModes()` (or an empty array) makes `--mode all` fail clearly rather
  than running just the base game. The result is a **`SimulationReportSet`**, not a single `SimulationReport`:
@@ -2076,7 +2076,7 @@ surfaced straight from the same `SimulationStatistics` the run already computed,
  yourself once you have real weights. The console summary for `--mode all` prints each mode's own summary block
  separately, headed `=== Mode: <id> ===` — never one combined block.
 
-- `targetRtp`/`rtpDeviation` — when a locked mode's [`BetMode`](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md) declares a `targetRtp`, the
+- `targetRtp`/`rtpDeviation` — when a locked mode's [`BetMode`](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md) declares a `targetRtp`, the
  report carries it through unchanged (`pokie sim` reads it off `getBetModes()`, never guesses or derives it) plus
  the trivial `rtpDeviation = rtp - targetRtp`. Absent for a mode that never declared a `targetRtp`, or when no
  mode was locked at all.
@@ -2086,7 +2086,7 @@ Failure modes:
 - Missing `<packageRoot>`, an unknown option, or a non-positive `--rounds` throw a `Usage: pokie sim...` error.
 - An invalid `packageRoot` (no `package.json`, no `pokie.entry`, or an entry module that doesn't export a valid
  `PokieGame`) throws the same descriptive error `loadPokieGame` would throw directly — see
- [Game Packages](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md).
+ [Game Packages](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md).
 - `--mode <id>` against a session that doesn't support `BetModeSelecting` at all, or `--mode all` against a game
  that doesn't declare any bet modes, both fail with a clear, descriptive error — never a silent fallback to the
  plain base game.
@@ -2133,7 +2133,7 @@ mistyped flag name is never silently ignored. With `--rounds` capping the maximu
 **`--workers > 1` and convergence**: each worker evaluates `--min-rounds`/`--rtp-tolerance`/`--check-interval`
 independently against its own share of the rounds — there's no live coordination of a single global running RTP
 across worker threads. This keeps a multi-worker converging run exactly as deterministic/reproducible as
-`--workers > 1` already was (see [Reproducibility guarantees](https://github.com/sta-ger/pokie-core/blob/develop/docs/simulation.md#reproducibility-guarantees)): each
+`--workers > 1` already was (see [Reproducibility guarantees](https://github.com/fromstan/pokie-core/blob/develop/docs/simulation.md#reproducibility-guarantees)): each
 worker's stop point depends only on its own derived seed and its own share, never on message-arrival timing
 between threads, which real cross-worker coordination would make non-deterministic. The practical consequence is
 that `--min-rounds`/`--check-interval` should be sized relative to each worker's share (roughly `--rounds /
@@ -2147,7 +2147,7 @@ with a plain fixed-round one. `convergence.checksPerformed` sums, `consecutiveSt
 `achievedRtpHalfWidth` takes the maximum — the weakest-converged, least-precise worker, not a made-up global
 statistic.
 
-The legacy fixed-round `Simulation`/`SimulationConfig` class (see [Simulation](https://github.com/sta-ger/pokie-core/blob/develop/docs/simulation.md)) is entirely
+The legacy fixed-round `Simulation`/`SimulationConfig` class (see [Simulation](https://github.com/fromstan/pokie-core/blob/develop/docs/simulation.md)) is entirely
 unaffected by this feature — it has no concept of convergence and never will; adaptive early stop only exists on
 the `AggregateSimulationRunner`/`ParallelSimulationRunner`/`pokie sim` path.
 
@@ -2450,7 +2450,7 @@ Failure modes:
 
 ## `pokie replay <packageRoot>`
 
-Best-effort replay of a single round, identified by `--seed`/`--round`, from a [game package](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md).
+Best-effort replay of a single round, identified by `--seed`/`--round`, from a [game package](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md).
 This is the first foundation for POKIE replay — it does not (yet) reconstruct full session/RNG/audit state; see
 [Limitations](#limitations) below.
 
@@ -2553,16 +2553,16 @@ Failure modes:
 - Missing `<packageRoot>`, a missing/non-positive `--round`, a missing `--seed` value, or an unknown option throw a
  `Usage: pokie replay...` error.
 - An invalid `packageRoot` throws the same descriptive error `loadPokieGame` would throw directly — see
- [Game Packages](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md).
+ [Game Packages](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md).
 
 ## `pokie validate <project>`
 
 Checks one supported POKIE project without running a game. `<project>` may be:
 
-- a [game package](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md) directory, checked through `package.json#pokie.entry` and its game
+- a [game package](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md) directory, checked through `package.json#pokie.entry` and its game
  metadata (`id`, `name`, and `version`);
 - a Blueprint JSON file, checked for structural errors and math warnings; or
-- an [Outcome Library Folder](https://github.com/sta-ger/pokie-core/blob/develop/docs/outcome-library-folder.md) directory, checked through its `index.json` and
+- an [Outcome Library Folder](https://github.com/fromstan/pokie-core/blob/develop/docs/outcome-library-folder.md) directory, checked through its `index.json` and
  per-mode indexes.
 
 An existing directory without `package.json` is treated as an outcome-library candidate. This means an incomplete
@@ -2675,7 +2675,7 @@ by that source, with a pointer to `pokie sim` or Studio exact math.
 
 ## `pokie serve <packageRoot>`
 
-Starts a local HTTP server over a single loaded [game package](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md), so you can
+Starts a local HTTP server over a single loaded [game package](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md), so you can
 create sessions and spin them over plain JSON HTTP while developing a game. This is a **local/dev reference
 server, not a casino backend or RGS** — no real-money wallet, no authentication, and no operator/integration
 logic of any kind. Game state (bet/win/screen) goes through a replaceable `SessionRepository`, and credits go
@@ -2719,7 +2719,7 @@ is killed (e.g. `Ctrl+C`) — that's expected for a server.
 
 Creates a new in-memory session via `game.createSession(context)` and returns its initial state. The exact shape
 depends on whether the loaded game implements the optional `PokieGame.getSessionSerializer()` (see
-[Game Packages](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md#the-interface) and [Network Serialization](https://github.com/sta-ger/pokie-core/blob/develop/docs/serialization.md)):
+[Game Packages](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md#the-interface) and [Network Serialization](https://github.com/fromstan/pokie-core/blob/develop/docs/serialization.md)):
 
 - **No `getSessionSerializer()`** (the original, unchanged behavior for any existing game package):
  ```ts
@@ -2735,7 +2735,7 @@ depends on whether the loaded game implements the optional `PokieGame.getSession
  `credits` is server settlement accounting, overriding serializer fields; completed retries retain the original balance and durable reads expose the last settled revision during external recovery. For a
  game returning `new VideoSlotSessionSerializer()` (what `pokie build`/`pokie init` scaffold by default), that
  means `bet`, `availableBets`, `reelsSymbols`, `availableSymbols`, `paytable`, `linesDefinitions`, and more — see
- [Network Serialization](https://github.com/sta-ger/pokie-core/blob/develop/docs/serialization.md) for the full shape, including the `MultiStageRoundSessionSerializer`/
+ [Network Serialization](https://github.com/fromstan/pokie-core/blob/develop/docs/serialization.md) for the full shape, including the `MultiStageRoundSessionSerializer`/
  `CascadeSessionSerializer` payload for multi-stage/cascade mechanics. This is `getInitialData()`'s output only —
  any field a serializer produces *exclusively* from `getRoundData()` (see below) is absent here, since no round
  has been played yet.
@@ -2896,7 +2896,7 @@ by this feature and implements neither) simply has no `debugData` — `internal.
 present under `?debug=1`, but there's nothing else to add. A game package with no serializer at all (the legacy
 fallback) behaves the same way. Implementing the hooks is entirely additive and optional, same pattern as
 `ConvertableToSessionState`/`BuildableFromSessionState`/`StakeAmountDetermining` elsewhere in this server — see
-[Network Serialization](https://github.com/sta-ger/pokie-core/blob/develop/docs/serialization.md#internaldebug-data-getinitialdebugdatagetrounddebugdata) for the full
+[Network Serialization](https://github.com/fromstan/pokie-core/blob/develop/docs/serialization.md#internaldebug-data-getinitialdebugdatagetrounddebugdata) for the full
 interface and an example.
 
 `GET /sessions/:sessionId` merges `initialDebugPayload`/`roundDebugPayload` the same way it merges the public
@@ -3302,7 +3302,7 @@ await server.stop();
 Serves the universal browser UI: create a session, save its `sessionId`, restore it
 after a page reload, spin, and see credits/bet/win/screen update — plus playback for any
 `MultiStageRoundSessionSerializer`-based `stages` array (e.g. a cascade round) and a generic collapsible raw-JSON
-view for whatever it doesn't specifically recognize (see [Network Serialization](https://github.com/sta-ger/pokie-core/blob/develop/docs/serialization.md)).
+view for whatever it doesn't specifically recognize (see [Network Serialization](https://github.com/fromstan/pokie-core/blob/develop/docs/serialization.md)).
 
 **`pokie client` never starts an API server itself** — it's a static-file server only, expecting a separately
 running `pokie serve` (default `http://127.0.0.1:3000`). Use [`pokie dev`](#pokie-dev-packageroot)
@@ -3421,7 +3421,7 @@ project rather than Home. This existing option-only discovery behavior is preser
 always opens global Home. Help/version flags never start Studio.
 
 "Is this a game package" is decided by the same `"pokie": {"entry":...}` field in `package.json` that
-[`loadPokieGame`](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md) itself reads — the discovery walk reuses that one definition instead of a
+[`loadPokieGame`](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md) itself reads — the discovery walk reuses that one definition instead of a
 second one, and it stops there: whether the entry module actually loads stays the Project Dashboard's own
 question, so a project with a broken entry still opens its dashboard and reports the error there. Nothing is
 remembered between runs either — the target is always rediscovered from the current working directory, never
@@ -3567,7 +3567,7 @@ alongside the rest of the project's state, with no wizard-like next-step recomme
  counterparts use — [`pokie certification`](#pokie-certification-build-folder-configjson) and
  [`pokie fairness`](#pokie-fairness-seed-commit-serverseedtxt---out-file---overwrite) respectively — with no
  dedicated walkthrough of their own in this file yet; see each linked CLI section (or
- [`certification-pack.md`](https://github.com/sta-ger/pokie-core/blob/develop/docs/certification-pack.md)/[`provably-fair.md`](https://github.com/sta-ger/pokie-core/blob/develop/docs/provably-fair.md))
+ [`certification-pack.md`](https://github.com/fromstan/pokie-core/blob/develop/docs/certification-pack.md)/[`provably-fair.md`](https://github.com/fromstan/pokie-core/blob/develop/docs/provably-fair.md))
  for the underlying workflow each tab drives through the Studio API.
 
 Every quick action calls `GamePackageInspecting`/`PokieGamePackageValidating`/the simulation services directly (the
@@ -3612,12 +3612,12 @@ carries.
 Only one simulation may be queued/running per project at a time — starting a second one while the first is still
 active returns a `409` naming the already-active job's id, rather than silently starting a competing run.
 
-Studio drives every simulation through the same [`ParallelSimulationRunner`](https://github.com/sta-ger/pokie-core/blob/develop/docs/simulation.md#parallel-simulation-workers)
+Studio drives every simulation through the same [`ParallelSimulationRunner`](https://github.com/fromstan/pokie-core/blob/develop/docs/simulation.md#parallel-simulation-workers)
 `pokie sim --workers` uses — not a separate implementation of its own. For `workers === 1` (the default), that
 means the same bounded-chunks-with-a-yield-between-them approach as before (progress/cancellation only take effect
 between chunks, since [`AggregateSimulationRunner`](#pokie-sim-packageroot) itself is a synchronous,
 uninterruptible loop with no hooks of its own); for `workers > 1`, real worker threads are spawned per
-`ParallelSimulationRunner`'s own rules (see [Worker package-loading limitations](https://github.com/sta-ger/pokie-core/blob/develop/docs/simulation.md#worker-package-loading-limitations)
+`ParallelSimulationRunner`'s own rules (see [Worker package-loading limitations](https://github.com/fromstan/pokie-core/blob/develop/docs/simulation.md#worker-package-loading-limitations)
 — this is why Workers is only usable against a real, on-disk project, which every open Studio project already
 is), and cancelling terminates every one of them immediately rather than waiting for a chunk boundary. Either way,
 a cancelled/failed job never surfaces a partial report as if it were a successful one. Stopping Studio itself
@@ -3719,7 +3719,7 @@ request id, recorded-at timestamp, source — Play tab spin vs. an outcome-libra
 Analysis sample vs. a Simulation reproduction — credits, bet, win), the spin's own **screen** grid, and an
 Advanced disclosure with debug data/raw before-after state/the full session JSON.
 For every other method, once a round has actually been reproduced, a video-slot round's full `RoundRecordJson`
-(see [Round Records](https://github.com/sta-ger/pokie-core/blob/develop/docs/round-records.md)) renders through the same `RoundRecordInspector` component every
+(see [Round Records](https://github.com/fromstan/pokie-core/blob/develop/docs/round-records.md)) renders through the same `RoundRecordInspector` component every
 other round-record view uses, plus — whenever an "expected" round record is loaded (a pasted/picked Saved round)
 — a match/mismatch comparison banner covering **screen**, **wins**, **totalPayout**, **steps**, **featureEvents**,
 **state** (the before/after transition), and **rngReelStops** (an explicit `debug.reelStops` field only) as
@@ -3766,7 +3766,7 @@ grouped by kind (`ExportDeployTargets.ts`):
  File-shaped outputs keep their recognized suffix (a game design `.json`, PAR sheet `.xlsx`, or WASM module
  `.wasm`) so POKIE can reopen them later; a folder named like a file, a malformed path, or an occupied
  destination is reported inline and disables Build before anything is written.
-- **Remote deployment** — a GUI over the `pokie` package's own [External Adapter SDK](https://github.com/sta-ger/pokie-core/blob/develop/docs/external-connector-sdk.md):
+- **Remote deployment** — a GUI over the `pokie` package's own [External Adapter SDK](https://github.com/fromstan/pokie-core/blob/develop/docs/external-connector-sdk.md):
  `StudioDeploymentService` (`pokie-studio/server/deployment/StudioDeploymentService.ts`) never projects a `RoundRecord`,
  generates an output, or validates compatibility/output itself; every one of those steps is delegated straight
  to `ExternalExportService.deploy()`, the SDK's own single orchestrator. Studio ships no private RGS
@@ -3974,7 +3974,7 @@ client, even for a load/validation failure.
  `studioSource` (which tab/route produced it — `"play"`, `"play-outcome-source"`, `"outcome-source-sample"`, or
  `"simulation-sample"`). Always `200`, possibly an empty array (nothing played yet, or the project was since
  switched) — never an error for "nothing to show". `409 {"error": "No active project."}` in Home mode.
-- `GET /api/project/deployment/targets` — every registered [External Adapter SDK](https://github.com/sta-ger/pokie-core/blob/develop/docs/external-connector-sdk.md)
+- `GET /api/project/deployment/targets` — every registered [External Adapter SDK](https://github.com/fromstan/pokie-core/blob/develop/docs/external-connector-sdk.md)
  target's `{id, version, requirements, capabilities}` (empty until a project registers a real
  `ExternalExportTarget` — see Build/Export's own "Remote deployment" card above). `409 {"error": "No
  active project."}` in Home mode.
@@ -4039,7 +4039,7 @@ Each step builds on the same `<packageRoot>`:
 All 22 public top-level commands this file documents (`build`/`certification`/`client`/`create`/`dev`/`diff`/
 `edit`/`fairness`/`generate`/`import`/`init`/`inspect`/`optimize`/`par`/`reel`/`replay`/`report`/`run`/`sample`/
 `serve`/`sim`/`validate`) are shipped today. Package-oriented workflows use the shared
-[game package](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md) primitives (`loadPokieGame`, `isPokieGame`, `PokieGameContractValidationRule`);
+[game package](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md) primitives (`loadPokieGame`, `isPokieGame`, `PokieGameContractValidationRule`);
 the positional Studio Project, portable `run` command and WASM inspect/validate/sim/replay paths use the integrity-checked `@fromstan/pokie-core/wasm`
 runtime instead, while roundrecord/source workflows use the resolver and `BuildOutputBuilderRegistry` interfaces appropriate
 to their project types. [POKIE Studio](#pokie) already
@@ -4054,11 +4054,11 @@ The local Studio provides Play, Simulation, Replay and Build/Export surfaces. It
 
 Current authored support includes free games, Lock & Spin, jackpots, bet modes, wild/screen modifiers,
 bounded cascades/respins/collections and weighted bonuses through the supported editor, build, extraction,
-PAR, simulation and replay paths. The [launch support register](https://github.com/sta-ger/pokie-core/blob/develop/docs/supported-mechanics.md)
+PAR, simulation and replay paths. The [launch support register](https://github.com/fromstan/pokie-core/blob/develop/docs/supported-mechanics.md)
 names the supported compositions and output formats; arbitrary callbacks and dynamic targets remain
 custom-only, and lossy extraction is blocked. Blueprint `screenGeometry` distinguishes generated, visible
 and evaluated coordinates, including fractional visible windows with discrete evaluation cells;
-per-reel offsets and nonidentity ragged geometry are unsupported. See [modeling interfaces](https://github.com/sta-ger/pokie-core/blob/develop/docs/math-modeling.md)
+per-reel offsets and nonidentity ragged geometry are unsupported. See [modeling interfaces](https://github.com/fromstan/pokie-core/blob/develop/docs/math-modeling.md)
 for those coordinate limits, read-only definition comparison and bounded declared-model
 reachability, all-path termination and invariant analysis. These analyses do not prove arbitrary custom-code
 behavior; exhausted budgets remain unknown. Simulation reports include status/component
@@ -4068,7 +4068,7 @@ text and local selectable-text PDF as well. YAML remains unimplemented.
 
 The optional local transactional reference connector is documented below; independent external stores remain
 outside its guarantee. Compensation and reconciliation do not provide a cross-store transaction.
-[Math optimization](https://github.com/sta-ger/pokie-core/blob/develop/docs/optimization.md) supports exact finite and bounded seeded same-type tuning, with explicit
+[Math optimization](https://github.com/fromstan/pokie-core/blob/develop/docs/optimization.md) supports exact finite and bounded seeded same-type tuning, with explicit
 source trusted source, held-out assessment and candidate-only saves on nonattainment.
 
 ## Headless runtime interface
@@ -4094,7 +4094,7 @@ await server.stop(); // drains accepted transactions and closes its owned store
 The store is exclusive with independently configured wallet/session/idempotency/log,
 single-instance reconciliation and pre-generated options. Outcome-source serving rejects
 it explicitly. This is a local **test/reference ledger**, not an external wallet/RGS;
-see [transaction ownership and runtime support](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-session.md#durable-transactional-reference-rounds).
+see [transaction ownership and runtime support](https://github.com/fromstan/pokie-core/blob/develop/docs/game-session.md#durable-transactional-reference-rounds).
 `identity-conflict` is HTTP 409 and differs from a stale-version `conflict`. Client errors
 preserve its code and original key; do not recover by creating a fresh key. Identical
 committed retries return historical public/debug views even after later rounds.
@@ -4114,7 +4114,7 @@ the store if construction fails. Callers should await stop before releasing game
 
 Library servers may explicitly select `externalRoundStore` with
 `settlementGuarantee: "external-reconciliation"`; see
-[the supported action and recovery interface](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-session.md#durable-external-wallet-reconciliation).
+[the supported action and recovery interface](https://github.com/fromstan/pokie-core/blob/develop/docs/game-session.md#durable-external-wallet-reconciliation).
 It is a durable local outbox with independent provider reconciliation, never cross-store
 ACID. `pokie serve`, `pokie dev`, outcome-source/pre-generated routes and Studio Play retain
 explicit weaker compensation/ephemeral support; no storage flags or top-level export command
@@ -4167,7 +4167,7 @@ Studio Home Design and Project Reels provide rendered variant controls, validate
 inspection, explicit Apply and explicit Save. PAR Diagnose/Preview/Apply uses the
 same workbook model; managed Save binds trusted evidence to workbook bytes and
 imported content. Invalid, cancelled and stale edits leave authored source unchanged.
-See [whole-sequence workbook interfaces](https://github.com/sta-ger/pokie-core/blob/develop/docs/reels-and-sequences.md#whole-sequence-studio-and-par-workflow)
+See [whole-sequence workbook interfaces](https://github.com/fromstan/pokie-core/blob/develop/docs/reels-and-sequences.md#whole-sequence-studio-and-par-workflow)
 for sheet columns, context versions and origin.
 
 `pokie report` and Studio downloads retain configured/observed frequencies, coverage
@@ -4219,11 +4219,11 @@ Declared structural fidelity and bounded seeded comparisons do not prove arbitra
 behavioral equivalence. The extraction evidence is historical provenance; editing the saved Blueprint
 does not update its original extraction hash or rewrite the source package.
 
-Lock & Spin, fixed/session-local accumulating jackpots and executable base/ante/free-game purchase modes use the existing authoring, `validate`, `build SOURCE --target tsPackage|blueprint|parWorkbook`, `par`, `sim --mode <id|all>`, `report` and `replay` commands. Extended mechanic configuration survives package extraction and XLSX conversion. WASM supports these declared feature histories; paid-grid outcome-library/Stake targets still fail with a support diagnostic for histories they cannot preserve. There is no top-level export command. See [authored mechanics](https://github.com/sta-ger/pokie-core/blob/develop/docs/game-packages.md#authored-lock-and-spin-jackpot-and-bet-modes).
+Lock & Spin, fixed/session-local accumulating jackpots and executable base/ante/free-game purchase modes use the existing authoring, `validate`, `build SOURCE --target tsPackage|blueprint|parWorkbook`, `par`, `sim --mode <id|all>`, `report` and `replay` commands. Extended mechanic configuration survives package extraction and XLSX conversion. WASM supports these declared feature histories; paid-grid outcome-library/Stake targets still fail with a support diagnostic for histories they cannot preserve. There is no top-level export command. See [authored mechanics](https://github.com/fromstan/pokie-core/blob/develop/docs/game-packages.md#authored-lock-and-spin-jackpot-and-bet-modes).
 
 ## Feature chains with limits
 
-See [cascades, respins and collections](https://github.com/sta-ger/pokie-core/blob/develop/docs/feature-chains.md) for the declarative
+See [cascades, respins and collections](https://github.com/fromstan/pokie-core/blob/develop/docs/feature-chains.md) for the declarative
 interfaces, supported compositions, authoring/build/extraction/PAR workflow,
 logical-round accounting, continuation and durability boundaries.
 
@@ -4234,7 +4234,7 @@ Every status rate labels its denominator; RTP contribution uses charged stake
 and payout share uses total observed win. An all-mode report keeps each mode's
 analytics separate. `pokie diff` flags analytics-only changes. Unavailable source
 evidence and incomplete features display explicitly. See [analytics formulas,
-supported actions, bounds and worker seed policy](https://github.com/sta-ger/pokie-core/blob/develop/docs/simulation.md#feature-analytics-aggregates).
+supported actions, bounds and worker seed policy](https://github.com/fromstan/pokie-core/blob/develop/docs/simulation.md#feature-analytics-aggregates).
 
 Simulation console output includes the saved report's sampling, empirical precision, payout distribution with limits, feature attribution and weighted-selection coverage diagnostics. JSON and `pokie report --format markdown|html` preserve those same populations. Native outcome-library sampling also emits an ordinary renderable simulation view while retaining its library identity and raw statistics. Older native sampled JSON is accepted explicitly; this is distinct from `pokie report <outcome-library>` static analysis. A short, zero-win or noisy run cannot establish exact or target RTP.
 
@@ -4257,7 +4257,7 @@ statistics/project mix fails with an actionable diagnostic. No top-level export
 command is added.
 
 Definition JSON is the same schema-version-1 result returned by Studio's preview
-API; see [math-modeling.md](https://github.com/sta-ger/pokie-core/blob/develop/docs/math-modeling.md#version-1-machine-interface). JSON
+API; see [math-modeling.md](https://github.com/fromstan/pokie-core/blob/develop/docs/math-modeling.md#version-1-machine-interface). JSON
 stdout contains only the result, with diagnostics and completeness inside it;
 command/output failures use stderr and a nonzero exit. `--out` exclusively and
 atomically publishes a **new** JSON file. Existing destinations, source aliases,
@@ -4313,7 +4313,7 @@ Definition `diff` includes advanced validation changes. Its existing opt-in
 an unchanged unknown source. The advanced-validation report lists assumptions,
 connector support and the separate structural save/build gates.
 
-See [finite same-type math optimization](https://github.com/sta-ger/pokie-core/blob/develop/docs/optimization.md) for MathTarget units, policy validation, supported tuning interfaces, locks, evidence and explicit candidate publication.
+See [finite same-type math optimization](https://github.com/fromstan/pokie-core/blob/develop/docs/optimization.md) for MathTarget units, policy validation, supported tuning interfaces, locks, evidence and explicit candidate publication.
 
 
 ## `pokie optimize <source>`
@@ -4333,7 +4333,7 @@ the first candidate enumerates the exact reel-screen population once and later p
 so tuning several paytable values does not repeat the full screen sweep.
 
 The policy file contains `{targets, policy}` as documented in
-[optimization.md](https://github.com/sta-ger/pokie-core/blob/develop/docs/optimization.md), including units/tolerances, declared tunables,
+[optimization.md](https://github.com/fromstan/pokie-core/blob/develop/docs/optimization.md), including units/tolerances, declared tunables,
 locks, constraints, seed, positive candidate limit and exact population limit.
 Opaque or tampered packages and WASM without bound source/tuning trusted source are
 unsupported before executable acquisition. Format conversion remains under
@@ -4353,7 +4353,7 @@ is optional. Pass `--policy request.json` as well only when `--apply` points at 
 The latter reruns the request and checks reviewed source, request and candidate revisions before
 committing. Changed locks/source/policy require another review; `--apply` cannot combine with `--out`.
 Exit codes remain success/attained 0, operational failure 1, infeasible 2, invalid 3, unsupported 4,
-exhausted 5, SIGINT cancellation 6 and inconclusive 7. See [optimization](https://github.com/sta-ger/pokie-core/blob/develop/docs/optimization.md) for the six
+exhausted 5, SIGINT cancellation 6 and inconclusive 7. See [optimization](https://github.com/fromstan/pokie-core/blob/develop/docs/optimization.md) for the six
 conditional connectors, author opt-in, confidence results, apply rollback and restart limits.
 
 ### Interchange domains
@@ -4387,4 +4387,4 @@ output preview/build and pollable jobs.
 
 ## Certification pack preparation
 
-Certification packs use `pokie certification build FOLDER CONFIG.json --out NEW_OR_EMPTY_DIRECTORY`, with an explicit `pack` object in the config and `output` formats/template. Verify with `--source FOLDER --trusted-sources sources.json`; render a validated pack with `pokie report PACK/index.json --format json|console|markdown|html|pdf [--template presentation.json] [--out NEW_FILE]`. PDF requires `--out`. Simulation and outcome reporting keep JSON/Markdown/HTML. See [Certification pack](https://github.com/sta-ger/pokie-core/blob/develop/docs/certification-pack.md). Preparation only; successful verification is not regulatory or RNG certification.
+Certification packs use `pokie certification build FOLDER CONFIG.json --out NEW_OR_EMPTY_DIRECTORY`, with an explicit `pack` object in the config and `output` formats/template. Verify with `--source FOLDER --trusted-sources sources.json`; render a validated pack with `pokie report PACK/index.json --format json|console|markdown|html|pdf [--template presentation.json] [--out NEW_FILE]`. PDF requires `--out`. Simulation and outcome reporting keep JSON/Markdown/HTML. See [Certification pack](https://github.com/fromstan/pokie-core/blob/develop/docs/certification-pack.md). Preparation only; successful verification is not regulatory or RNG certification.

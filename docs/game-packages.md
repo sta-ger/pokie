@@ -42,8 +42,8 @@ interface PokieGame {
  serializer](serialization.md) that knows how to turn this game's own session type into a rich, game-specific
  JSON payload (e.g. `new VideoSlotSessionSerializer()`, or a custom `CascadeSessionSerializer`/
  `MultiStageRoundSessionSerializer` subclass for a multi-stage mechanic). `pokie serve` uses it, when present,
- instead of its own narrow default response shape — see [`pokie serve`'s session responses](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#post-sessions)
- and [Session storage & wallet](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#session-storage--wallet). A game that doesn't implement this keeps getting
+ instead of its own narrow default response shape — see [`pokie serve`'s session responses](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md#post-sessions)
+ and [Session storage & wallet](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md#session-storage--wallet). A game that doesn't implement this keeps getting
  exactly the response shape it always has; this is not required for `loadPokieGame`/`pokie validate`/`pokie sim`/
  any other command to work.
 
@@ -210,7 +210,7 @@ if (result.hasErrors()) {
 
 `loadPokieGame`, `isPokieGame`, and `PokieGameContractValidationRule` are the building blocks the `pokie init`/
 `pokie sim`/`pokie validate`/`pokie report`/`pokie diff`/`pokie replay`/`pokie serve`/`pokie client`/
-`pokie dev` [CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md) commands are built on — `pokie validate` in particular wraps this same interface check in
+`pokie dev` [CLI](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md) commands are built on — `pokie validate` in particular wraps this same interface check in
 `PokieGamePackageValidator`, returning a structured report instead of throwing.
 
 ## Headless runtime interface

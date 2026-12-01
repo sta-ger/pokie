@@ -125,7 +125,7 @@ draw for `ExternalExportTarget`.
 
 ## Resolution — `WasmProjectTargetAdapter`
 
-`ProjectTargetResolver` (see [CLI](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md) and the `ProjectResolving` interface) recognizes a `.wasm` file as a
+`ProjectTargetResolver` (see [CLI](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md) and the `ProjectResolving` interface) recognizes a `.wasm` file as a
 `"wasm"` `PokieProject` only when it's paired with a sidecar manifest named by appending `.pokie-wasm.json` to
 the `.wasm` file's own full name — e.g. `game.wasm` needs `game.wasm.pokie-wasm.json` next to it. Four possible
 outcomes:

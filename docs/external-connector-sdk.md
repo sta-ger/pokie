@@ -16,7 +16,7 @@ SDK end to end. It does **not** ship — and will not accept — a concrete inte
 RGS/aggregator; wiring a real target's own wire format/transport is left to whoever owns that integration, by
 implementing the interfaces below directly.
 
-**Studio UI:** [`pokie.`](https://github.com/sta-ger/pokie-cli/blob/develop/docs/cli.md#pokie)'s Project Dashboard has a Build/Export tab whose "Remote
+**Studio UI:** [`pokie.`](https://github.com/fromstan/pokie-cli/blob/develop/docs/cli.md#pokie)'s Project Dashboard has a Build/Export tab whose "Remote
 deployment" card is built directly on top of this SDK — list registered targets, pick modes/libraries, preview
 (compatibility check + generation + validation, no writes) or deploy, and inspect every stage's own diagnostics
 and a generated file's raw content before publishing. It calls `ExternalExportService.deploy()` exactly

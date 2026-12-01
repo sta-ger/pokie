@@ -23,9 +23,9 @@
     ],
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/sta-ger/pokie.git"
+        "url": "git+https://github.com/fromstan/pokie.git"
     },
-    "homepage": "https://github.com/sta-ger/pokie",
+    "homepage": "https://github.com/fromstan/pokie",
     "keywords": [
         "TypeScript",
         "JavaScript",
