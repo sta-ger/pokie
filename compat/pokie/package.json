@@ -1,0 +1,42 @@
+{
+    "name": "pokie",
+    "version": "2.0.2",
+    "description": "POKIE compatibility command: run the POKIE CLI with npx pokie, with the core library re-exported.",
+    "type": "module",
+    "bin": {
+        "pokie": "./bin/pokie.js"
+    },
+    "main": "./index.js",
+    "types": "./index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./index.d.ts",
+            "import": "./index.js",
+            "default": "./index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "bin/pokie.js",
+        "index.js",
+        "index.d.ts",
+        "README.md",
+        "LICENSE"
+    ],
+    "engines": {
+        "node": ">=22.12.0"
+    },
+    "dependencies": {
+        "@fromstan/pokie-cli": "2.0.2",
+        "@fromstan/pokie-core": "2.0.2"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/sta-ger/pokie.git"
+    },
+    "homepage": "https://github.com/sta-ger/pokie",
+    "license": "ISC",
+    "publishConfig": {
+        "access": "public"
+    }
+}
