@@ -34,8 +34,9 @@ npm run test:e2e   # requires the Playwright Chromium install
 
 The CLI and Studio repositories currently do not commit a lockfile; core does.
 
-The sibling checkouts are linked locally during development; make sure each repository builds against
-the version that is about to be published.
+All four repositories consume published packages. After publishing core, bump the exact
+`@fromstan/pokie-core` dependency in CLI and Studio, run `npm install`, and repeat their checks before
+publishing them.
 
 ## Publish order
 
