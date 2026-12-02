@@ -4,7 +4,7 @@
 
 Releases happen only on an explicit request, never on every push.
 
-1. Publish `@fromstan/pokie-core` first, then `@fromstan/pokie-cli` and `@fromstan/pokie-studio`.
+1. Publish `@fromstan/pokie-core` first, then `@fromstan/pokie-cli`, then `@fromstan/pokie-studio`.
 2. On `develop`, bump the meta version with `npm version <patch|minor|major> --no-git-tag-version` and
    bump all three exact dependency versions to match.
 3. Commit the bump.

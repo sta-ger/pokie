@@ -32,17 +32,18 @@ npm run build
 npm run test:e2e   # requires the Playwright Chromium install
 ```
 
-The CLI and Studio repositories currently do not commit a lockfile; core does.
+Core, CLI and Studio commit lockfiles. The CLI owns the Studio application/server layer; Studio depends on the CLI and contributes the browser UI.
 
-All four repositories consume published packages. After publishing core, bump the exact
-`@fromstan/pokie-core` dependency in CLI and Studio, run `npm install`, and repeat their checks before
-publishing them.
+All four repositories consume published packages. After publishing core, bump the exact core
+dependency in the CLI (which also owns the Studio application/server layer), run its checks, publish
+it, then bump Studio's exact core and CLI dependencies before publishing Studio.
 
 ## Publish order
 
 1. `@fromstan/pokie-core`
-2. `@fromstan/pokie-cli` and `@fromstan/pokie-studio` (either order; both depend on core)
-3. `@fromstan/pokie`
+2. `@fromstan/pokie-cli` (depends on core)
+3. `@fromstan/pokie-studio` (depends on core and the CLI)
+4. `@fromstan/pokie`
 
 ```bash
 npm publish --access public
