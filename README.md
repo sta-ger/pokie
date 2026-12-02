@@ -1,9 +1,16 @@
-# POKIE
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/fromstan/pokie/master/docs/assets/brand/pokie-logo-dark.png">
+    <img src="https://raw.githubusercontent.com/fromstan/pokie/master/docs/assets/brand/pokie-logo.png" alt="POKIE" width="440">
+  </picture>
+</p>
 
-[![npm version](https://img.shields.io/npm/v/@fromstan/pokie?label=npm)](https://www.npmjs.com/package/@fromstan/pokie)
-[![license](https://img.shields.io/npm/l/@fromstan/pokie.svg)](LICENSE)
+<p align="center"><em>In Australia, they call slot machines "pokies".</em></p>
 
-*In Australia, they call slot machines "pokies".*
+<p align="center">
+  <a href="https://www.npmjs.com/package/@fromstan/pokie"><img src="https://img.shields.io/npm/v/@fromstan/pokie?label=npm" alt="npm version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/npm/l/@fromstan/pokie.svg" alt="license"></a>
+</p>
 
 POKIE is an ISC-licensed TypeScript toolkit for video-slot game math. It gives you a headless slot
 runtime, a JSON game-design format, Monte Carlo and exact-RTP tooling, reproducible replay, and a
@@ -131,7 +138,7 @@ the same runtime.
 
 ## Studio
 
-![POKIE Studio](docs/assets/studio-home.png)
+![POKIE Studio](https://raw.githubusercontent.com/fromstan/pokie/master/docs/assets/studio-home.png)
 
 Studio is the local authoring UI:
 
